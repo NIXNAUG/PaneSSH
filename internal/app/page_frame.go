@@ -25,7 +25,8 @@ import (
 // assistant. The panes, the connections and the features are the
 // workspace's.
 //
-//	page_frame.go            the frame, the top bar, the content's header, navigation
+//	page_frame.go            the frame, the top bar, navigation
+//	page_content.go       the workspace content and its part of the top bar
 //	page_parts.go         what the pages are built of: groups, rows, rings, badges
 //	page_metrics.go    the metrics page and its cards
 //	page_terminals.go  the active sessions and the servers
@@ -51,6 +52,10 @@ type dashboard struct {
 	// and rateHist their recent network and disk rates (see host_watch.go).
 	watches  map[string]*hostWatch
 	rateHist map[string]*rateHistory
+	// sessionFocus is the terminal each tab focused last, by tab ID: what
+	// the top bar is about and the files beside follow while another pane
+	// has the focus.
+	sessionFocus map[int]int
 	// killAsk asks before the tmux session killID of server killHost ends.
 	killAsk          bool
 	killHost, killID string
@@ -227,7 +232,7 @@ func (a *App) shellTitleBar(c *ui.Context, m locales.Messages, tok theme.Tokens,
 		})
 		a.shellNav(c, m, tok)
 		ui.Row(c.Key("shellbartrail")).Grow(1).Shrink(1).Basis(0).AlignItems(ui.Center).Justify(ui.End).Gap(theme.Space(2)).Children(func() {
-			a.shellBarTrail(c, m, tok)
+			a.shellBarTrail(c, m, tok, row.Bounds().W)
 			a.windowButtons(c, m, tok)
 		})
 	})
@@ -257,6 +262,8 @@ func (a *App) shellBarLead(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 		}
 		if cn := a.chatConn(); cn != nil {
 			a.chatBarLead(c, m, tok, cn)
+		} else if w.shellView == shellViewContent {
+			a.contentBarLead(c, m, tok)
 		}
 		return
 	}
@@ -287,8 +294,9 @@ func (a *App) shellBarLead(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 }
 
 // shellBarTrail is the end of the top bar, before the window's buttons:
-// what adds, and the search of a list.
-func (a *App) shellBarTrail(c *ui.Context, m locales.Messages, tok theme.Tokens) {
+// what adds, and the search of a list, or what is done most with the
+// workspace content. width is the bar's.
+func (a *App) shellBarTrail(c *ui.Context, m locales.Messages, tok theme.Tokens, width float32) {
 	w := a.winState
 	switch {
 	case a.shellFormOpen():
@@ -307,6 +315,8 @@ func (a *App) shellBarTrail(c *ui.Context, m locales.Messages, tok theme.Tokens)
 	case w.shellView == shellViewContent:
 		if cn := a.chatConn(); cn != nil {
 			a.chatBarTrail(c, m, tok, cn)
+		} else {
+			a.contentBarTrail(c, m, tok, width)
 		}
 		return
 	case w.shellView == shellViewServer:
@@ -409,180 +419,6 @@ func (a *App) shellSet(fn func(*settings.Settings)) {
 	if err := a.ApplySettings(s); err != nil {
 		a.shellError(err)
 	}
-}
-
-// mainPane is the pane the header over tab t is about: its only terminal,
-// whatever of the files, the assistant and the tool panes is beside it, or
-// the files in a tab without one; nil for a tab with more terminals, whose
-// panes have headers of their own.
-func (a *App) mainPane(t *layout.Tab) (*layout.Node, *conn) {
-	if t == nil {
-		return nil, nil
-	}
-	var main, files *layout.Node
-	for _, p := range t.Panes() {
-		switch k := p.Item.Kind; {
-		case k == layout.AI || isTool(k):
-		case k == layout.Files:
-			files = p
-		case main != nil:
-			return nil, nil
-		default:
-			main = p
-		}
-	}
-	if main == nil {
-		main = files
-	}
-	if main == nil {
-		return nil, nil
-	}
-	return main, a.conns[main.Item.ID]
-}
-
-// shellContentView is the workspace content opened from the dashboard: the
-// assistant as a page, or the panes, a terminal or files with the header of
-// the shell over them.
-func (a *App) shellContentView(c *ui.Context, m locales.Messages, tok theme.Tokens) {
-	t := a.ws.ActiveTab()
-	if t == nil {
-		return
-	}
-	if cn := a.chatConn(); cn != nil {
-		a.chatPage(c, m, tok, t, cn)
-		return
-	}
-	if _, cn := a.mainPane(t); cn != nil {
-		a.shellContentHeader(c, m, tok, t, cn)
-	}
-	a.terminalPage(c, m, tok)
-}
-
-// shellContentHeader is over a terminal or files pane: what it is, and
-// what is done there most, a click away; at its end the assistant, which
-// opens at the right of the pane.
-func (a *App) shellContentHeader(c *ui.Context, m locales.Messages, tok theme.Tokens, t *layout.Tab, cn *conn) {
-	_, n := a.ws.Locate(cn.id)
-	if n == nil {
-		return
-	}
-	h := a.liveHost(cn.host)
-	title, sub := a.shellHostLabel(h), a.pv(h.Target())
-	var mark *tmuxMark
-	if cn.start != nil {
-		cn.start.mu.Lock()
-		mark = cn.start.mark
-		cn.start.mu.Unlock()
-	}
-	if mark != nil && mark.name != "" {
-		title, sub = a.pv(mark.name), title+" · "+sub
-	}
-	acts := a.paneActions(c, t, n, cn, t.Focus == n.ID, m)
-	// The files and the assistant are the labeled buttons.
-	acts = slices.DeleteFunc(acts, func(b kit.BarAction) bool { return b.Key == "files" || b.Key == "ai" })
-	for i := range acts {
-		if acts[i].Show == nil {
-			acts[i].Button.Size = shellIcon
-		}
-	}
-	show := func(k layout.Kind) {
-		t.Focus = n.ID
-		a.focusReq = cn.id
-		a.ShowTool(k)
-	}
-	if cn.kind == layout.Terminal && !isLocal(h.ID) {
-		acts = append(acts, kit.BarAction{Key: "shelltmux", Button: kit.IconButton{Icon: icons.Tmux, Label: m.TmuxManager(), Size: shellIcon},
-			Do: func() { show(layout.Tmux) }})
-	}
-	more := func() []kit.MenuEntry {
-		noSSH := isLocal(h.ID)
-		return []kit.MenuEntry{
-			{Icon: icons.Terminal, Label: m.OpenInNewTab(), Do: func() { a.Connect(cn.host.ID, openAt{}) }},
-			{Icon: icons.Sparkle, Label: m.AiAssistant(), Checked: a.tabPane(t, layout.AI) != nil, Do: func() { a.toggleSideAI(t, n) }},
-			kit.MenuSep,
-			{Icon: icons.Monitor, Label: m.SystemMonitor(), Disabled: noSSH, Do: func() { show(layout.Monitor) }},
-			{Icon: icons.Usage, Label: m.ProcessUsage(), Disabled: noSSH, Do: func() { show(layout.Usage) }},
-			{Icon: icons.Info, Label: m.HostDetails(), Disabled: noSSH, Do: func() { show(layout.HostInfo) }},
-		}
-	}
-	closeB := kit.IconButton{Icon: icons.Close, Label: m.ClosePane(), Size: shellIcon, Danger: true}
-	row := ui.Row(c.Key("shellcontenthead")).Height(52).Shrink(0).FillWidth().Padding(0, theme.Space(4), theme.Space(1), theme.Space(4)).
-		Gap(theme.Space(2)).AlignItems(ui.Center).Drag(dragSession{ID: cn.id})
-	row.Children(func() {
-		ui.Row(c.Key("shellcontenttitle")).Grow(1).Shrink(1).MinWidth(120).Gap(theme.Space(2.5)).AlignItems(ui.Center).Children(func() {
-			st, known := session.State(0), cn.s != nil
-			if known {
-				st = cn.s.Status().State
-			}
-			hostBadge(c, tok, h, 34, st, known)
-			ui.Column(c).Shrink(1).MinWidth(0).Gap(0).Children(func() {
-				ui.Row(c).Gap(theme.Space(2)).AlignItems(ui.Center).MinWidth(0).Children(func() {
-					ui.Text(c, title).FontSize(theme.Body).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
-					if mark != nil {
-						tmuxBadge(c, tok)
-					}
-					paneBadges(c, m, tok, cn)
-				})
-				ui.Text(c, sub).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine().Shrink(1).MinWidth(0)
-			})
-		})
-		reserve := float32(170) + closeB.Width()
-		if cn.kind == layout.Files {
-			reserve += a.shellFileButtons(c, m, tok, cn)
-		} else if remoteOnly(cn) {
-			files := a.tabPane(t, layout.Files)
-			on, name := files != nil && files.host.ID == cn.host.ID, m.OpenFilesHere()
-			if on {
-				name = m.Sftp()
-			}
-			if kit.LabelButtonAs(c, tok, "shell:files", icons.Folder, m.Sftp(), name, on) {
-				t.Focus = n.ID
-				if files != nil && !on {
-					a.OpenFiles(cn.host.ID, openAt{pane: n.ID, edge: a.filesEdge()})
-				} else {
-					a.ToggleFiles()
-				}
-			}
-			reserve += 90
-		}
-		on := a.tabPane(t, layout.AI) != nil
-		if kit.LabelButtonAs(c, tok, "shell:ai", icons.Sparkle, "AI", m.AiAssistant(), on) {
-			a.toggleSideAI(t, n)
-		}
-		reserve += 76
-		a.ActionBar(c, "shellcontent:"+strconv.Itoa(cn.id), row.Bounds().W, reserve, 8, acts, more, m)
-		if closeB.Clicked(c, "shellcontent:close") {
-			a.closeSoon(cn.id)
-		}
-	})
-}
-
-// toggleSideAI opens the assistant at the right of pane n of tab t, on its
-// server and working with it when it is a terminal, or closes it.
-func (a *App) toggleSideAI(t *layout.Tab, n *layout.Node) {
-	if ai := a.tabPane(t, layout.AI); ai != nil {
-		a.keepSideWidth(ai)
-		a.CloseSession(ai.id)
-		return
-	}
-	t.Focus = n.ID
-	a.ToggleAI()
-}
-
-// shellFileButtons are the labeled buttons of a files pane: uploading
-// files and folders to the folder it shows. It returns their width.
-func (a *App) shellFileButtons(c *ui.Context, m locales.Messages, tok theme.Tokens, cn *conn) float32 {
-	if cn.fs == nil {
-		return 0
-	}
-	off := cn.fs.remote.client == nil
-	if a.p.PickFiles != nil && kit.LabelButtonAs(c, tok, "shell:upload", icons.Upload, m.ShellUploadFiles(), m.UploadFiles(), true) && !off {
-		a.pickUpload(cn, cn.fs.remote.dir, false, m)
-	}
-	if a.p.PickFolder != nil && kit.LabelButtonAs(c, tok, "shell:uploadfolder", icons.UploadFolder, m.ShellUploadFolder(), m.UploadFolder(), false) && !off {
-		a.pickUpload(cn, cn.fs.remote.dir, true, m)
-	}
-	return 240
 }
 
 // shellTabFor is the page the pane of c shows under: that of the terminal

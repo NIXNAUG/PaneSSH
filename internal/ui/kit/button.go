@@ -207,6 +207,12 @@ func LabelButton(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, la
 // LabelButtonAs is LabelButton with name, longer than the label it shows,
 // as its tip and what assistive technology reads.
 func LabelButtonAs(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, label, name string, primary bool) bool {
+	return LabelButtonEl(c, tok, key, ic, label, name, primary).Clicked()
+}
+
+// LabelButtonEl is LabelButtonAs as the element, for one that opens a menu;
+// without a label it is the icon alone.
+func LabelButtonEl(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, label, name string, primary bool) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Label(name).Height(34).Padding(0, theme.Space(3.5), 0, theme.Space(3)).Gap(theme.Space(1.5)).Shrink(0).
 		Radius(theme.Capsule).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 	fg := tok.Accent
@@ -233,9 +239,14 @@ func LabelButtonAs(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, 
 	}
 	b.Children(func() {
 		ui.Icon(c, ic.SVG).Size(17, 17).Shrink(0).TextColor(fg)
-		ui.Text(c, label).FontSize(theme.Footnote).FontWeight(600).TextColor(fg).SingleLine()
+		if label != "" {
+			ui.Text(c, label).FontSize(theme.Footnote).FontWeight(600).TextColor(fg).SingleLine()
+		}
 	})
-	return b.Clicked()
+	if label == "" {
+		b.Width(34).Padding(0).Center()
+	}
+	return b
 }
 
 // HoverFill lights a button on the Inset fill under the pointer.

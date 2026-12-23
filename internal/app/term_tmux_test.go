@@ -98,7 +98,7 @@ func TestTmuxPanel(t *testing.T) {
 	tt.SetSize(1400, 900)
 	m := locales.In("en")
 	cn := connected(t, a, tt, srv)
-	mustClick(t, tt, "tmux Sessions")
+	fromMore(t, tt, "tmux Sessions")
 	tt.Frame()
 	if !a.toolHere(layout.Tmux) {
 		t.Fatal("the pane did not open")

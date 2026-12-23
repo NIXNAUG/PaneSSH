@@ -50,11 +50,11 @@ func TestRailPaneKeepsWidth(t *testing.T) {
 	if w := a.sideWidths[layout.Monitor]; w != 296 {
 		t.Fatalf("remembered %v from a pane alone in its tab", w)
 	}
-	// Never more than most of the room.
+	// Never so much that the terminal has not its own.
 	a.paneBounds[term.id] = ui.Rect{W: 2396}
 	a.sideWidths[layout.Usage] = 5000
 	a.ToggleTool(layout.Usage)
-	if r := a.ws.ActiveTab().Root; math.Abs(float64(r.Ratio)-0.15) > 1e-4 {
+	if r := a.ws.ActiveTab().Root; math.Abs(float64(r.Ratio)-float64(terminalMin+paneGap)/float64(2396+paneGap-1)) > 1e-4 {
 		t.Fatalf("opened at %v in a narrow room", r.Ratio)
 	}
 	if got := a.layoutSnapshot().Widths; got["monitor"] != 296 || got["usage"] != 5000 {

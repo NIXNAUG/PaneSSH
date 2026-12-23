@@ -61,7 +61,7 @@ n=0
 tmux -u list-sessions -F "#{session_id}" 2>/dev/null | while IFS= read -r s; do
   n=$((n + 1))
   [ "$n" -le `+strconv.Itoa(tmuxPeekMax)+` ] || break
-  tmux -u display-message -p -t "$s:" "@X #{session_id}{T}#{pane_current_command}" 2>/dev/null || continue
+  tmux -u display-message -p -t "$s:" "@X #{session_id}{T}#{pane_current_command}{T}#{pane_current_path}" 2>/dev/null || continue
   tmux -u capture-pane -p -t "$s:" 2>/dev/null | sed "s/^/|/"
 done`, "{T}", "\t")
 
@@ -112,9 +112,11 @@ type TmuxSession struct {
 	Path     string
 	Wins     []TmuxWindow
 	// Command is the program in the foreground of the session's active
-	// pane and Screen the lines that pane shows, the blank ones at its end
-	// left out: TmuxPeek reads them, TmuxList does not.
+	// pane, Dir the folder it is in, and Screen the lines that pane shows,
+	// the blank ones at its end left out: TmuxPeek reads them, TmuxList
+	// does not.
 	Command string
+	Dir     string
 	Screen  []string
 }
 
@@ -194,9 +196,10 @@ func ParseTmuxList(out []byte) TmuxInfo {
 		case "@X":
 			peek = -1
 			id, cmd, _ := strings.Cut(rest, "\t")
+			cmd, dir, _ := strings.Cut(cmd, "\t")
 			if i, ok := at[id]; ok {
 				peek = i
-				t.Sessions[i].Command = cleanText(cmd, 64)
+				t.Sessions[i].Command, t.Sessions[i].Dir = cleanText(cmd, 64), dir
 			}
 		case "@V":
 			t.Version = strings.TrimSpace(rest)

@@ -46,8 +46,7 @@ func TestFilesFollowTerminal(t *testing.T) {
 	waitFor(t, tt, "terminal up", func() bool { return !tc.up.IsZero() })
 
 	// The shell reports nothing, and the server cannot tell (it runs no
-	// commands): after a while, a line saying so, and the snippet a click
-	// away.
+	// commands): after a while the switch says so, and leads to the snippet.
 	const noReport = "This shell doesn’t report its folder, so Files can’t follow it."
 	if tt.HasText(noReport) {
 		t.Fatal("notice at once")
@@ -64,7 +63,7 @@ func TestFilesFollowTerminal(t *testing.T) {
 	}
 	a.ws.Activate(fc.id)
 	tt.Frame()
-	mustClick(t, tt, "How to follow this shell")
+	mustClick(t, tt, noReport)
 	tt.Frame()
 	if !tt.HasText(cwdSnippet) {
 		t.Fatalf("no snippet in %q", tt.Texts())
@@ -307,29 +306,6 @@ func TestFollowDir(t *testing.T) {
 	} {
 		if got := followDir(in); got != want {
 			t.Errorf("followDir(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
-// TestSlowProbe: the hint to report the folder is for a server that
-// tells, slowly, once a read other than the first (which starts the
-// probe shell) was timed.
-func TestSlowProbe(t *testing.T) {
-	for _, c := range []struct {
-		probe probeState
-		ok    int
-		rtt   time.Duration
-		slow  bool
-	}{
-		{probeIdle, 2, probeSlow, true},
-		{probeRunning, 3, time.Second, true},
-		{probeIdle, 1, 0, false},
-		{probeIdle, 2, probeSlow - time.Millisecond, false},
-		{probeFailed, 2, time.Second, false},
-	} {
-		tc := &conn{probe: c.probe, probeOK: c.ok, probeRTT: c.rtt}
-		if got := slowProbe(tc); got != c.slow {
-			t.Errorf("slowProbe(%v, %d, %v) = %v", c.probe, c.ok, c.rtt, got)
 		}
 	}
 }

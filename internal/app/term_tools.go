@@ -182,8 +182,8 @@ func (a *App) sideOld(t *layout.Tab, k layout.Kind) *conn {
 }
 
 // roomBeside reports whether a pane of kind k, the files or the assistant,
-// opens in tab t without making a column of the row of the session narrower
-// than columnMin, as wide as the row was last frame.
+// opens in tab t with room left for every column of the row of the session,
+// as wide as the row was last frame.
 func (a *App) roomBeside(t *layout.Tab, k layout.Kind) bool {
 	if k == layout.Files && a.filesEdge() == layout.Bottom {
 		return true
@@ -218,12 +218,18 @@ func (a *App) replaceSide(c, old *conn) {
 	}
 }
 
-// columnMin is the narrowest a column of a row is still of use.
-const columnMin = 280
+// columnMin is the narrowest a column of a row is still of use, and
+// terminalMin the width a terminal keeps, while the side panes beside it
+// have sideMin: what a training run prints wraps in less.
+const (
+	columnMin   = 280
+	terminalMin = 560
+	sideMin     = 320
+)
 
 // sideAnchor is the pane of tab t the side panes open beside, none of them
-// itself: the focused pane, else the one focused last, else the first; nil
-// when the tab has side panes alone.
+// itself: the focused pane, else the session focused last, else the first;
+// nil when the tab has side panes alone.
 func (a *App) sideAnchor(t *layout.Tab) *layout.Node {
 	if t == nil {
 		return nil
@@ -235,7 +241,7 @@ func (a *App) sideAnchor(t *layout.Tab) *layout.Node {
 	if p := t.Pane(t.Focus); p != nil && session(p) {
 		return p
 	}
-	if p := t.Pane(a.toolFocus[t.ID]); p != nil && session(p) {
+	if p := t.Pane(a.sessionFocus[t.ID]); p != nil && session(p) {
 		return p
 	}
 	for _, p := range t.Panes() {
@@ -247,8 +253,7 @@ func (a *App) sideAnchor(t *layout.Tab) *layout.Node {
 }
 
 // settleSide finishes opening c, just opened beside: in old's place, or as a
-// column of its own, the row shared out evenly when one of its columns is
-// narrower than columnMin.
+// column of its own.
 func (a *App) settleSide(c, old *conn) {
 	switch {
 	case c == nil:
@@ -259,24 +264,100 @@ func (a *App) settleSide(c, old *conn) {
 	}
 }
 
-// fitRow shares the row of pane c out evenly when one of its columns is
-// narrower than columnMin, as wide as the row was last frame.
+// fitRow shares out the row of pane c, just opened in it.
 func (a *App) fitRow(c *conn) {
-	t, p := a.ws.Locate(c.id)
-	if t == nil {
+	if t, p := a.ws.Locate(c.id); t != nil {
+		row := rowOf(t, p)
+		a.shareRow(row, a.rowWidth(row, c.id))
+	}
+}
+
+// shareRow gives the columns of row, w wide, their widths: a side pane the
+// one the user gave it, else sideWidth, or less, down to sideMin, while the
+// terminals have not terminalMin; and the terminals the rest, as they shared
+// it before. Every column gets the same where that leaves one narrower than
+// columnMin.
+func (a *App) shareRow(row *layout.Node, w float32) {
+	cols := rowColumns(row)
+	if w <= 0 || len(cols) < 2 {
 		return
 	}
-	row := rowOf(t, p)
-	w := a.rowWidth(row, c.id)
-	if w <= 0 {
+	widths := map[*layout.Node]float32{}
+	var sides []*layout.Node
+	rest := w - float32(len(cols)-1) // the lines between them
+	var terms, termShare float32
+	for _, col := range cols {
+		if !col.n.Leaf() || !sidePane(col.n.Item.Kind) {
+			terms, termShare = terms+1, termShare+col.share
+			continue
+		}
+		if c := a.conns[col.n.Item.ID]; c != nil {
+			a.keepSideWidth(c)
+		}
+		side := a.sideWidths[col.n.Item.Kind]
+		if side == 0 {
+			side = sideWidth
+		}
+		sides = append(sides, col.n)
+		widths[col.n] = side + paneGap
+		rest -= side + paneGap
+	}
+	if terms == 0 {
+		a.evenRow(row)
 		return
 	}
-	for _, col := range rowColumns(row) {
-		if col.share*w-paneGap < columnMin {
+	if short := terms*(terminalMin+paneGap) - rest; short > 0 {
+		var spare float32
+		for _, n := range sides {
+			spare += max(widths[n]-sideMin-paneGap, 0)
+		}
+		if spare > 0 {
+			cut := min(short/spare, 1)
+			for _, n := range sides {
+				widths[n] -= max(widths[n]-sideMin-paneGap, 0) * cut
+			}
+			rest += spare * cut
+		}
+	}
+	for _, col := range cols {
+		if widths[col.n] == 0 {
+			widths[col.n] = rest * col.share / termShare
+		}
+		if widths[col.n] < columnMin+paneGap {
 			a.evenRow(row)
 			return
 		}
 	}
+	for _, n := range sides {
+		if a.sideShared == nil {
+			a.sideShared = map[layout.Kind]float32{}
+		}
+		a.sideShared[n.Item.Kind] = widths[n] - paneGap
+	}
+	a.setRow(row, widths)
+}
+
+// closedBeside shares out the row of tab t's one terminal again, w wide with
+// the side pane just closed beside it: the room goes to the terminal.
+func (a *App) closedBeside(t *layout.Tab, w float32) {
+	if t != a.ws.ActiveTab() || t.Count(layout.Terminal) != 1 {
+		return
+	}
+	if p := a.sideAnchor(t); p != nil {
+		a.shareRow(rowOf(t, p), w)
+	}
+}
+
+// setRow sets the splits of row n for its columns to have widths, and
+// returns their sum.
+func (a *App) setRow(n *layout.Node, widths map[*layout.Node]float32) float32 {
+	if w, ok := widths[n]; ok {
+		return w
+	}
+	l, r := a.setRow(n.A, widths), a.setRow(n.B, widths)
+	n.Ratio = l / (l + r)
+	delete(a.pct, n.ID)
+	return l + r
 }
 
 // evenRow gives each column of row n the same width, and reports how
@@ -365,12 +446,15 @@ func (a *App) rowWidth(n *layout.Node, skip int) float32 {
 }
 
 // keepSideWidth remembers how wide side pane c is, when it sits beside
-// another pane: alone in its tab, or only above
-// or below others, its width is the tab's, not one the user chose.
+// another pane: alone in its tab, or only above or below others, its width
+// is the tab's, and as shareRow left it the row's, not one the user chose.
 func (a *App) keepSideWidth(c *conn) {
 	t, p := a.ws.Locate(c.id)
 	w := a.paneBounds[c.id].W
 	if !sidePane(c.kind) || t == nil || w <= 0 {
+		return
+	}
+	if s := a.sideShared[c.kind]; s > 0 && w > s-2 && w < s+2 {
 		return
 	}
 	for n := t.Parent(p); n != nil; n = t.Parent(n) {
@@ -384,20 +468,20 @@ func (a *App) keepSideWidth(c *conn) {
 	}
 }
 
-// sideWidth is how wide the assistant and the tool panes open beside a
-// terminal, until their edge is dragged.
+// sideWidth is how wide the side panes open beside a terminal, until their
+// edge is dragged.
 const sideWidth = 420
 
 // fitSideWidth gives pane c, just opened at the left or right edge of a
-// pane, the width remembered for its kind, else sideWidth (files take half
-// the room), and never more than most of the room nor less than a sliver.
+// pane, the width remembered for its kind, else sideWidth, and never more
+// than most of the room nor less than a sliver.
 func (a *App) fitSideWidth(c *conn) {
 	w := a.sideWidths[c.kind]
-	if w == 0 && c.kind != layout.Files {
+	if w == 0 {
 		w = sideWidth
 	}
 	t, p := a.ws.Locate(c.id)
-	if w == 0 || t == nil {
+	if t == nil {
 		return
 	}
 	split := t.Parent(p)
@@ -431,6 +515,12 @@ func (a *App) settleFocus(t *layout.Tab) {
 	}
 	if a.toolFocus == nil {
 		a.toolFocus = map[int]int{}
+	}
+	if a.sessionFocus == nil {
+		a.sessionFocus = map[int]int{}
+	}
+	if !sidePane(t.Focused().Kind) {
+		a.sessionFocus[t.ID] = t.Focus
 	}
 	if !isTool(t.Focused().Kind) {
 		a.toolFocus[t.ID] = t.Focus

@@ -58,6 +58,8 @@ type termShared struct {
 	// sideWidths are how wide, in DIPs, the panes the rail opens were
 	// last left beside another pane, by kind; see fitSideWidth.
 	sideWidths map[layout.Kind]float32
+	// sideShared are how wide shareRow last made them.
+	sideShared map[layout.Kind]float32
 	// shells are this computer's shells, found as the app starts; see
 	// localID.
 	shells []session.Shell
@@ -378,7 +380,7 @@ func (a *App) paneView(c *ui.Context, t *layout.Tab, n *layout.Node, tok theme.T
 		// color, wider than the focus hairline, until the question is gone.
 		if a.clipAsk != nil && a.clipAsk.open && a.clipAsk.pane == cn.id {
 			pane.Border(2, tok.Accent)
-		} else if main, _ := a.mainPane(t); multi && focused && (main == nil || a.tabPane(t, layout.Files) != nil) {
+		} else if main, _ := a.mainPane(t); multi && focused && main == nil {
 			pane.Border(1, tok.Accent.Alpha(0.7))
 		} else {
 			pane.Border(1, tok.Line)
@@ -397,7 +399,7 @@ func (a *App) paneView(c *ui.Context, t *layout.Tab, n *layout.Node, tok theme.T
 				return
 			}
 
-			// The pane the shell's own header is about needs no other: the
+			// The pane the top bar is the header of needs no other: the
 			// panes of a split workspace have one each.
 			if main, _ := a.mainPane(t); main != n {
 				// The header is drawn on the pane's color: on a terminal scheme
@@ -406,10 +408,13 @@ func (a *App) paneView(c *ui.Context, t *layout.Tab, n *layout.Node, tok theme.T
 				headTok := onTokens(tok, bg)
 				ui.Themed(c.Key("headbar"), headTok.Apply(*c.Theme())).Background(ui.Transparent).Shrink(0).FillWidth().Children(func() {
 					tok := headTok
-					title := a.pv(cn.host.Label())
-					switch cn.kind {
-					case layout.Files:
+					title, target, _ := a.paneTitle(cn, a.liveHost(cn.host))
+					if cn.kind == layout.Files {
 						title = m.FilesPane(a.pv(cn.host.Label()))
+						if a.leadTerminal(t.Items(), cn) != nil {
+							// The terminal it is beside says whose they are.
+							title, target = m.Sftp(), ""
+						}
 					}
 					leadMin := paneHeadIcon + 8 + kit.TitleRoom(c, title)
 					if cn.s != nil {
@@ -432,8 +437,10 @@ func (a *App) paneView(c *ui.Context, t *layout.Tab, n *layout.Node, tok theme.T
 							tt.TextColor(tok.TextMuted)
 						}
 						paneBadges(c, m, tok, cn)
-						ui.Text(c, a.pv(cn.host.Target())).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine().Shrink(1)
-					}, leadMin, a.paneActions(c, t, n, cn, focused, m), nil)
+						if target != "" {
+							ui.Text(c, target).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine().Shrink(1)
+						}
+					}, leadMin, a.paneActions(c, t, n, cn, m), nil)
 					if head.Clicked() {
 						t.Focus = n.ID
 						a.focusReq = cn.id
@@ -465,11 +472,12 @@ func (a *App) paneView(c *ui.Context, t *layout.Tab, n *layout.Node, tok theme.T
 	a.paneDrops(n, cn, pane, tok)
 }
 
-// paneActions are the actions of a session pane's header, as many as fit
-// shown and the others in its More menu: a terminal finds and opens its
-// host's files and the assistant, a files pane shows this computer's, its
-// transfers, follows the terminal and opens one; both split.
-func (a *App) paneActions(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, focused bool, m locales.Messages) []kit.BarAction {
+// paneActions are the actions shown for session pane cn, in its header or in
+// the top bar when that is its header, but for those the top bar has for the
+// terminals: a temporary host is saved; a files pane shows this computer's
+// files, its transfers and what of it is open in other apps, and follows the
+// terminal beside it.
+func (a *App) paneActions(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, m locales.Messages) []kit.BarAction {
 	// Its action works on the pane it is in.
 	on := func(do func()) func() {
 		return func() {
@@ -482,34 +490,22 @@ func (a *App) paneActions(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn
 		acts = append(acts, kit.BarAction{Key: "saveas", Button: kit.IconButton{Icon: icons.Save, Label: m.SaveAsHost(), Size: kit.Tiny},
 			Do: on(func() { a.SaveTempAs(cn.id) })})
 	}
-	if cn.kind == layout.Terminal {
-		finding := a.finding && focused
-		acts = append(acts,
-			kit.BarAction{Key: "find", Button: kit.IconButton{Icon: icons.Search, Label: m.Find(), Size: kit.Tiny, Active: finding},
-				Do: on(func() { a.finding = !finding })},
-			kit.BarAction{Key: "files", Button: kit.IconButton{Icon: icons.Folder, Label: m.OpenFilesHere(), Size: kit.Tiny, Disabled: !remoteOnly(cn)},
-				Do: on(func() { a.OpenFiles(cn.host.ID, openAt{pane: n.ID, edge: a.filesEdge()}) })},
-			kit.BarAction{Key: "ai", Button: kit.IconButton{Icon: icons.Sparkle, Label: m.AiAssistant(), Size: kit.Tiny, Active: a.tabPane(t, layout.AI) != nil, Disabled: !canAI(cn)},
-				Do: func() { a.post(func() { a.toggleSideAI(t, n) }) }})
-	} else {
-		acts = append(acts,
-			kit.BarAction{Key: "dual", Button: kit.IconButton{Icon: icons.LocalDisk, On: icons.LocalDiskOn, Label: m.ShowLocalFiles(), Toggle: true, Active: a.settings.FilesDual, Size: kit.Tiny},
-				Do: on(a.toggleDual)},
-			a.transfersAction(c, cn, m))
-		if len(cn.fs.edits) > 0 {
-			acts = append(acts, a.extEditsAction(cn, m))
-		}
-		if f, ok := a.followAction(t, n, cn, m); ok {
+	if cn.kind != layout.Files {
+		return acts
+	}
+	acts = append(acts,
+		kit.BarAction{Key: "dual", Button: kit.IconButton{Icon: icons.LocalDisk, On: icons.LocalDiskOn, Label: m.ShowLocalFiles(), Toggle: true, Active: a.settings.FilesDual, Size: kit.Tiny},
+			Do: on(a.toggleDual)},
+		a.transfersAction(c, cn, m))
+	if len(cn.fs.edits) > 0 {
+		acts = append(acts, a.extEditsAction(cn, m))
+	}
+	if a.leadTerminal(t.Items(), cn) != nil {
+		if f, ok := a.followAction(c, t, n, cn, m); ok {
 			acts = append(acts, f)
 		}
-		acts = append(acts, kit.BarAction{Key: "term", Button: kit.IconButton{Icon: icons.Terminal, Label: m.OpenTerminalBeside(), Size: kit.Tiny},
-			Do: on(func() { a.Connect(cn.host.ID, openAt{pane: n.ID, edge: layout.Right}) })})
 	}
-	return append(acts,
-		kit.BarAction{Key: "splitright", Button: kit.IconButton{Icon: icons.SplitRight, Label: m.SplitRight(), Size: kit.Tiny},
-			Do: on(func() { a.SplitFocused(layout.Right) })},
-		kit.BarAction{Key: "splitdown", Button: kit.IconButton{Icon: icons.SplitDown, Label: m.SplitDown(), Size: kit.Tiny},
-			Do: on(func() { a.SplitFocused(layout.Bottom) })})
+	return acts
 }
 
 func (a *App) paneDrops(n *layout.Node, cn *conn, pane ui.Element, tok theme.Tokens) {

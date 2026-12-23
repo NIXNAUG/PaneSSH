@@ -200,10 +200,11 @@ func TestHostToolPanes(t *testing.T) {
 	}
 }
 
-// TestAssistantStaysBesideFiles: with the files open beside a terminal the
-// header over them keeps its assistant button, which opens the assistant
-// past the files where there is room for both, and in their place where
-// there is not. A split into two terminals has the button in each header.
+// TestAssistantStaysBesideFiles: the top bar has the files and the assistant
+// whatever is open. The assistant opens past the files where there is room
+// for both, and in their place where there is not; beside them the terminal
+// keeps its width, and takes the room back as they close. In a split they
+// open for the terminal used last.
 func TestAssistantStaysBesideFiles(t *testing.T) {
 	ex := &frameExec{frames: linuxFrames(true)}
 	srv := startMetricSrv(t, ex.run)
@@ -233,13 +234,25 @@ func TestAssistantStaysBesideFiles(t *testing.T) {
 	}
 	mustClick(t, tt, "AI Assistant")
 	want("assistant opened", layout.Terminal, layout.Files, layout.AI)
-	for _, p := range tab.Panes() {
-		if w := a.paneBounds[p.Item.ID].W; w < columnMin-paneGap {
-			t.Errorf("the %v pane is %v wide", p.Item.Kind, w)
-		}
+	wide := func() float32 { return a.paneBounds[cn.id].W }
+	if w := wide(); w < 1600-2*(sideWidth+2*paneGap)-10 {
+		t.Errorf("the terminal is %v wide beside both", w)
 	}
+	tt.SetSize(1200, 900)
 	mustClick(t, tt, "AI Assistant")
 	want("assistant closed", layout.Terminal, layout.Files)
+	mustClick(t, tt, "AI Assistant")
+	want("assistant again", layout.Terminal, layout.Files, layout.AI)
+	if w := wide(); w < terminalMin-2*paneGap {
+		t.Errorf("the terminal is %v wide in a narrow window", w)
+	}
+	mustClick(t, tt, "AI Assistant")
+	want("assistant closed again", layout.Terminal, layout.Files)
+	if w := wide(); w < 1200-sideWidth-20 {
+		t.Errorf("the terminal is %v wide with the assistant gone", w)
+	}
+	tt.SetSize(1600, 900)
+	tt.Frame()
 	var files ui.Rect
 	for _, x := range tt.AccessAll() {
 		if x.Role == ui.RoleButton && x.Name == "Files" {
@@ -264,10 +277,15 @@ func TestAssistantStaysBesideFiles(t *testing.T) {
 	a.ToggleAI()
 	tt.SetSize(1600, 900)
 	tt.Frame()
-	a.focusReq = cn.id
-	tt.Frame()
 	a.SplitFocused(layout.Right)
 	want("split", layout.Terminal, layout.Terminal)
 	mustClick(t, tt, "AI Assistant")
-	want("assistant in a split", layout.Terminal, layout.AI, layout.Terminal)
+	want("assistant in a split", layout.Terminal, layout.Terminal, layout.AI)
+	last := tab.Panes()[1]
+	if tab.Focused().Kind != layout.AI {
+		t.Fatalf("focused %v", tab.Focused().Kind)
+	}
+	if n, _ := a.barPane(tab); n != last {
+		t.Error("the top bar left the terminal used last for another")
+	}
 }

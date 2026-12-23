@@ -427,13 +427,9 @@ type filesState struct {
 	// followed is the directory it last went to for it
 	noFollow bool
 	followed string
-	// noReportHidden hides the line saying the terminal followed does not
-	// report its directory, snippetOpen is its sheet with the snippet.
-	// slowHidden hides the line saying it would follow faster if the
-	// terminal reported its directory.
-	noReportHidden bool
-	slowHidden     bool
-	snippetOpen    bool
+	// snippetOpen is the sheet with the snippet that makes the terminal
+	// followed report its directory
+	snippetOpen bool
 	// queueOpen is the transfers sheet, queue its list.
 	queueOpen bool
 	queue     ui.ListState
@@ -1365,7 +1361,7 @@ func (a *App) permText(fs *filesState, remote bool, e sftpsvc.Entry, m locales.M
 // a spinner while it does, then the size.
 func (a *App) dirSizeCell(c *ui.Context, cn *conn, remote bool, name string, on bool, tok theme.Tokens, m locales.Messages) {
 	sd := cn.fs.side(remote)
-	fg := tok.Accent
+	fg := tok.TextMuted
 	if on {
 		fg = tok.AccentText
 	}
@@ -1378,6 +1374,9 @@ func (a *App) dirSizeCell(c *ui.Context, cn *conn, remote bool, name string, on 
 			b.Cursor(ui.CursorPointer)
 		}
 		if b.Hovered() {
+			if !on {
+				fg = tok.Accent
+			}
 			b.Background(fg.Alpha(0.12))
 		}
 		b.Children(func() {
@@ -1483,7 +1482,7 @@ func (a *App) sideHeader(c *ui.Context, key string, tok theme.Tokens, ic *icons.
 
 // filesCrumbsMin is the room a files pane's breadcrumbs keep beside the
 // remote side's actions.
-const filesCrumbsMin = 120
+const filesCrumbsMin = 196
 
 // filesBody is a files pane below its header: the server's files, with
 // this computer's beside them (stacked when the pane is narrow) while the
@@ -1501,7 +1500,6 @@ func (a *App) filesBody(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, 
 	body := ui.Column(c.Key("files")).Grow(1).FillWidth().Padding(8).Gap(8)
 	body.Children(func() {
 		a.unfinishedView(c, cn, tok, m)
-		a.noReportView(c, t, cn, tok, m)
 		a.planningView(c, cn, tok, m)
 		a.workingView(c, cn, tok, m)
 		a.skippedView(c, cn, tok, m)

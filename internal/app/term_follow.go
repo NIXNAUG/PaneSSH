@@ -26,7 +26,7 @@ _panessh_cwd() { printf '\033]7;file://%s%s\033\\' "$HOST" "$PWD" }
 precmd_functions+=(_panessh_cwd)`
 
 // noReportAfter is how long a terminal is up without saying where it is
-// before a following Files pane offers the snippet.
+// before a following Files pane's switch says it cannot follow.
 const noReportAfter = 3 * time.Second
 
 // probeEvery is how often the directory of a shell that does not report
@@ -42,10 +42,6 @@ const probeQuiet = 10 * time.Second
 // not report its directory it is read again: the time a cd takes, not
 // the wait for the next probeEvery.
 const probeAfterEnter = 150 * time.Millisecond
-
-// probeSlow is how long a read of the directory takes on a link slow
-// enough that a following Files pane suggests the shell report it.
-const probeSlow = 400 * time.Millisecond
 
 // probeTries is how many reads in a row may find nothing before the
 // server is taken not to tell: a shell just started may not run yet.
@@ -80,8 +76,9 @@ func followDir(d string) string {
 }
 
 // followCwd sends each following Files pane to the directory the
-// terminal of its tab, on the same host, last reported (OSC 7). With
-// several such terminals, the one that reported last leads. While the
+// terminal of its tab, on the same host, last reported (OSC 7), or its tmux
+// session is in. With several such terminals, the one used last leads (see
+// followed). While the
 // server is read for a shell that does not report (probeCwd), it asks
 // for a frame then, notice or none.
 func (a *App) followCwd(c *ui.Context) {
@@ -114,30 +111,64 @@ func (a *App) followCwd(c *ui.Context) {
 			if fc == nil || !a.following(fc) {
 				continue
 			}
-			lead := a.leadTerminal(items, fc)
+			lead := a.followed(t, fc, now)
 			if lead == nil {
 				continue
 			}
-			if wait := a.probeCwd(lead, now, true); wait > 0 {
+			dir, inTmux, wait := a.tmuxDir(lead, now)
+			if !inTmux {
+				wait = a.probeCwd(lead, now, true)
+				dir = lead.cwd
+			}
+			if wait > 0 {
 				c.After(wait)
 			}
-			if lead.cwd == "" {
+			if dir == "" {
 				continue
 			}
 			s := &fc.fs.remote
 			if s.client == nil {
 				// Not connected yet: it lists there when it is.
-				s.dir = lead.cwd
+				s.dir = dir
 				continue
 			}
-			if fc.fs.followed != lead.cwd {
-				fc.fs.followed = lead.cwd
-				if s.dir != lead.cwd {
-					a.listRemote(s, lead.cwd)
+			if fc.fs.followed != dir {
+				fc.fs.followed = dir
+				if s.dir != dir {
+					a.listRemote(s, dir)
 				}
 			}
 		}
 	}
+}
+
+// tmuxDir is the folder of the tmux session terminal tc is attached to, as
+// the server's watch read it last (readSessions), and how soon it wants a
+// frame to read it again. The shell tmux was started from stays where it
+// was, so neither its reports nor probeCwd tell. in is false for a terminal
+// in no session, or on a server without a watch.
+func (a *App) tmuxDir(tc *conn, now time.Time) (dir string, in bool, wait time.Duration) {
+	mark, w := tc.tmuxMark(), a.watches[tc.host.ID]
+	if mark == nil || !w.connected() {
+		return "", false, 0
+	}
+	wait = a.readSessions(w, now)
+	s, ok := mark.find(w.info.Sessions)
+	if !ok || s.Attached == 0 || s.Dir == "" {
+		return "", false, wait
+	}
+	return followDir(s.Dir), true, wait
+}
+
+// tmuxMark is the tmux session terminal cn is in, nil when it is in none
+// it was opened in.
+func (cn *conn) tmuxMark() *tmuxMark {
+	if cn.start == nil {
+		return nil
+	}
+	cn.start.mu.Lock()
+	defer cn.start.mu.Unlock()
+	return cn.start.mark
 }
 
 // probeCwd reads the directory of tc's shell from its server, for a shell
@@ -155,7 +186,7 @@ func (a *App) probeCwd(tc *conn, now time.Time, follow bool) time.Duration {
 	connects := tc.s.Status().Connects
 	if tc.probeConn != connects {
 		tc.probeConn, tc.probe, tc.probeAt, tc.probeMiss = connects, probeIdle, time.Time{}, 0
-		tc.probeRTT, tc.probeOK = 0, 0
+		tc.probeOK = 0
 	}
 	if tc.probe == probeFailed {
 		return 0
@@ -184,9 +215,7 @@ func (a *App) probeCwd(tc *conn, now time.Time, follow bool) time.Duration {
 	tc.probe, tc.probeEnters = probeRunning, tc.enterSeen
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), hostnameTimeout)
-		start := time.Now()
 		d, err := tc.s.ProbeCwd(ctx)
-		took := time.Since(start)
 		cancel()
 		a.post(func() {
 			if tc.probeConn != connects || tc.probe != probeRunning {
@@ -200,9 +229,7 @@ func (a *App) probeCwd(tc *conn, now time.Time, follow bool) time.Duration {
 				return
 			}
 			tc.probeMiss = 0
-			if tc.probeOK++; tc.probeOK > 1 && (tc.probeRTT == 0 || took < tc.probeRTT) {
-				tc.probeRTT = took
-			}
+			tc.probeOK++
 			if tc.s.Term.Cwd() == "" && d != tc.cwd {
 				a.cwdSeq++
 				tc.cwd, tc.cwdSeq = d, a.cwdSeq
@@ -229,15 +256,38 @@ func (a *App) leadTerminal(items []layout.Item, fc *conn) *conn {
 	return lead
 }
 
+// followed is the terminal of tab t that files pane fc follows: the one
+// used last when it is on fc's host and its folder is known, else
+// leadTerminal.
+func (a *App) followed(t *layout.Tab, fc *conn, now time.Time) *conn {
+	if n := a.sideAnchor(t); n != nil {
+		tc := a.conns[n.Item.ID]
+		if tc.kind == layout.Terminal && tc.host.ID == fc.host.ID {
+			if _, in, _ := a.tmuxDir(tc, now); in || tc.cwd != "" {
+				return tc
+			}
+		}
+	}
+	return a.leadTerminal(t.Items(), fc)
+}
+
 // followAction is the Files pane header's follow switch, there (ok)
-// when the host lets its Files panes follow the terminal.
-func (a *App) followAction(t *layout.Tab, n *layout.Node, cn *conn, m locales.Messages) (act kit.BarAction, ok bool) {
+// when the host lets its Files panes follow the terminal. While the
+// terminal does not say where it is it tells why, and leads to the snippet
+// that makes the shell say.
+func (a *App) followAction(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, m locales.Messages) (act kit.BarAction, ok bool) {
 	h, ok := a.host(cn.host.ID)
 	if !ok {
 		h = cn.host
 	}
 	if !h.CwdFollow || a.settings.FilesFromHome {
 		return kit.BarAction{}, false
+	}
+	if why := a.noReport(c, t, cn, m); why != "" {
+		return kit.BarAction{Key: "follow", Button: kit.IconButton{Icon: icons.Follow, Label: why, Size: kit.Tiny}, Do: func() {
+			t.Focus = n.ID
+			cn.fs.snippetOpen = true
+		}}, true
 	}
 	on := !cn.fs.noFollow
 	return kit.BarAction{Key: "follow", Button: kit.IconButton{Icon: icons.Follow, On: icons.FollowOn, Label: m.FollowTerminal(), Active: on, Toggle: true, Size: kit.Tiny}, Do: func() {
@@ -247,51 +297,25 @@ func (a *App) followAction(t *layout.Tab, n *layout.Node, cn *conn, m locales.Me
 	}}, true
 }
 
-// noReportView says, in a line, when the pane follows a terminal that
-// has been up a while without saying where it is, and the server could
-// not tell either; or that the server tells, but slowly (probeSlow). The
-// snippet that makes the shell say is a click away.
-func (a *App) noReportView(c *ui.Context, t *layout.Tab, cn *conn, tok theme.Tokens, m locales.Messages) {
+// noReport says why files pane cn does not follow its terminal: that has
+// been up a while without saying where it is, and the server could not tell
+// either; "" when it follows, or may yet.
+func (a *App) noReport(c *ui.Context, t *layout.Tab, cn *conn, m locales.Messages) string {
 	if !a.following(cn) {
-		return
+		return ""
 	}
-	lead := a.leadTerminal(t.Items(), cn)
-	if lead == nil || lead.up.IsZero() || lead.s.Term.Cwd() != "" {
-		return
+	lead := a.followed(t, cn, c.Now())
+	if lead == nil || lead.up.IsZero() || lead.s.Term.Cwd() != "" || lead.probe != probeFailed || lead.cwd != "" {
+		return ""
 	}
-	text, hidden := m.FollowNoReport(), &cn.fs.noReportHidden
-	if lead.probe != probeFailed {
-		// The server tells (followCwd reads it again in a while).
-		if !slowProbe(lead) {
-			return
-		}
-		text, hidden = m.FollowSlow(), &cn.fs.slowHidden
-	} else if lead.cwd != "" {
-		return
-	}
-	if *hidden {
-		return
+	if _, in, _ := a.tmuxDir(lead, c.Now()); in {
+		return ""
 	}
 	if wait := noReportAfter - c.Now().Sub(lead.up); wait > 0 {
 		c.After(wait)
-		return
+		return ""
 	}
-	ui.Row(c.Key("noreport")).FillWidth().AlignItems(ui.Center).Gap(6).Padding(2, 4, 2, 8).Radius(theme.RadiusCard - 2).Background(tok.Fill).Children(func() {
-		ui.Icon(c, icons.Follow.SVG).Size(14, 14).Shrink(0).TextColor(tok.TextMuted)
-		ui.Text(c, text).FontSize(theme.Footnote).TextColor(tok.TextMuted).SingleLine().Grow(1).Shrink(1)
-		if (kit.IconButton{Icon: icons.Info, Label: m.FollowHowTo(), Size: kit.Small}).Clicked(c, "howto") {
-			cn.fs.snippetOpen = true
-		}
-		if (kit.IconButton{Icon: icons.Close, Label: m.HideNotice(), Size: kit.Small}).Clicked(c, "hidenoreport") {
-			*hidden = true
-		}
-	})
-}
-
-// slowProbe says reading tc's directory from the server works, but takes
-// long enough (probeSlow) that its shell is better off reporting it.
-func slowProbe(tc *conn) bool {
-	return tc.probe != probeFailed && tc.probeOK > 1 && tc.probeRTT >= probeSlow
+	return m.FollowNoReport()
 }
 
 // snippetView is the sheet with the snippet that makes a shell report

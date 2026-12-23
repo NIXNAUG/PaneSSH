@@ -289,7 +289,7 @@ func TestTmuxPeek(t *testing.T) {
   *) printf '$0\n$4\n';;
   esac;;
 -udisplay-message*) case "$5" in
-  "\$0:") printf '@X $0\tpython3\n';;
+  "\$0:") printf '@X $0\tpython3\t/srv/my runs\n';;
   *) printf '@X $4\t-bash\n';;
   esac;;
 -ucapture-pane*) case "$5" in
@@ -309,7 +309,7 @@ esac`)
 	}
 	run, shell := info.Sessions[0], info.Sessions[1]
 	want := []string{"epoch 3/10", "@S $9 not a session", "", "| 45% | 12/27"}
-	if run.Command != "python3" || run.Idle() || !slices.Equal(run.Screen, want) {
+	if run.Command != "python3" || run.Dir != "/srv/my runs" || run.Idle() || !slices.Equal(run.Screen, want) {
 		t.Errorf("running session %+v", run)
 	}
 	if shell.Command != "-bash" || !shell.Idle() || len(shell.Screen) != 0 {

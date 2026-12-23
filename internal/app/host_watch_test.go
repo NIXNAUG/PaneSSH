@@ -4,6 +4,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 	"panessh/internal/data/layout"
@@ -27,7 +28,7 @@ func watchServer(t *testing.T) *sshtest.Server {
 		if !strings.Contains(cmd, "tmux") {
 			return 127
 		}
-		io.WriteString(ch, "@V tmux 3.4\n@S $3\t1\t0\t1700000000\t1700000300\t/srv\tyolo_train\n@X $3\tpython3\n"+
+		io.WriteString(ch, "@V tmux 3.4\n@S $3\t1\t1\t1700000000\t1700000300\t/srv\tyolo_train\n@X $3\tpython3\t/srv/runs/\n"+
 			"|     37/100      9.84G      1.1      1.4      1.0         57        640: 40% ━━━━╸─────── 162/405 9.8it/s 16.5s<24.8s\n")
 		return 0
 	}
@@ -74,6 +75,10 @@ func TestWatchOpensTmux(t *testing.T) {
 		t.Fatal("no terminal opened")
 	}
 	waitFor(t, tt, "attached", func() bool { return strings.Contains(cn.s.Term.ScreenText(), "attach-session -t '$3'") })
+	// The files beside it follow the session, not the shell it is run from.
+	if dir, in, _ := a.tmuxDir(cn, time.Now()); !in || dir != "/srv/runs" {
+		t.Errorf("in the folder %q, %v", dir, in)
+	}
 	a.openTmux(h.ID, s)
 	if len(a.ws.Tabs) != 1 || a.focused() != cn || srv.Logins() != 1 {
 		t.Errorf("opened again: %d tabs, %d logins", len(a.ws.Tabs), srv.Logins())

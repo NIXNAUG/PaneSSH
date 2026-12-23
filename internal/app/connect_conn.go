@@ -66,13 +66,10 @@ type conn struct {
 	probeMiss int
 	// enterSeen is the shell's Enters as last seen, at enterAt, and
 	// probeEnters as the last read started: an Enter since is read again
-	// soon (probeAfterEnter). probeRTT is the quickest read of the
-	// connect but its first (which starts the probe shell), probeOK how
-	// many reads found the directory.
+	// soon (probeAfterEnter). probeOK is how many reads found the directory.
 	enterSeen   uint64
 	enterAt     time.Time
 	probeEnters uint64
-	probeRTT    time.Duration
 	probeOK     int
 	// start is what an SSH terminal's shell is given each time it starts
 	// (see shellStart); tmuxConn is the connect it was last seen at,
@@ -401,11 +398,18 @@ func (a *App) finishCloseSession(c *conn) {
 	a.dropXferAsk(id)
 
 	a.keepSideWidth(c)
-	t, _ := a.ws.Locate(id)
+	t, p := a.ws.Locate(id)
 	active := t != nil && t == a.ws.ActiveTab()
+	var rowWidth float32
+	if active && sidePane(c.kind) {
+		rowWidth = a.rowWidth(rowOf(t, p), 0)
+	}
 	held := active && t.Focused().ID == id
 	a.ws.Close(id)
 	delete(a.conns, id)
+	if rowWidth > 0 {
+		a.closedBeside(t, rowWidth)
+	}
 	if c.kind == layout.Files && active && a.ws.ActiveTab() == t {
 		a.focusFirstTerminal(t)
 	} else if held {

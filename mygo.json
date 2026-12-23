@@ -1,7 +1,7 @@
 {
   "name": "PaneSSH",
   "identifier": "com.panessh.desktop",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "icon": "resources/icon.png",
   "out": "build",
   "i18n": { "dir": "locales", "source": "en" },

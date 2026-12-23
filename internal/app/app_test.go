@@ -503,8 +503,8 @@ func TestFilesPaneFromHost(t *testing.T) {
 	if a.finding {
 		t.Error("find opened on a files pane")
 	}
-	// A terminal opens beside it from its header.
-	mustClick(t, tt, "Open Terminal on the Right")
+	// A terminal opens beside it from the top bar's menu.
+	fromMore(t, tt, "Open Terminal on the Right")
 	if tab := a.ws.ActiveTab(); tab.Count(layout.Terminal) != 1 || tab.Count(layout.Files) != 1 {
 		t.Errorf("items %v", tab.Items())
 	}

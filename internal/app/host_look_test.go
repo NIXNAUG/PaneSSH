@@ -237,7 +237,9 @@ func TestLocalTerminal(t *testing.T) {
 	if tab.Count(layout.Terminal) != 2 || !isLocal(a.focused().host.ID) {
 		t.Fatalf("split: %v", a.ws.Items())
 	}
-	mustClick(t, tt, "Open Files for This Host")
+	if tt.HasText("Open Files for This Host") {
+		t.Error("a button for the files of this computer's terminal")
+	}
 	a.OpenFilesBeside()
 	a.OpenAIBeside()
 	tt.Frame()

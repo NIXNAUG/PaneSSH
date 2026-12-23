@@ -14,9 +14,9 @@ import (
 	"panessh/locales"
 )
 
-// A files pane shows the server's files alone, with their uploads and
-// downloads in one row with the breadcrumbs; its header's toggle shows the
-// local side beside them, for every pane, and remembers it.
+// A files pane shows the server's files alone, with their downloads in one
+// row with the breadcrumbs and their uploads in the top bar, whose toggle
+// shows the local side beside them, for every pane, and remembers it.
 func TestFilesSingleByDefault(t *testing.T) {
 	skipWindowsSFTP(t)
 	a, tt, fc, root := filesPaneAs(t, false, nil)
@@ -28,7 +28,7 @@ func TestFilesSingleByDefault(t *testing.T) {
 	if fc.fs.local.loaded {
 		t.Error("the local side listed")
 	}
-	for _, s := range []string{"Show Local Files", "Upload Files…", "Upload Folder…", "Download To…"} {
+	for _, s := range []string{"Show Local Files", "Upload", "Download To…"} {
 		if _, ok := tt.Find(s); !ok {
 			t.Errorf("no %q in %q", s, tt.Texts())
 		}
@@ -81,9 +81,15 @@ func TestFilesUploadAndDownloadTo(t *testing.T) {
 	a.refreshSides(fc)
 	waitFor(t, tt, "listing", func() bool { return tt.HasText("a.txt") })
 
-	mustClick(t, tt, "Upload Files…")
+	upload := func(what string) {
+		t.Helper()
+		clickControl(t, tt, "Upload")
+		tt.Frame()
+		mustClick(t, tt, what)
+	}
+	upload("Upload Files…")
 	waitFor(t, tt, "files uploaded", func() bool { return read(filepath.Join(root, "up.txt")) == "up" })
-	mustClick(t, tt, "Upload Folder…")
+	upload("Upload Folder…")
 	waitFor(t, tt, "folder uploaded", func() bool { return read(filepath.Join(root, "dir", "in.txt")) == "in" })
 	mustClick(t, tt, "a.txt")
 	tt.Frame()
