@@ -1,110 +1,84 @@
-<p align="center">
-  <img src="resources/icon.png" alt="PaneSSH 图标" width="112" height="112">
-</p>
+<div align="center">
 
-<h1 align="center">PaneSSH</h1>
+<img src="resources/icon.png" alt="PaneSSH" width="104" height="104">
 
-<p align="center">给习惯用 tmux 跑训练的人用的桌面 SSH 客户端：打开就能看到每台服务器的 GPU、有哪些 tmux 会话、训练跑到第几轮，点一下就进去。</p>
+# PaneSSH
 
-PaneSSH 是原生桌面程序，不用网页内核。目前主要在 Windows x64 上使用，Mac 版能打包，还没有充分试过。
+**一打开，就知道训练跑到哪了。**
 
-**下载**：[Releases](../../releases)　·　**怎么安装、怎么用**：[使用说明.md](使用说明.md)　·　下面的内容面向要看代码、改代码的人。
+为 tmux 和 GPU 服务器设计的桌面 SSH 客户端
 
-## 界面
+[![Release](https://img.shields.io/github/v/release/NIXNAUG/PaneSSH?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC)](https://github.com/NIXNAUG/PaneSSH/releases/latest)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+![Platform](https://img.shields.io/badge/Windows-x64-0078D4)
 
-| 指标：CPU / 内存 / GPU / 磁盘 | 服务器页：tmux 实时预览 |
-| --- | --- |
-| ![指标页，每台服务器一张卡片](docs/images/metrics.png) | ![服务器页，每个 tmux 会话一张卡片，显示训练进度和最新输出](docs/images/server-tmux.png) |
-| **终端：所有活跃会话** | **终端和右侧的 AI** |
-| ![终端页，列出活跃的 tmux 会话和服务器](docs/images/terminals.png) | ![终端里正在跑任务，右边是 AI 面板](docs/images/terminal-ai.png) |
-| **服务器文件** | **更多：设置** |
-| ![SFTP 文件列表，带上传按钮](docs/images/files.png) | ![更多页，设置按卡片分组](docs/images/more.png) |
+[**下载**](https://github.com/NIXNAUG/PaneSSH/releases/latest) · [使用说明](使用说明.md) · [反馈问题](https://github.com/NIXNAUG/PaneSSH/issues)
 
-*截图使用演示数据。*
+<img src="docs/images/server-tmux.png" alt="服务器页面：每个 tmux 会话一张卡片，显示训练进度和最新输出" width="820">
+
+</div>
+
+## 它解决什么问题
+
+在服务器上用 tmux 跑训练，想看一眼进度，通常要先连上服务器、`tmux ls`、`tmux attach`，看完再退出来，几台服务器就要重复几遍。
+
+PaneSSH 把这些直接放在界面上：**每台服务器有哪些 tmux 会话、训练到第几轮、还要多久、GPU 空不空，打开就能看到。** 想操作时点一下就进入会话。
 
 ## 功能
 
-- **tmux**：列出每台服务器上的会话，不进入会话就能看到正在运行的命令和屏幕最后几行；可以新建、重命名、结束会话。
-- **训练进度**：从屏幕输出里识别第几轮、百分比、速度和剩余时间，支持 Ultralytics（YOLO）、tqdm、Lightning 和 Keras。
-- **指标**：CPU、内存、GPU、磁盘、网络和 I/O；多张 GPU 时逐卡显示占用、显存和温度。
-- **终端**：多标签、分屏、自动补全、关键字高亮、断线重连、任务跑完通知，深浅色主题各一套配色。
-- **文件**：SFTP 浏览、上传、下载、续传，用内置编辑器直接改远程文件；没有 SFTP 的服务器改用 scp。
-- **AI**：在终端右边打开，可以读服务器状态、执行命令，会改动系统的操作先问你；支持 OpenAI、Anthropic 等接口格式，也可以让本机的智能体通过 MCP / Skill 使用你的服务器。
-- **登录**：密码、私钥、SSH Agent、一次性验证码，支持跳板机和代理；密码加密保存在本机。
-
-## 从源码构建
-
-需要 [Go](https://go.dev/dl/) 1.27.3 或更新版本，不需要 cgo。生成安装包要用 [NSIS](https://nsis.sourceforge.io/)，在 Windows 上打包时如果没装，会自动下载。
-
-```sh
-# 国内网络建议先设置模块代理
-go env -w GOPROXY=https://goproxy.cn,direct
-
-# 直接运行
-go run .
-
-# 打包 Windows 版，结果在 build/windows-amd64/
-go tool mygo build -platform windows/amd64
-```
-
-打包得到 `PaneSSH.exe`（免安装）和 `panessh-setup-<版本>-amd64.exe`（安装包）。只要 `PaneSSH.exe` 时加 `-skip-installer`。
-
-**Mac 版**：没有 Mac 也能打包。把源码推到 GitHub 后，在仓库页面点 Actions → 打包 Mac 版 → Run workflow，跑完在页面底部下载 `.dmg`。在自己的 Mac 上则运行 `go tool mygo build -platform darwin/arm64,darwin/amd64`。
-
-改版本号要改两处：`mygo.json` 里的 `version`，和 `packaging/windows/install.cmd` 里的安装包文件名。
-
-### 开发时常用
-
-```sh
-# 使用单独的数据目录，不影响正在用的 PaneSSH
-# PowerShell 写法：$env:PANESSH_DATA_DIR="D:\tmp\demo"; go run .
-PANESSH_DATA_DIR=/tmp/demo go run .
-
-# 测试与检查
-go test ./...
-go vet ./...
-gofmt -l .
-
-# 改了 locales/*.json 之后，重新生成文案代码
-GOFLAGS=-mod=mod go tool mygo generate
-
-# 本地测试用的 SSH 服务器（macOS / Linux）
-go run ./cmd/devsshd -addr 127.0.0.1:2222 -user demo -password demo -root /tmp/remote
-```
-
-## 代码结构
-
-`main.go`、`desktop.go` 和旁边几个文件负责启动、窗口、托盘和数据目录。其余代码在 `internal/` 里分层，**上层可以用下层，下层不能反过来用上层**，`internal/layers_test.go` 会检查。
-
-| 层 | 内容 | 主要的包 |
-| --- | --- | --- |
-| `app` | 界面：页面、设置、标签和分屏，把下面各层接起来 | 只有一个包，文件按前缀分组 |
-| `ai` | AI 助手 | `agent` 对话与工具，`llm` 模型接口，`policy` 操作的风险判断和授权，`acp` 外部智能体，`mcp` 对外服务，`history` 对话记录，`audit` 审计 |
-| `data` | 存在本机的数据 | `assets` 服务器和凭据，`settings` 设置，`layout` 标签和分屏，`backup` 备份 |
-| `remote` | 和服务器打交道 | `session` SSH 连接、指标、tmux，`sftpsvc` 文件，`scpfs` 没有 SFTP 时的文件，`runprogress` 识别训练进度，`netproxy` 代理 |
-| `secret` | 加密 | `keychain` 加密凭证库，`vault` 用密码加密，`keys` 私钥格式 |
-| `term` | 终端 | `vt` 终端模拟，`termview` 终端控件，`highlight` 关键字高亮，`cmdline` 命令补全 |
-| `ui` | 外观 | `kit` 通用控件，`theme` 颜色和字号，`icons` 图标，`keymap` 按键，`fileicons` 文件图标 |
-| `platform` | 操作系统相关 | 字体、日志、防睡眠、网络变化 |
-
-`internal/app` 的文件按前缀找：
-
-| 前缀 | 内容 |
+| | |
 | --- | --- |
-| `page_` | 指标、终端、文件、更多、服务器页，以及顶栏 |
-| `settings_` | “更多”里的各个设置页 |
-| `host_` | 添加和编辑服务器、分组、导入、后台连接 |
-| `connect_` | 建立连接、登录时的询问 |
-| `term_` | 终端标签和分屏、tmux、补全、剪贴板、指标栏、通知 |
-| `files_`、`edit_` | 文件面板和编辑器 |
-| `ai_` | AI 面板、模型设置、MCP / Skill |
-| `app_` | 窗口、快捷键、解锁、布局保存、日志 |
+| **tmux 预览** | 不进入会话，就能看到正在运行的命令和最新输出；可以新建、重命名、结束会话 |
+| **训练进度** | 自动识别第几轮、百分比、速度和剩余时间，支持 YOLO（Ultralytics）、tqdm、Lightning、Keras |
+| **GPU 和系统指标** | 多台服务器的 GPU、显存、温度、CPU、内存、磁盘、网络放在一页；多张显卡逐卡显示 |
+| **终端** | 标签页、分屏、命令补全、断线重连、任务跑完通知 |
+| **文件管理** | 浏览、上传、下载、拖放，直接编辑服务器上的文件 |
+| **AI 助手** | 在终端旁边帮你查问题、执行命令；接入你自己的 API 密钥，支持 DeepSeek、OpenAI、Anthropic 等 |
 
-`App` 的状态也按这些分成了几个结构体，写在各自的文件里，例如 `connectPrompts` 在 `connect_prompts.go`。
+服务器上不需要安装任何东西。看 tmux 会话需要服务器有 `tmux`，看显卡需要 NVIDIA 驱动自带的 `nvidia-smi`。
 
-其他目录：`locales/` 五种语言的文案，`icon/` 图标源文件，`resources/` 随程序发布的资源，`packaging/` 安装包，`cmd/devsshd` 测试用的 SSH 服务器。
+## 截图
 
-改代码前请先看 [AGENTS.md](AGENTS.md) 里的约定。
+| 所有服务器的状态 | 所有正在跑的会话 |
+| --- | --- |
+| ![指标页](docs/images/metrics.png) | ![终端页](docs/images/terminals.png) |
+| **终端和 AI 助手** | **文件管理** |
+| ![终端和 AI](docs/images/terminal-ai.png) | ![文件页](docs/images/files.png) |
+
+<sub>截图使用演示数据。</sub>
+
+## 下载和安装
+
+到 [Releases](https://github.com/NIXNAUG/PaneSSH/releases/latest) 下载：
+
+| 系统 | 文件 | 说明 |
+| --- | --- | --- |
+| Windows 10 / 11（x64） | `panessh-setup-…-amd64.exe` | 安装版，推荐 |
+| Windows 10 / 11（x64） | `PaneSSH-…-windows-x64.zip` | 免安装版，解压后运行 `PaneSSH.exe` |
+
+Mac 版正在测试，还没有正式发布。
+
+> 安装包没有代码签名，Windows 会提示“未知发布者”，点「更多信息 → 仍要运行」即可。安装出错见[使用说明](使用说明.md#一安装和升级)。
+
+## 三步开始
+
+1. 点右上角的 **+** →「添加服务器」，填地址、用户名、密码或密钥。已有 `~/.ssh/config` 可以直接导入。
+2. 保存后点开它，确认主机密钥。
+3. 页面上就是这台服务器的指标和 tmux 会话，点会话卡片进入。
+
+更多用法见[使用说明](使用说明.md)。
+
+## 隐私和安全
+
+- 没有账号，不收集使用数据。
+- 密码、私钥和 API 密钥加密保存在本机，主密钥放在系统钥匙串里。
+- AI 默认只能直接执行只读操作，其他操作先征求你的同意。你的问题和它读到的服务器输出，会发给你选的 AI 服务商。
+
+## 参与开发
+
+用 Go 编写，原生界面，不使用网页内核。构建方法和代码结构见[开发说明](docs/开发.md)，改代码的约定见 [AGENTS.md](AGENTS.md)。
+
+遇到问题或有建议，欢迎提 [Issue](https://github.com/NIXNAUG/PaneSSH/issues)。
 
 ## 许可
 
