@@ -1,0 +1,21 @@
+PaneSSH
+=======
+
+PaneSSH is a modified version of SSHYard 1.15.1
+(https://github.com/Licoy/sshyard), Copyright (C) Licoy and contributors.
+
+It was modified in December 2026. What changed: the interface, the name and
+the icon; previews of tmux sessions with the progress of what runs in them;
+GPU metrics; the assistant beside the terminal; the layout of the source.
+Features that were not used have been removed.
+
+PaneSSH, like the work it is based on, is licensed under the GNU Affero
+General Public License v3.0; see LICENSE. Whoever passes the program on must
+offer its complete source too, and keep this notice. It comes with no
+warranty.
+
+Third-party artwork and its licenses:
+  internal/ui/icons        Remix Icon v4.8.0, Apache-2.0
+  internal/ai/brands       LobeHub Icons, MIT
+  internal/ui/fileicons    Material Icon Theme, MIT and Apache-2.0
+                           (resources/licenses/material-icon-theme)

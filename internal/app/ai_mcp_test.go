@@ -1,0 +1,163 @@
+package app
+
+import (
+	"net"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"panessh/internal/data/settings"
+	"panessh/internal/secret/keychain"
+)
+
+// clickRowControl clicks over the settings row labeled label, right of
+// the label and down past its note, until done holds: the row's control
+// carries the same accessible label, which Find gives to the row's text
+// first.
+func clickRowControl(t *testing.T, tt *ui.Tester, label string, done func() bool) {
+	t.Helper()
+	r := mustFind(t, tt, label)
+	for y := r.Y + r.H/2; y < r.Y+48; y += 8 {
+		for x := float32(1090); x > r.X+r.W; x -= 6 {
+			tt.ClickAt(x, y)
+			tt.Frame()
+			if done() {
+				return
+			}
+		}
+	}
+	t.Fatalf("no control on the row %q", label)
+}
+
+// freePort is a port nothing listened on a moment ago.
+func freePort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
+func TestMCPAsksBeforeTurningOn(t *testing.T) {
+	a, tt := newTestApp(t)
+	tt.SetSize(1100, 2600)
+	s := a.Settings()
+	if s.MCPEnabled || s.MCPPort != settings.MCPPortDefault {
+		t.Fatalf("defaults %v %d", s.MCPEnabled, s.MCPPort)
+	}
+	s.MCPPort = freePort(t)
+	if err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	a.openSettings(prefAgents)
+	tt.Frame()
+	if a.mcp.srv != nil {
+		t.Fatalf("off: srv %v", a.mcp.srv)
+	}
+
+	// Cancel turns nothing on.
+	a.mcpAsk = &mcpAsk{open: true}
+	tt.Frame()
+	mustClick(t, tt, "Cancel")
+	tt.Frame()
+	if a.mcpAsk != nil || a.Settings().MCPEnabled {
+		t.Fatal("cancel turned it on")
+	}
+
+	clickRowControl(t, tt, "Allow AI agents to connect", func() bool { return a.mcpAsk != nil || a.Settings().MCPEnabled })
+	if a.mcpAsk == nil || a.Settings().MCPEnabled {
+		t.Fatal("the switch did not ask first")
+	}
+	mustClick(t, tt, "Turn On (3)")
+	tt.Frame()
+	if a.Settings().MCPEnabled || a.mcpAsk == nil {
+		t.Fatal("confirmed before the wait")
+	}
+	tt.Advance(time.Second)
+	tt.Frame()
+	tt.Advance(2 * time.Second)
+	tt.Frame()
+	mustClick(t, tt, "I Understand, Turn On")
+	tt.Frame()
+	if !a.Settings().MCPEnabled || a.mcp.srv == nil || a.mcp.err != nil {
+		t.Fatalf("not on: %v %v", a.mcp.srv, a.mcp.err)
+	}
+	tok, err := a.kc.Get(keychain.MCPToken)
+	if err != nil || string(tok) != a.mcp.token || len(tok) < 40 {
+		t.Fatalf("token %q %v", tok, err)
+	}
+
+	clickRowControl(t, tt, "Allow AI agents to connect", func() bool { return !a.Settings().MCPEnabled })
+	if a.Settings().MCPEnabled || a.mcp.srv != nil || a.mcpAsk != nil {
+		t.Fatal("turning off did not stop it")
+	}
+}
+
+func TestMCPBackupKeepsDeviceSwitch(t *testing.T) {
+	cur, in := settings.Default(), settings.Default()
+	in.MCPEnabled, in.MCPPort = true, 50000
+	in.MCPAllowlist, in.MCPAllowedHosts = true, []string{"foreign-1"}
+	out := mergeSettings(cur, in)
+	if out.MCPEnabled || out.MCPPort != cur.MCPPort || out.MCPAllowlist || len(out.MCPAllowedHosts) != 0 {
+		t.Fatalf("a backup changed MCP: enabled=%v port=%d allowlist=%v hosts=%v", out.MCPEnabled, out.MCPPort, out.MCPAllowlist, out.MCPAllowedHosts)
+	}
+
+	// Restoring an allow-all backup onto a restricted device must not widen MCP access.
+	cur.MCPEnabled, cur.MCPPort = true, 51000
+	cur.MCPAllowlist, cur.MCPAllowedHosts = true, []string{"local-1", "local-2"}
+	in = settings.Default()
+	in.MCPAllowlist, in.MCPAllowedHosts = false, []string{"other"}
+	out = mergeSettings(cur, in)
+	if !out.MCPEnabled || out.MCPPort != 51000 || !out.MCPAllowlist || !slices.Equal(out.MCPAllowedHosts, []string{"local-1", "local-2"}) {
+		t.Fatalf("backup widened local MCP policy: %+v", out)
+	}
+	out.MCPAllowedHosts[0] = "mutated"
+	if cur.MCPAllowedHosts[0] != "local-1" {
+		t.Fatal("mergeSettings aliased MCPAllowedHosts")
+	}
+}
+
+func TestMCPPortNormalize(t *testing.T) {
+	for _, p := range []int{0, 80, 70000} {
+		s := settings.Settings{MCPPort: p}
+		s.Normalize()
+		if s.MCPPort != settings.MCPPortDefault {
+			t.Errorf("port %d kept as %d", p, s.MCPPort)
+		}
+	}
+}
+
+func TestMCPEnableWaitsForExplicitUnlock(t *testing.T) {
+	b := &authorizationBackend{Memory: keychain.NewMemory()}
+	b.fail.Store(true)
+	a, tt := lockedTestApp(t, b)
+	a.settings.MCPPort = freePort(t)
+	a.openSettings(prefAgents)
+	tt.Frame()
+	if b.calls.Load() != 0 {
+		t.Fatal("entering settings requested authorization")
+	}
+	a.mcpAsk = &mcpAsk{open: true}
+	tt.Frame()
+	tt.Advance(mcpWait)
+	tt.Frame()
+	mustClick(t, tt, "I Understand, Turn On")
+	waitFor(t, tt, "MCP unlock failure", func() bool { return a.unlock.modal })
+	if a.settings.MCPEnabled || a.mcp.srv != nil {
+		t.Fatal("MCP enabled before authorization")
+	}
+	mustClick(t, tt, "Cancel")
+	tt.Frame()
+	if a.settings.MCPEnabled || a.mcpAsk == nil {
+		t.Fatal("cancel changed MCP or lost confirmation")
+	}
+	b.fail.Store(false)
+	mustClick(t, tt, "I Understand, Turn On")
+	waitFor(t, tt, "MCP starts after authorization", func() bool { return a.mcp.srv != nil })
+	if !a.settings.MCPEnabled || !a.unlocked() || a.mcpAsk != nil {
+		t.Fatal("MCP enable did not finish")
+	}
+}

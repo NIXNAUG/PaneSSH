@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">
+  <!-- The app icon's prompt: a chevron and a cursor -->
+  <path d="M4.3 4.3 A1.5 1.5 0 0 1 6.4 4.3 L13.1 11 A1.4 1.4 0 0 1 13.1 13 L6.4 19.7 A1.5 1.5 0 0 1 4.3 17.6 L9.9 12 L4.3 6.4 A1.5 1.5 0 0 1 4.3 4.3 Z"/>
+  <path d="M14 17 H20 A1.5 1.5 0 0 1 20 20 H14 A1.5 1.5 0 0 1 14 17 Z"/>
+</svg>

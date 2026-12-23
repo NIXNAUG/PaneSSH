@@ -1,0 +1,332 @@
+package main
+
+import (
+	"errors"
+	"log"
+	"runtime"
+
+	"github.com/egoist/mygo"
+	"panessh/icon"
+	"panessh/internal/app"
+	"panessh/internal/data/settings"
+	"panessh/locales"
+)
+
+// postUI never runs fn inline: callers may still hold application locks.
+// RunOnMain itself is synchronous, including when called from the UI thread.
+func postUI(fn func()) { go mygo.RunOnMain(fn) }
+
+// desktop owns only native lifecycle state; hiding retains the same App and view.
+// Its callbacks and all settings reads run on MyGo's UI thread.
+type desktop struct {
+	app                *app.App
+	window             *mygo.Window
+	tray               *mygo.Tray
+	trayErr            error
+	quitting           bool
+	changingVisibility bool
+	mainOnlyHidden     bool
+	fullScreen         fullScreenHide
+}
+
+func newDesktop(a *app.App, w *mygo.Window) *desktop {
+	d := &desktop{app: a, window: w}
+	d.createTray()
+	w.OnClose(d.close)
+	if runtime.GOOS == "darwin" {
+		w.OnEnterFullScreen(func() { d.fullScreen.enter(w.SetFullScreen) })
+		w.OnLeaveFullScreen(func() {
+			if target := d.fullScreen.leave(); target != hideNone {
+				d.hideWindows(target)
+			}
+		})
+	}
+	mygo.App.OnBeforeQuit(d.beforeQuit)
+	// The workspace's windows closed for the quit open again.
+	mygo.App.OnQuitCanceled(func() { d.app.SetQuitting(false) })
+	mygo.App.OnActivate(func(bool) { d.activate() })
+	if d.trayErr != nil {
+		log.Printf("create tray: %v", d.trayErr)
+		if a.Settings().CloseBehavior == settings.CloseToTray {
+			d.reportTrayError()
+		}
+		return d
+	}
+	d.updateMenu()
+	mygo.App.OnLocaleChanged(func(string) { d.updateMenu() })
+	if runtime.GOOS != "linux" {
+		d.tray.OnClick(d.show)
+		d.tray.OnRightClick(func() {
+			d.tray.SetMenu(d.menu())
+			defer d.tray.SetMenu(nil)
+			d.tray.PopUpMenu()
+		})
+	}
+	mygo.App.OnQuit(d.tray.Destroy)
+	d.tray.OnAppearanceChange(d.refreshTrayIcon)
+	d.refreshTrayIcon()
+	return d
+}
+
+func (d *desktop) createTray() {
+	png, template := icon.TrayPNG(d.app.Settings().TrayIcon, false)
+	d.tray, d.trayErr = mygo.NewTray(mygo.TrayOptions{
+		ID: "panessh.main", Icon: png, IconIsTemplate: template, ToolTip: "PaneSSH",
+	})
+}
+
+func (d *desktop) setTrayIcon(style string) error {
+	err := d.trayErr
+	if err == nil {
+		png, template := icon.TrayPNG(style, d.tray.Dark())
+		err = d.tray.SetIcon(png, template)
+	}
+	if err != nil {
+		log.Printf("update tray icon: %v", err)
+		return errors.New(locales.TrayIconFailed())
+	}
+	return nil
+}
+
+func (d *desktop) refreshTrayIcon() {
+	if err := d.setTrayIcon(d.app.Settings().TrayIcon); err != nil {
+		d.reportError(err.Error())
+	}
+}
+
+func (d *desktop) menu() *mygo.Menu {
+	items := []*mygo.MenuItem{}
+	for _, item := range []struct {
+		label  string
+		action app.TrayAction
+	}{
+		{locales.TrayShowWindow(), app.TrayOpenMain},
+		{locales.Settings(), app.TraySettings},
+		{locales.LocalTerminal(), app.TrayLocalTerminal},
+		{locales.NewHost(), app.TrayNewHost},
+	} {
+		items = append(items, &mygo.MenuItem{Label: item.label, Click: func(*mygo.MenuItem, *mygo.Window) { d.trayAction(item.action) }})
+	}
+	items = append(items, mygo.Separator(), &mygo.MenuItem{Label: locales.TrayQuit(), Click: func(*mygo.MenuItem, *mygo.Window) { d.trayAction(app.TrayQuit) }})
+	return mygo.NewMenu(items)
+}
+
+func (d *desktop) updateMenu() {
+	// AppIndicator has no direct click event; its menu is the primary action.
+	if runtime.GOOS == "linux" {
+		d.tray.SetMenu(d.menu())
+	}
+}
+
+// activate handles an explicit reopen (for example a Dock click), not focus.
+func (d *desktop) activate() {
+	if d.changingVisibility {
+		return
+	}
+	d.fullScreen.cancel()
+	if !d.window.IsVisible() || d.window.IsMinimized() {
+		d.show()
+	}
+}
+
+func (d *desktop) show() {
+	d.fullScreen.cancel()
+	startingHidden = false
+	d.changingVisibility = true
+	defer func() { d.changingVisibility = false }()
+	if runtime.GOOS == "darwin" {
+		mygo.App.Dock.Show()
+	} else {
+		d.window.SetSkipTaskbar(false)
+	}
+	d.window.Restore()
+	d.window.Show()
+	if !d.mainOnlyHidden {
+		for w := range workspaceWindows {
+			w.Show()
+		}
+	}
+	d.mainOnlyHidden = false
+	d.app.SetMinimized(false)
+}
+
+func (d *desktop) close(e *mygo.CloseEvent) {
+	if d.quitting {
+		return
+	}
+	e.PreventDefault()
+	if d.app.Settings().CloseBehavior == settings.CloseQuit {
+		// Quit the whole app, including secondary windows; a cancelled editor
+		// close must keep the main window and its drafts alive too.
+		mygo.App.Quit()
+		return
+	}
+	d.hide(hideAll)
+}
+
+type hideScope uint8
+
+const (
+	hideNone hideScope = iota
+	hideMain
+	hideAll
+)
+
+// AppKit's full-screen style can change before the animation finishes.
+// Never toggle during entry or order the window out of its own Space.
+type fullScreenHide struct {
+	entered, leaving bool
+	pending          hideScope
+}
+
+func (f *fullScreenHide) wait(target hideScope, full bool, set func(bool)) bool {
+	if !f.entered && !full {
+		return false
+	}
+	f.pending = max(f.pending, target)
+	if f.entered && full && !f.leaving {
+		f.leaving = true
+		set(false)
+	}
+	return true
+}
+
+func (f *fullScreenHide) enter(set func(bool)) {
+	f.entered = true
+	if f.pending != hideNone {
+		f.wait(f.pending, true, set)
+	}
+}
+
+func (f *fullScreenHide) leave() hideScope {
+	target := f.pending
+	*f = fullScreenHide{}
+	return target
+}
+
+// A reopen or quit cancels the hide, but an exit already sent to AppKit
+// remains in progress until the window actually leaves full screen.
+func (f *fullScreenHide) cancel() { f.pending = hideNone }
+
+func (d *desktop) hide(target hideScope) {
+	if d.quitting {
+		return
+	}
+	if d.trayErr != nil {
+		// The shortcut comes from an open window. Calling show here
+		// would also raise the other workspaces and move their focus.
+		if target == hideAll {
+			d.show()
+		}
+		d.app.ReportError(locales.TrayUnavailable())
+		return
+	}
+	if runtime.GOOS == "darwin" && d.fullScreen.wait(target, d.window.IsFullScreen(), d.window.SetFullScreen) {
+		return
+	}
+	d.hideWindows(target)
+}
+
+// hideWindows does the actual hiding, after any full-screen exit completes.
+func (d *desktop) hideWindows(target hideScope) {
+	if target == hideMain && !d.app.CanHideMainWindow() {
+		return
+	}
+	d.changingVisibility = true
+	defer func() { d.changingVisibility = false }()
+	d.mainOnlyHidden = target == hideMain
+	d.window.Hide()
+	if d.mainOnlyHidden {
+		// Other workspaces and file editors still need the Dock. Do not
+		// pause their collectors or bring their windows forward on restore.
+		for _, w := range mygo.Windows() {
+			if w != d.window && !w.IsFlyout() {
+				return
+			}
+		}
+	} else {
+		for w := range workspaceWindows {
+			w.Hide()
+		}
+	}
+	d.app.SetMinimized(true)
+	if runtime.GOOS == "darwin" {
+		mygo.App.Dock.Hide()
+	} else {
+		d.window.SetSkipTaskbar(true)
+	}
+}
+
+// startInTray hides the windows of a launch the system started at login,
+// unless the user wants the window then or there is no tray to bring it
+// back from. It runs before the app starts.
+func (d *desktop) startInTray(atLogin bool) {
+	if !startsInTray(atLogin, d.app.Settings().LoginShowWindow, d.trayErr == nil) {
+		if atLogin {
+			d.show()
+		}
+		return
+	}
+	startingHidden = true
+	d.hide(hideAll)
+	d.app.StartInTray()
+}
+
+// startsInTray says whether a launch starts with its windows hidden.
+func startsInTray(atLogin, showWindow, tray bool) bool { return atLogin && !showWindow && tray }
+
+// startingHidden keeps the workspace's windows the layout restores hidden
+// while a launch at login waits in the tray, until the app first shows.
+// Main thread only.
+var startingHidden bool
+
+func (d *desktop) beforeQuit(e *mygo.QuitEvent) {
+	d.fullScreen.cancel()
+	if e.SessionEnding {
+		d.quitting = true
+		d.app.SetQuitting(true)
+		return
+	}
+	if !d.app.AllowQuit(mygo.App.Quit) {
+		e.PreventDefault()
+		d.show()
+		return
+	}
+	// Ask editors before MyGo closes the workspace windows.
+	for _, w := range mygo.Windows() {
+		// The workspace's windows keep their tabs for the layout.
+		if w == d.window || w.IsFlyout() || workspaceWindows[w] {
+			continue
+		}
+		w.Close()
+		if !w.IsDestroyed() {
+			e.PreventDefault()
+			d.show()
+			return
+		}
+	}
+	d.quitting = true
+	d.app.SetQuitting(true)
+	// A later before/will-quit listener may cancel; reset after this native
+	// quit sequence rather than leaving future window closes in quit mode.
+	postUI(func() { d.quitting = false })
+}
+
+func (d *desktop) reportTrayError() {
+	d.reportError(locales.TrayUnavailable())
+}
+
+func (d *desktop) reportError(message string) {
+	d.show()
+	d.app.ReportError(message)
+}
+
+// trayAction does what an entry of the tray's menu says.
+func (d *desktop) trayAction(action app.TrayAction) {
+	if action == app.TrayQuit {
+		mygo.App.Quit()
+		return
+	}
+	d.show()
+	d.app.RunTrayAction(action)
+}

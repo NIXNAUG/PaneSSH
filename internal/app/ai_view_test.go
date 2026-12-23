@@ -1,0 +1,409 @@
+package app
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"panessh/internal/ai/agent"
+	"panessh/internal/ai/policy"
+	"panessh/internal/data/layout"
+	"panessh/internal/data/settings"
+	"panessh/internal/remote/sshtest"
+)
+
+// TestAIPaneLayout checks the chat page's controls: the model over the
+// messages, and the composer's text on top with, under it, permission on the
+// left and the thinking level and the send button on the right; and that
+// the model is chosen from the services' lists.
+func TestAIPaneLayout(t *testing.T) {
+	a, tt := newTestApp(t)
+	h := savedHost(t, a, "web", "10.0.0.8")
+	s := a.Settings()
+	s.AIProviders = []settings.AIProvider{
+		{ID: "p1", Name: "Alpha", Model: "alpha-1", BaseURL: "https://alpha.test/v1"},
+		{ID: "p2", Name: "Beta", Model: "beta-2", Models: []string{"beta-1", "beta-2", "beta-mini"}, BaseURL: "https://beta.test/v1"},
+	}
+	if err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	id, err := a.OpenAI(h.ID, openAt{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, gone := range []string{"Linked terminal", "No terminal", "Agent", "Alpha"} {
+		if tt.HasText(gone) {
+			t.Fatalf("%q still shows", gone)
+		}
+	}
+	perm := mustFind(t, tt, "Permission")
+	input := mustFind(t, tt, "Ask about this host")
+	model := mustFind(t, tt, "Model")
+	effort := mustFind(t, tt, "Thinking level")
+	send := mustFind(t, tt, "Send")
+	if model.Y+model.H > input.Y {
+		t.Fatalf("the model %v is not over the input %v", model, input)
+	}
+	for name, r := range map[string]ui.Rect{"permission": perm, "thinking": effort, "send": send} {
+		if r.Y < input.Y+input.H {
+			t.Fatalf("%s %v not under the input %v", name, r, input)
+		}
+	}
+	if !(perm.X < effort.X && effort.X < send.X) || send.X+send.W > input.X+input.W+8 {
+		t.Fatalf("permission %v thinking %v send %v not in order", perm, effort, send)
+	}
+	if !tt.HasText("alpha-1") || !tt.HasText("Auto") {
+		t.Fatalf("chips lack the model or level: %q", tt.Texts())
+	}
+
+	mustClick(t, tt, "Model")
+	tt.Frame()
+	if a.conns[id].ai.provider != "p1" {
+		t.Fatalf("with several providers the pane starts on %q, not the first", a.conns[id].ai.provider)
+	}
+	tt.Type("mini")
+	tt.Frame()
+	// alpha-1 stays on the chip, but not in the menu.
+	if countExact(tt, "alpha-1") != 1 || tt.HasText("beta-1") || tt.HasText("Alpha") || !tt.HasText("beta-mini") {
+		t.Fatalf("search does not filter: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	cn := a.conns[id]
+	if cn.ai.provider != "p2" || cn.ai.model != "beta-mini" || a.Menu.Key != "" || !tt.HasText("beta-mini") {
+		t.Fatalf("provider %q model %q menu %q", cn.ai.provider, cn.ai.model, a.Menu.Key)
+	}
+
+	mustClick(t, tt, "Model")
+	tt.Frame()
+	openModelSubmenu(t, a, tt, "Beta")
+	mustClick(t, tt, "beta-2")
+	tt.Frame()
+	if cn.ai.provider != "p2" || cn.ai.model != "" {
+		t.Fatalf("the default is kept as %q of %q", cn.ai.model, cn.ai.provider)
+	}
+
+	mustClick(t, tt, "Model")
+	tt.Frame()
+	tt.Type("beta-x")
+	tt.Frame()
+	mustClick(t, tt, "Use “beta-x”")
+	tt.Frame()
+	if cn.ai.provider != "p2" || cn.ai.model != "beta-x" {
+		t.Fatalf("typed model %q of %q", cn.ai.model, cn.ai.provider)
+	}
+
+	mustClick(t, tt, "Thinking level")
+	tt.Frame()
+	for _, s := range []string{"Off", "Low", "Medium", "High", "Extra high"} {
+		if !tt.HasText(s) {
+			t.Fatalf("thinking menu lacks %q: %q", s, tt.Texts())
+		}
+	}
+	mustClick(t, tt, "High")
+	tt.Frame()
+	if cn.ai.effort != "high" || !tt.HasText("High") {
+		t.Fatalf("effort %q", cn.ai.effort)
+	}
+
+	mustClick(t, tt, "Permission")
+	tt.Frame()
+	for _, s := range []string{"Read-only actions run; the rest ask you first", "Read-only actions run; the configured model reviews the rest", "Every action runs without asking"} {
+		if !tt.HasText(s) {
+			t.Fatalf("permission menu lacks %q: %q", s, tt.Texts())
+		}
+	}
+	mustClick(t, tt, "Review")
+	tt.Frame()
+	if cn.ai.mode != "review" || a.modeOf(cn) != policy.ModeReview || a.full != nil {
+		t.Fatalf("mode %q", cn.ai.mode)
+	}
+
+	mustClick(t, tt, "Model")
+	tt.Frame()
+	mustClick(t, tt, "Manage Providers…")
+	tt.Frame()
+	if !a.chatSheetOpen || a.chatSheet != prefAI {
+		t.Fatalf("sheet %v of %q", a.chatSheetOpen, a.chatSheet)
+	}
+}
+
+// TestAIPaneLinksTabTerminal checks that a pane works with the terminal
+// of its host in its own tab, and with none in a tab without one.
+func TestAIPaneLinksTabTerminal(t *testing.T) {
+	srv, err := sshtest.Start("127.0.0.1:0", "demo", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	a, tt := newTestApp(t)
+	term := connected(t, a, tt, srv)
+	tab := a.ws.ActiveTab()
+	beside, err := a.OpenAI(term.host.ID, openAt{pane: tab.Focus, edge: layout.Right}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := a.conns[beside].ai.link; got != term.id {
+		t.Fatalf("link %d, terminal %d", got, term.id)
+	}
+	alone, err := a.OpenAI(term.host.ID, openAt{}, term.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.ws.ActiveTab() == tab {
+		t.Fatal("the pane opened in the terminal's tab")
+	}
+	if got := a.conns[alone].ai.link; got != 0 {
+		t.Fatalf("a pane in another tab linked %d", got)
+	}
+}
+
+// TestAIPaneMarkdownAndSend checks that replies show as Markdown with
+// their code's buttons, that Enter sends, and that the send button stops
+// a turn while it runs.
+func TestAIPaneMarkdownAndSend(t *testing.T) {
+	a, tt := newTestApp(t)
+	h := savedHost(t, a, "web", "10.0.0.8")
+	consentHost(t, a, h.ID)
+	model := &blockModel{done: make(chan struct{})}
+	a.newModel = func(*conn) agent.Streamer { return model }
+	id, err := a.OpenAI(h.ID, openAt{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cn := a.conns[id]
+	cn.ai.items = []aiItem{{kind: "text", text: "Disk is **almost full**.\n\n```sh\ndf -h\n```\n"}}
+	tt.Frame()
+	if !tt.HasText("almost full") || tt.HasText("**almost full**") {
+		t.Fatalf("not Markdown: %q", tt.Texts())
+	}
+	if !tt.HasText("df -h") || countExact(tt, "Copy") == 0 {
+		t.Fatalf("code block: %q", tt.Texts())
+	}
+	mustClick(t, tt, "Copy")
+	tt.Frame()
+	if tt.Clipboard() != "df -h" {
+		t.Fatalf("clipboard %q", tt.Clipboard())
+	}
+	if tt.HasText("Insert into terminal") {
+		t.Fatal("insert shows without a terminal")
+	}
+
+	cn.ai.items = nil
+	tt.Frame()
+	mustClick(t, tt, "Ask about this host")
+	tt.Type("how full")
+	tt.Key(ui.Shift, ui.KeyEnter)
+	tt.Type("is the disk")
+	tt.Frame()
+	if cn.ai.running || cn.ai.input != "how full\nis the disk" {
+		t.Fatalf("Shift+Enter: running %v input %q", cn.ai.running, cn.ai.input)
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if !cn.ai.running || !paneHas(a, id, "how full\nis the disk") || cn.ai.input != "" {
+		t.Fatalf("Enter did not send: running %v items %+v", cn.ai.running, cn.ai.items)
+	}
+	if tt.HasText("Send") || !tt.HasText("Stop") || !tt.HasText("Working…") {
+		t.Fatalf("running composer: %q", tt.Texts())
+	}
+	mustClick(t, tt, "Stop")
+	waitFor(t, tt, "stopped", func() bool { return !cn.ai.running })
+	tt.Frame()
+	if !tt.HasText("Send") || strings.Contains(strings.Join(tt.Texts(), "\n"), "Working…") {
+		t.Fatalf("after stop: %q", tt.Texts())
+	}
+}
+
+func TestAIComposerEnterRedirectsAndKeepsTyping(t *testing.T) {
+	a, tt := newTestApp(t)
+	h := savedHost(t, a, "web", "10.0.0.8")
+	consentHost(t, a, h.ID)
+	model := &blockModel{done: make(chan struct{})}
+	a.newModel = func(*conn) agent.Streamer { return model }
+	id := openAIPane(t, a, h.ID)
+	cn := a.conns[id]
+	tt.Frame()
+	mustClick(t, tt, "Ask about this host")
+	tt.Type("first instruction")
+	tt.Key(0, ui.KeyEnter)
+	waitFor(t, tt, "first turn", func() bool { return cn.ai.turn == 1 && cn.ai.running })
+
+	tt.Type("replacement instruction")
+	tt.Key(0, ui.KeyEnter)
+	waitFor(t, tt, "replacement turn", func() bool { return cn.ai.turn == 2 && cn.ai.running })
+	last := cn.ai.items[len(cn.ai.items)-1]
+	if last.kind != "user" || last.text != "replacement instruction" {
+		t.Fatalf("Enter submitted the wrong draft: %+v", last)
+	}
+	tt.Type("following draft")
+	tt.Frame()
+	if cn.ai.input != "following draft" || cn.ai.turn != 2 {
+		t.Fatalf("typing after handoff: draft=%q turn=%d", cn.ai.input, cn.ai.turn)
+	}
+}
+
+// TestAIDefaultProvider checks that a pane asks the provider set as the
+// default, else the first, and that a click on a model of the settings has
+// it asked.
+func TestAIDefaultProvider(t *testing.T) {
+	a, tt := newTestApp(t)
+	tt.SetSize(1200, 2400)
+	h := savedHost(t, a, "web", "10.0.0.8")
+	s := a.Settings()
+	s.AIProviders = []settings.AIProvider{
+		{ID: "p1", Name: "Alpha", Model: "alpha-1", BaseURL: "https://alpha.test/v1"},
+		{ID: "p2", Name: "Beta", Model: "beta-2", BaseURL: "https://beta.test/v1"},
+	}
+	if err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	a.openSettings(prefAI)
+	tt.Frame()
+	if countExact(tt, "In use") != 1 {
+		t.Fatalf("one model is in use: %q", tt.Texts())
+	}
+	mustClick(t, tt, "beta-2")
+	tt.Frame()
+	if got := a.Settings().AIDefaultProvider; got != "p2" {
+		t.Fatalf("default %q", got)
+	}
+	a.page = pageWorkspace
+	id, err := a.OpenAI(h.ID, openAt{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if p := a.paneProvider(a.conns[id]); p == nil || p.ID != "p2" || !tt.HasText("beta-2") {
+		t.Fatalf("pane provider %+v", p)
+	}
+	if err := a.deleteProvider("p2"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.Settings().AIDefaultProvider != "" {
+		t.Fatalf("deleted default kept: %q", a.Settings().AIDefaultProvider)
+	}
+	if p := a.paneProvider(a.conns[id]); p != nil {
+		t.Fatalf("after delete %+v", p)
+	}
+}
+
+// TestAIPaneNarrow: the chat page labels the choices of the question; in
+// the pane beside a terminal they show as their icons, each naming what is
+// chosen in its tooltip.
+func TestAIPaneNarrow(t *testing.T) {
+	a, tt := newTestApp(t)
+	s := a.Settings()
+	s.AIProviders = []settings.AIProvider{{ID: "p", Name: "Lab", BaseURL: "http://127.0.0.1:1", Model: "lab-model"}}
+	s.AIDefaultMode = "review"
+	if err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	h := savedHost(t, a, "web", "10.0.0.8")
+	id, err := a.OpenAI(h.ID, openAt{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	for _, s := range []string{"Review", "Plan", "web", "lab-model"} {
+		if !slices.Contains(tt.Texts(), s) {
+			t.Errorf("the page misses %q: %q", s, tt.Texts())
+		}
+	}
+	a.CloseSession(id)
+	if _, err := a.Connect(h.ID, openAt{}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, tt, "the password asked for", func() bool { return a.prompting })
+	tt.Advance(time.Second)
+	mustClick(t, tt, "Cancel")
+	tt.Advance(time.Second)
+	mustClick(t, tt, "AI Assistant")
+	tt.Frame()
+	tt.Frame()
+	if a.focused() == nil || a.focused().kind != layout.AI || a.ws.ActiveTab().Count(layout.Terminal) != 1 {
+		t.Fatal("the button of the terminal's header did not open the assistant beside it")
+	}
+	for _, s := range []string{"Review", "Plan"} {
+		if slices.Contains(tt.Texts(), s) {
+			t.Errorf("the side pane labels %q: %q", s, tt.Texts())
+		}
+	}
+	for _, s := range []string{"Permission: Review", "Thinking level: Auto"} {
+		if !tt.HasText(s) {
+			t.Errorf("the side pane misses %q: %q", s, tt.Texts())
+		}
+	}
+}
+
+// TestModelMenuGroupsProviders: with several providers a model is chosen
+// from its provider's submenu, which switches the pane to that provider.
+func TestModelMenuGroupsProviders(t *testing.T) {
+	a, tt := newTestApp(t)
+	tt.SetSize(1200, 2400)
+	s := a.Settings()
+	s.AIProviders = []settings.AIProvider{
+		{ID: "p1", Name: "Alpha", Model: "alpha-1", Models: []string{"alpha-1", "alpha-2"}, BaseURL: "https://alpha.test/v1"},
+		{ID: "p2", Name: "Beta", Model: "beta-1", Models: []string{"beta-1", "beta-2"}, BaseURL: "https://beta.test/v1"},
+	}
+	s.AIDefaultProvider = "p1"
+	if err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	h := savedHost(t, a, "web", "10.0.0.8")
+	id, err := a.OpenAI(h.ID, openAt{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	mustClick(t, tt, "alpha-1")
+	tt.Frame()
+	if a.Menu.Key == "" {
+		t.Fatal("the model menu did not open")
+	}
+	openModelSubmenu(t, a, tt, "Beta")
+	mustClick(t, tt, "beta-2")
+	tt.Frame()
+	if cn := a.conns[id]; cn.ai.provider != "p2" || cn.ai.model != "beta-2" {
+		t.Fatalf("chose %q %q", cn.ai.provider, cn.ai.model)
+	}
+}
+
+// TestAIWorkingWhileTextQuiet checks that a running turn shows it is at
+// work unless its text is streaming: once the text stops growing, as while
+// a tool call is written or reviewed, it shows again.
+func TestAIWorkingWhileTextQuiet(t *testing.T) {
+	now := time.Unix(1000, 0)
+	s := &aiState{running: true, items: []aiItem{{kind: "user", text: "q"}}}
+	if ok, _ := aiWorking(s, now); !ok {
+		t.Fatal("waiting for the first reply: not working")
+	}
+	s.items = append(s.items, aiItem{kind: "text", text: "Checking"})
+	if ok, wait := aiWorking(s, now); ok || wait != aiQuiet {
+		t.Fatalf("text streaming: working %v, wait %v", ok, wait)
+	}
+	now = now.Add(aiQuiet / 2)
+	s.items[1].text += " the host"
+	if ok, wait := aiWorking(s, now); ok || wait != aiQuiet {
+		t.Fatalf("text grew: working %v, wait %v", ok, wait)
+	}
+	now = now.Add(aiQuiet)
+	if ok, wait := aiWorking(s, now); !ok || wait != 0 {
+		t.Fatalf("text quiet: working %v, wait %v", ok, wait)
+	}
+	s.items = append(s.items, aiItem{kind: "tool"})
+	if ok, _ := aiWorking(s, now); !ok {
+		t.Fatal("tool running: not working")
+	}
+	s.running = false
+	if ok, wait := aiWorking(s, now); ok || wait != 0 {
+		t.Fatalf("turn done: working %v, wait %v", ok, wait)
+	}
+}

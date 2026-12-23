@@ -1,0 +1,1460 @@
+package termview
+
+import (
+	"bytes"
+	"math"
+	"runtime"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/egoist/mygo/transfer"
+	"github.com/egoist/mygo/ui"
+	"panessh/internal/term/highlight"
+	"panessh/internal/term/vt"
+	"panessh/internal/ui/keymap"
+	"panessh/internal/ui/theme"
+)
+
+// TerminalView is PaneSSH's own native terminal widget: it draws a
+// vt.Terminal's grid with the ui Painter, glyph by glyph in its cells,
+// and turns keys, text, the input method's composition, the pointer and
+// the wheel into what the program on the other end reads. No web view
+// and no HTML terminal are involved.
+
+// Target is what a terminal view drives: the terminal it shows, and the
+// program's input and window size.
+type Target interface {
+	Terminal() *vt.Terminal
+	Write(p []byte) (int, error)
+	Resize(cols, rows int)
+}
+
+// consoleClearer is a target whose other end keeps a screen of its own,
+// as a Windows console does, and must be told when the view clears it.
+type consoleClearer interface {
+	ClearScreen()
+}
+
+const Pad = 10 // DIPs around the grid, inside the pane card
+
+// A selection drag scrolls the view taken past the grid's top or bottom:
+// slowest at the edge, and dragScrollRamp rows past it as fast as
+// dragScrollFast lines a second.
+const (
+	dragScrollRamp = 3                      // rows past the edge at the fastest
+	dragScrollSlow = 4                      // lines a second at the edge
+	dragScrollFast = 30                     // lines a second dragScrollRamp rows past it
+	dragScrollRate = 60                     // frames a second while it scrolls
+	dragScrollStep = 100 * time.Millisecond // the most a late frame scrolls
+)
+
+// Keys tells a view which keys are not the program's.
+type Keys interface {
+	// App reports a key the window's shortcuts take.
+	App(k keymap.Combo) bool
+	// Clipboard is what a key does with the clipboard on goos. alias tells
+	// of one that copies only while something is selected, and goes to the
+	// program else.
+	Clipboard(goos string, k keymap.Combo) (act ClipboardKey, alias bool)
+	// Accept reports a key that takes the command suggested on goos.
+	Accept(goos string, k keymap.Combo) bool
+}
+
+// ClipboardKey is what a key does with the clipboard.
+type ClipboardKey int
+
+const (
+	NoClipboard ClipboardKey = iota
+	CopyKey
+	PasteKey
+)
+
+// RightClick is what a right click does when no program reads the mouse:
+// it is left to the pane's menu, pastes, or copies what is selected and
+// pastes without a selection.
+type RightClick int
+
+const (
+	RightClickMenu RightClick = iota
+	RightClickPaste
+	RightClickCopyPaste
+)
+
+// Completion is what a view offers while a command is typed: nothing, the
+// rest of a command run before, or also, by itself, what the folder of a
+// path being typed holds.
+type Completion int
+
+const (
+	CompletionOff Completion = iota
+	CompletionInline
+	CompletionAuto
+)
+
+// appShortcut reports a key the window's shortcuts take.
+func (v *View) appShortcut(k ui.Key, mods ui.Modifiers) bool {
+	return v.Keys != nil && v.Keys.App(keymap.Combo{Mods: mods, Key: k})
+}
+
+type View struct {
+	target Target
+	// Local is a terminal on this computer, whose programs can read its
+	// clipboard themselves (see pasteClipboard).
+	Local bool
+	// Keys tells which keys are not the program's, nil for none.
+	Keys Keys
+	// RightClick is what a right click does when no program reads the
+	// mouse; copyOnSelect copies a selection as it is made.
+	RightClick   RightClick
+	CopyOnSelect bool
+	CursorStyle  vt.CursorStyle // user default, unless the program sets DECSCUSR
+	CursorBlink  bool           // user preference can force a steady cursor
+	Blink        cursorBlinkClock
+	// OpenLink opens a web address clicked with LinkMods; link is the one
+	// under the pointer while they are held, underlined.
+	OpenLink func(string)
+	Link     linkSpan
+	// ZoomFont makes the terminals' font n points larger (smaller when n
+	// is negative), as the wheel turns with FontMods held or a touchpad
+	// pinches; zoomAcc and pinchAcc are a touchpad's scroll and pinch on
+	// their way to the next point.
+	ZoomFont          func(n int)
+	zoomAcc, pinchAcc float32
+	// Clear leaves the background to the pane's translucent fill, for a
+	// content area on the window's material
+	Clear bool
+	// Highlighter colors the keywords of the output, nil for none; hlOverride colors those the program colored too, and
+	// hlFullScreen those of a full-screen program.
+	Highlighter                            *highlight.Highlighter
+	HighlightOverride, HighlightFullScreen bool
+	// LineNumbers and timestamps show, in a gutter left of the grid,
+	// each line's number and the time output reached it.
+	LineNumbers, Timestamps bool
+	// ScrollOnKey brings a view scrolled back to the live screen when a
+	// key or a paste goes to the shell.
+	ScrollOnKey bool
+	// Suggest completes the command typed at the shell's prompt.
+	Suggest Suggester
+
+	// font
+	FontSize            float32
+	Family              string     // the font family list; "" is "monospace"
+	LineHeight          float32    // the rows' height, a multiple of the font's line; 0 is 1
+	CharWidth           float32    // the cells' width, a multiple of the font's advance; 0 is 1
+	spaced              [2]float32 // lineHeight and charWidth, as last measured
+	scale               float32
+	CellW, CellH, base  float32 // DIPs, whole device pixels
+	Fonts               [4]ui.Font
+	shaped              [4]map[string][]ui.Glyph // by font, as fonts
+	nshaped             int
+	Cols, Rows          int
+	sized               bool
+	First               int // absolute line of the top row last drawn
+	Offset              int // lines scrolled into the scrollback
+	pushed              int // Terminal.Pushed last drawn, -1 for none to go by
+	scrollAcc           float32
+	w, h                float32 // the element's size last drawn
+	SelA, SelB          vt.Pos
+	Selecting, Selected bool
+	// a selection drag taken past the grid's top or bottom scrolls the
+	// view: dragScroll is where (-1 back, 1 forward), dragX the
+	// pointer's column, dragOver how far past the edge it is, and
+	// dragAt and dragAcc the clock and the lines of the scroll on its way
+	dragScroll      int
+	dragX, dragOver float32
+	dragAt          time.Time
+	dragAcc         float32
+	Preedit         string
+	Swallow         bool
+	// altClick is a plain left click with ⌥ (Alt elsewhere) being held:
+	// let go where it was pressed, it moves the shell's cursor there.
+	altClick bool
+	block    blockSel // the selection dragged as a block of cells
+
+	// mouse reports
+	held      bool // a button press was reported, its release not yet
+	heldBtn   vt.MouseBtn
+	lastMouse vt.Pos // the cell of the last report, for moves
+	wheelAcc  float32
+	focusSeen int8 // 0 unknown, 1 focused, -1 not
+
+	// the scrollbar: the pointer over its strip, the thumb dragged, and
+	// where in the thumb it was taken
+	BarHover, BarDrag bool
+	barGrab           float32
+
+	// what paint reuses from frame to frame, so that a frame of a
+	// terminal allocates nothing once warm
+	Snap   vt.Snapshot
+	run    []byte
+	colOf  []int
+	placed []ui.Glyph
+	marks  []uint8 // the matches on a row, as rowMatches marks them
+	label  []byte  // a gutter label being written
+
+	Matches    []vt.Match
+	Current    int
+	findGen    uint64
+	findQuery  string
+	findActive bool
+	findAt     time.Time // when the matches were found
+}
+
+func New(t Target, fontSize float32) *View {
+	return &View{target: t, FontSize: fontSize, CursorBlink: true, ScrollOnKey: true, pushed: -1}
+}
+
+// Metrics measures the cells of the terminal font at a scale, again
+// when its size or family changes.
+func (v *View) Metrics(scale float32) {
+	if scale <= 0 {
+		scale = 1
+	}
+	fam := v.Family
+	if fam == "" {
+		fam = "monospace"
+	}
+	spacing := [2]float32{v.LineHeight, v.CharWidth}
+	if v.CellW > 0 && v.scale == scale && v.Fonts[0].Size == v.FontSize && v.Fonts[0].Family == fam && v.spaced == spacing {
+		return
+	}
+	v.scale, v.spaced = scale, spacing
+	for i := range v.Fonts {
+		f := ui.Font{Family: fam, Size: v.FontSize, Weight: 400}
+		if i&1 != 0 {
+			f.Weight = 700
+		}
+		f.Italic = i&2 != 0
+		v.Fonts[i] = f
+	}
+	m := v.Fonts[0].Metrics()
+	adv := float32(0)
+	for _, g := range ui.Shape(asciiPrintable, v.Fonts[0]) {
+		adv = max(adv, g.Advance)
+	}
+	if adv <= 0 {
+		adv = v.FontSize * 0.6
+	}
+	h := m.Ascent + m.Descent + m.LineGap
+	if h <= 0 {
+		h = v.FontSize * 1.25
+		m.Ascent = v.FontSize
+	}
+	if v.LineHeight > 0 {
+		h *= v.LineHeight
+	}
+	if v.CharWidth > 0 {
+		adv *= v.CharWidth
+	}
+	cw := max(float32(math.Ceil(float64(adv*scale-0.05))), 1)
+	ch := max(float32(math.Ceil(float64(h*scale-0.05))), 1)
+	v.CellW, v.CellH = cw/scale, ch/scale
+	v.base = float32(math.Round(float64((ch-(m.Ascent+m.Descent)*scale)/2+m.Ascent*scale))) / scale
+	v.shaped, v.nshaped = [4]map[string][]ui.Glyph{}, 0
+}
+
+const asciiPrintable = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+
+// gridSize is how many cells fit in w×h DIPs.
+func (v *View) gridSize(w, h float32) (int, int) {
+	if v.CellW == 0 {
+		return 80, 24
+	}
+	cols := int((w - 2*Pad - v.gutterW()) / v.CellW)
+	rows := int((h - 2*Pad) / v.CellH)
+	return max(cols, 2), max(rows, 1)
+}
+
+// gutterDigits is the least room line numbers take, so that the grid
+// does not narrow, and the program get a resize, each time they grow.
+const gutterDigits = 5
+
+// timeLayout is how the gutter shows the time output reached a line.
+const timeLayout = "15:04:05"
+
+// gutterCells is how many cells the gutter left of the grid takes: the
+// time and the line number, and a cell each side of the line between it
+// and the grid; 0 when it shows neither.
+func (v *View) gutterCells() int {
+	n := 0
+	if v.Timestamps {
+		n += len(timeLayout)
+	}
+	if v.LineNumbers {
+		if n > 0 {
+			n++
+		}
+		n += v.numberCells()
+	}
+	if n > 0 {
+		n += 2
+	}
+	return n
+}
+
+// numberCells is how many cells the line numbers take: room for the
+// newest line's, as last drawn.
+func (v *View) numberCells() int {
+	n, d := v.Snap.First+v.Snap.Offset+v.Snap.Rows, 1
+	for ; n >= 10; n /= 10 {
+		d++
+	}
+	return max(d, gutterDigits)
+}
+
+// gutterW is the gutter's width in DIPs.
+func (v *View) gutterW() float32 { return float32(v.gutterCells()) * v.CellW }
+
+// The scrollbar is drawn in the right padding: thin at rest, wide under
+// the pointer, and its thumb never shorter than barMinThumb.
+const (
+	barThin, barWide = 4, 8
+	barMinThumb      = 16
+)
+
+// ScrollBar returns the scrollbar's strip and thumb in the element's box,
+// as last drawn; ok is false without a scrollback (and on the alternate
+// screen, which has none).
+func (v *View) ScrollBar() (track, thumb ui.Rect, ok bool) {
+	s := &v.Snap
+	if s.Scrollback <= 0 || v.w <= 0 || v.h <= 0 {
+		return ui.Rect{}, ui.Rect{}, false
+	}
+	track = ui.Rect{X: v.w - Pad, W: Pad, H: v.h}
+	h := min(max(v.h*float32(s.Rows)/float32(s.Scrollback+s.Rows), barMinThumb), v.h)
+	top := (v.h - h) * float32(s.Scrollback-s.Offset) / float32(s.Scrollback)
+	return track, ui.Rect{X: track.X, Y: top, W: Pad, H: h}, true
+}
+
+// barOffset is the scroll offset that puts the thumb's top at y.
+func (v *View) barOffset(y float32) int {
+	_, thumb, ok := v.ScrollBar()
+	room := v.h - thumb.H
+	if !ok || room <= 0 {
+		return v.Offset
+	}
+	f := min(max(y/room, 0), 1)
+	sb := v.Snap.Scrollback
+	return sb - int(math.Round(float64(f*float32(sb))))
+}
+
+// barPress takes a left press on the scrollbar's strip and starts
+// dragging the thumb; a press off the thumb first brings its middle
+// there.
+func (v *View) barPress(x, y float32) bool {
+	track, thumb, ok := v.ScrollBar()
+	if !ok || !track.Contains(x, y) {
+		return false
+	}
+	if thumb.Contains(x, y) {
+		v.barGrab = y - thumb.Y
+	} else {
+		v.barGrab = thumb.H / 2
+		v.Offset = v.barOffset(y - v.barGrab)
+	}
+	v.BarDrag, v.BarHover = true, true
+	return true
+}
+
+// cellAt is the cell under a point in the element's box.
+func (v *View) cellAt(x, y float32) vt.Pos {
+	if v.CellW == 0 {
+		return vt.Pos{Line: v.First}
+	}
+	row := int(math.Floor(float64((y - Pad) / v.CellH)))
+	row = max(0, min(row, v.Rows-1))
+	return vt.Pos{Line: v.First + row, Col: v.colAt(x)}
+}
+
+// colAt is the column at x in the element's box, within the grid's.
+func (v *View) colAt(x float32) int {
+	if v.CellW == 0 {
+		return 0
+	}
+	col := int(math.Floor(float64((x - Pad - v.gutterW()) / v.CellW)))
+	return max(0, min(col, v.Cols-1))
+}
+
+// dragScrollAt is where a selection drag at y scrolls the view: -1 above
+// the grid's top, 1 below its bottom, 0 on it, its first and last rows
+// whole, so that a click on them that wobbles stays a click; over is how
+// far past that edge it is in DIPs.
+func (v *View) dragScrollAt(y float32) (dir int, over float32) {
+	if v.CellW == 0 || v.Rows <= 0 {
+		return 0, 0
+	}
+	top := float32(Pad)
+	bottom := Pad + float32(v.Rows)*v.CellH
+	switch {
+	case y < top:
+		return -1, top - y
+	case y > bottom:
+		return 1, y - bottom
+	}
+	return 0, 0
+}
+
+// dragRate is the lines a second a selection drag past the edge scrolls
+// the view: slowest at it, fastest dragScrollRamp rows past.
+func (v *View) dragRate() float32 {
+	if v.CellH <= 0 || v.Rows <= 0 {
+		return dragScrollSlow
+	}
+	f := min(v.dragOver/(dragScrollRamp*v.CellH), 1)
+	return dragScrollSlow + (dragScrollFast-dragScrollSlow)*f
+}
+
+// autoScroll moves the view on as a selection drag held past its edge
+// scrolls it, at the painter's clock.
+func (v *View) autoScroll(p *ui.Painter) {
+	if !v.Selecting || v.dragScroll == 0 {
+		return
+	}
+	now := p.Now()
+	if v.dragAt.IsZero() {
+		v.dragAt = now
+	}
+	// A frame long after the last, as after the window was hid, scrolls no
+	// further than dragScrollStep does; one painted at a refresh before the
+	// event that started it, none.
+	dt := max(min(now.Sub(v.dragAt), dragScrollStep), 0)
+	v.dragAt = now
+	v.dragAcc += float32(dt.Seconds()) * v.dragRate()
+	if n := int(v.dragAcc); n > 0 {
+		v.dragAcc -= float32(n)
+		v.Offset = max(v.Offset-v.dragScroll*n, 0)
+	}
+}
+
+// dragScrolls reports whether the view s shows can still scroll the way a
+// selection drag scrolls it: not past the live screen, the scrollback's
+// first line, nor on the alternate screen, which has none.
+func (v *View) dragScrolls(s *vt.Snapshot) bool {
+	if v.dragScroll > 0 {
+		return s.Offset > 0
+	}
+	return s.Offset < s.Scrollback
+}
+
+// dragExtend puts the end of a selection drag at the row the view scrolled
+// past, at the pointer's column.
+func (v *View) dragExtend() {
+	line := v.First
+	if v.dragScroll > 0 {
+		line = v.First + v.Rows - 1
+	}
+	v.SelB = vt.Pos{Line: line, Col: v.colAt(v.dragX)}
+	v.Selected = v.SelA != v.SelB || v.Selected
+}
+
+func (v *View) shape(text string, bold, italic bool) []ui.Glyph {
+	return v.shapeBytes([]byte(text), fontIndex(bold, italic))
+}
+
+// fontIndex is the index of the font of a style in fonts.
+func fontIndex(bold, italic bool) int {
+	i := 0
+	if bold {
+		i |= 1
+	}
+	if italic {
+		i |= 2
+	}
+	return i
+}
+
+// shapeBytes shapes text in font i, the same text once: looking a text
+// up does not allocate.
+func (v *View) shapeBytes(text []byte, i int) []ui.Glyph {
+	if g, ok := v.shaped[i][string(text)]; ok {
+		return g
+	}
+	if v.nshaped > 4096 {
+		v.shaped, v.nshaped = [4]map[string][]ui.Glyph{}, 0
+	}
+	if v.shaped[i] == nil {
+		v.shaped[i] = map[string][]ui.Glyph{}
+	}
+	g := ui.Shape(string(text), v.Fonts[i])
+	v.shaped[i][string(text)] = g
+	v.nshaped++
+	return g
+}
+
+// selection returns the selection in order.
+func (v *View) selection() (vt.Pos, vt.Pos, bool) {
+	if !v.Selected {
+		return vt.Pos{}, vt.Pos{}, false
+	}
+	a, b := v.SelA, v.SelB
+	if b.Less(a) {
+		a, b = b, a
+	}
+	return a, b, true
+}
+
+// selectedCols is the columns of line the selection takes, from to to
+// inclusive; from > to when it takes none.
+func (v *View) selectedCols(line int) (from, to int) {
+	if v.block.on {
+		return v.blockCols(line)
+	}
+	a, b, ok := v.selection()
+	if !ok || line < a.Line || line > b.Line {
+		return 1, 0
+	}
+	from, to = 0, math.MaxInt
+	if line == a.Line {
+		from = a.Col
+	}
+	if line == b.Line {
+		to = b.Col
+	}
+	return from, to
+}
+
+// SelectedText is the text selected, or "".
+func (v *View) SelectedText() string {
+	a, b, ok := v.selection()
+	if !ok {
+		return ""
+	}
+	if v.block.on {
+		return v.blockText()
+	}
+	return v.target.Terminal().Text(a, b)
+}
+
+// findEvery is how often at most the matches are found again as output
+// streams in: each time searches the whole scrollback.
+const findEvery = 150 * time.Millisecond
+
+// UpdateFind recomputes the matches of the query as the output changes,
+// at most every findEvery for the same query. It returns how long until
+// the output that came in since may be searched, 0 for none.
+func (v *View) UpdateFind(query string, active bool, now time.Time) time.Duration {
+	t := v.target.Terminal()
+	gen := t.Generation()
+	if !active || query == "" {
+		v.Matches, v.findQuery, v.findActive = nil, "", false
+		return 0
+	}
+	if v.findActive && query == v.findQuery {
+		if gen == v.findGen {
+			return 0
+		}
+		if wait := v.findAt.Add(findEvery).Sub(now); wait > 0 {
+			return wait
+		}
+	}
+	v.Matches = t.Find(query, false)
+	v.findGen, v.findQuery, v.findActive, v.findAt = gen, query, true, now
+	if v.Current >= len(v.Matches) {
+		v.Current = max(len(v.Matches)-1, 0)
+	}
+	return 0
+}
+
+// ShowMatch scrolls match i into view.
+func (v *View) ShowMatch(i int) {
+	if i < 0 || i >= len(v.Matches) {
+		return
+	}
+	v.Current = i
+	v.Offset = v.target.Terminal().OffsetFor(v.Matches[i].Line, v.Offset)
+}
+
+// rowMatches marks the cells of the matches on line in cols columns: 1
+// for a match, 2 for the current one. It is nil without any.
+func (v *View) rowMatches(line, cols int) []uint8 {
+	// The matches are in order, and do not span lines.
+	i := sort.Search(len(v.Matches), func(i int) bool { return v.Matches[i].Line >= line })
+	if i == len(v.Matches) || v.Matches[i].Line != line {
+		return nil
+	}
+	v.marks = slices.Grow(v.marks[:0], cols)[:cols]
+	clear(v.marks)
+	for ; i < len(v.Matches) && v.Matches[i].Line == line; i++ {
+		m := v.Matches[i]
+		mark := uint8(1)
+		if i == v.Current {
+			mark = 2
+		}
+		for x := max(m.Col, 0); x < min(m.Col+m.Len, cols); x++ {
+			v.marks[x] = mark
+		}
+	}
+	return v.marks
+}
+
+// Paint draws the grid, the selection, the matches, the cursor and the
+// composition.
+func (v *View) Paint(p *ui.Painter, r ui.Rect, pal *theme.Terminal, focused bool) {
+	v.Metrics(p.Scale())
+	gutter := v.gutterCells()
+	cols, rows := v.gridSize(r.W, r.H)
+	if !v.sized || cols != v.Cols || rows != v.Rows {
+		if v.sized && cols != v.Cols {
+			// The lines are reflowed: the selection's are not where it was.
+			v.Selected, v.Selecting = false, false
+			v.dragScroll = 0
+		}
+		v.Cols, v.Rows, v.sized = cols, rows, true
+		v.target.Resize(cols, rows)
+		// The lines it pushed or reflowed are not output to hold still for.
+		v.pushed = -1
+	}
+	t := v.target.Terminal()
+	// A view scrolled back stays on the lines it shows while output
+	// pushes more into the scrollback; the live screen follows it.
+	pushed := t.Pushed()
+	if v.Offset > 0 && v.pushed >= 0 && pushed >= 0 {
+		v.Offset += pushed - v.pushed
+	}
+	v.pushed = pushed
+	v.autoScroll(p)
+	t.SnapshotInto(&v.Snap, v.Offset)
+	snap := &v.Snap
+	if v.Highlighter != nil && (v.HighlightFullScreen || !snap.Modes.AltScreen) {
+		v.Highlighter.Apply(snap.Lines, v.HighlightOverride)
+	}
+	v.Offset, v.First = snap.Offset, snap.First
+	if v.Selecting && v.dragScroll != 0 {
+		v.dragExtend()
+		// The frames that move it, while it can move: none held at the
+		// live screen or the scrollback's top.
+		if v.dragScrolls(snap) {
+			p.AnimationFrameRate(dragScrollRate)
+		} else {
+			v.dragAt = time.Time{}
+		}
+	}
+	v.w, v.h = r.W, r.H
+	if !v.Clear {
+		p.Fill(r, pal.Background, 0)
+	}
+	s := v.scale
+	gx := float32(math.Round(float64((r.X+Pad)*s))) / s
+	ox := float32(math.Round(float64((r.X+Pad+float32(gutter)*v.CellW)*s))) / s
+	oy := float32(math.Round(float64((r.Y+Pad)*s))) / s
+	cw, ch := v.CellW, v.CellH
+	if gutter > 0 {
+		v.paintGutter(p, r, snap, gx, oy, gutter, pal)
+	}
+
+	for y, line := range snap.Lines {
+		ry := oy + float32(y)*ch
+		abs := snap.First + y
+		selFrom, selTo := v.rowSelection(abs, line)
+		marks := v.rowMatches(abs, snap.Cols)
+		// backgrounds
+		for x := 0; x < len(line.Cells) && x < snap.Cols; x++ {
+			c := line.Cells[x]
+			_, bg, set := cellColors(c, pal)
+			switch {
+			case x >= selFrom && x <= selTo:
+				bg, set = pal.Selection, true
+			case marks != nil && marks[x] == 1:
+				bg, set = pal.Match, true
+			case marks != nil && marks[x] == 2:
+				bg, set = pal.MatchCurrent, true
+			}
+			if set {
+				w := float32(max(int(c.Width), 1))
+				p.Fill(ui.Rect{X: ox + float32(x)*cw, Y: ry, W: cw * w, H: ch}, bg, 0)
+			}
+		}
+		// text, in runs of one style whose glyphs go in their cells
+		x := 0
+		for x < len(line.Cells) && x < snap.Cols {
+			c := line.Cells[x]
+			if c.Width == 0 || c.Rune == 0 || c.Rune == ' ' {
+				x++
+				continue
+			}
+			fg, _, _ := cellColors(c, pal)
+			bold, italic := c.Attr&vt.Bold != 0, c.Attr&vt.Italic != 0
+			run, colOf := v.run[:0], v.colOf[:0]
+			start := x
+			for x < len(line.Cells) && x < snap.Cols {
+				d := line.Cells[x]
+				if d.Width == 0 {
+					x++
+					continue
+				}
+				if d.Rune == 0 || d.Rune == ' ' {
+					break
+				}
+				f2, _, _ := cellColors(d, pal)
+				if f2 != fg || (d.Attr&vt.Bold != 0) != bold || (d.Attr&vt.Italic != 0) != italic || (d.Attr^c.Attr)&(vt.Underline|vt.Strike) != 0 {
+					break
+				}
+				run = utf8.AppendRune(run, d.Rune)
+				colOf = append(colOf, x)
+				// what joins the rune is drawn in its cell
+				if d.Comb != 0 {
+					for _, cr := range d.Comb.String() {
+						run = utf8.AppendRune(run, cr)
+						colOf = append(colOf, x)
+					}
+				}
+				x++
+			}
+			v.run, v.colOf = run, colOf
+			if len(run) == 0 {
+				x = start + 1
+				continue
+			}
+			g := v.shapeBytes(run, fontIndex(bold, italic))
+			placed := append(v.placed[:0], g...)
+			v.placed = placed
+			placeGlyphs(placed, g, colOf, line.Cells, cw)
+			p.Glyphs(placed, ox, ry+v.base, fg)
+			// decorations
+			if d := line.Cells[start].Attr; d&(vt.Underline|vt.Strike) != 0 {
+				end := colOf[len(colOf)-1] + 1
+				x0, x1 := ox+float32(start)*cw, ox+float32(end)*cw
+				th := max(1/s, 1)
+				if d&vt.Underline != 0 {
+					p.Fill(ui.Rect{X: x0, Y: ry + v.base + 2/s, W: x1 - x0, H: th}, fg, 0)
+				}
+				if d&vt.Strike != 0 {
+					p.Fill(ui.Rect{X: x0, Y: ry + v.base - v.FontSize*0.3, W: x1 - x0, H: th}, fg, 0)
+				}
+			}
+		}
+		// the link under the pointer, underlined
+		if from, to := v.linkCols(abs, snap.Cols); from <= to {
+			x0, x1 := ox+float32(from)*cw, ox+float32(to+1)*cw
+			p.Fill(ui.Rect{X: x0, Y: ry + v.base + 2/s, W: x1 - x0, H: max(1/s, 1)}, pal.Foreground, 0)
+		}
+	}
+
+	v.paintGhost(p, snap, ox, oy, pal, focused)
+
+	// cursor
+	if v.showCursor(p, focused) {
+		cx := ox + float32(min(snap.CursorX, snap.Cols-1))*cw
+		cy := oy + float32(snap.CursorY)*ch
+		w := cw
+		var under vt.Cell
+		if line := snap.Lines[snap.CursorY]; snap.CursorX < len(line.Cells) {
+			under = line.Cells[snap.CursorX]
+			if under.Width == 2 {
+				w = 2 * cw
+			}
+		}
+		cur := ui.Rect{X: cx, Y: cy, W: w, H: ch}
+		style := v.CursorStyle
+		if snap.CursorStyleSet {
+			style = snap.CursorStyle
+		}
+		switch {
+		case !focused:
+			p.Stroke(cur, pal.Cursor, 0, 1/s)
+		case style == vt.CursorUnderline:
+			p.Fill(ui.Rect{X: cx, Y: cy + ch - 2, W: w, H: 2}, pal.Cursor, 0)
+		case style == vt.CursorBar:
+			p.Fill(ui.Rect{X: cx, Y: cy, W: max(2/s, 1.5), H: ch}, pal.Cursor, 0)
+		default:
+			p.Fill(cur, pal.Cursor, 0)
+			if under.Rune > ' ' {
+				g := v.shape(under.Text(), under.Attr&vt.Bold != 0, under.Attr&vt.Italic != 0)
+				placed := make([]ui.Glyph, len(g))
+				copy(placed, g)
+				shift := float32(0)
+				for i := range placed {
+					if i > 0 && g[i].Cluster == g[i-1].Cluster {
+						placed[i].X = g[i].X + shift // a mark on the base
+						continue
+					}
+					placed[i].X = max((w-placed[i].Advance)/2, 0)
+					shift = placed[i].X - g[i].X
+				}
+				p.Glyphs(placed, cx, cy+v.base, pal.CursorText)
+			}
+		}
+	}
+
+	// the input method's composition, at the cursor
+	if v.Preedit != "" && snap.CursorY >= 0 && snap.CursorY < snap.Rows {
+		cx := ox + float32(snap.CursorX)*cw
+		cy := oy + float32(snap.CursorY)*ch
+		g := v.shape(v.Preedit, false, false)
+		w := float32(0)
+		for _, gl := range g {
+			w = max(w, gl.X+gl.Advance)
+		}
+		p.Fill(ui.Rect{X: cx, Y: cy, W: w, H: ch}, pal.Background, 0)
+		p.Glyphs(g, cx, cy+v.base, pal.Foreground)
+		p.Fill(ui.Rect{X: cx, Y: cy + ch - 1, W: w, H: 1}, pal.Foreground, 0)
+	}
+
+	// where the view is in the scrollback: shown scrolled up, or with the
+	// pointer on it
+	if _, thumb, ok := v.ScrollBar(); ok && (snap.Offset > 0 || v.BarHover || v.BarDrag) {
+		w, alpha := float32(barThin), float32(0.35)
+		if v.BarHover || v.BarDrag {
+			w, alpha = barWide, 0.5
+		}
+		p.Fill(ui.Rect{X: r.X + r.W - 2 - w, Y: r.Y + thumb.Y, W: w, H: thumb.H}, pal.Foreground.Alpha(alpha), w/2)
+	}
+}
+
+// paintGutter draws, left of each row of the grid, the time output
+// reached it and its line number, in cells columns from x, and a line
+// between them and the grid. A row output never reached has neither,
+// unless it is above the cursor: those are numbered.
+func (v *View) paintGutter(p *ui.Painter, r ui.Rect, snap *vt.Snapshot, x, y float32, cells int, pal *theme.Terminal) {
+	cw, ch, s := v.CellW, v.CellH, v.scale
+	numAt := 0
+	if v.Timestamps {
+		numAt = len(timeLayout) + 1
+	}
+	numEnd := cells - 2
+	cursor := snap.First + snap.CursorY
+	for row, line := range snap.Lines {
+		ry := y + float32(row)*ch + v.base
+		if v.Timestamps && line.Time != 0 {
+			v.label = time.Unix(line.Time, 0).AppendFormat(v.label[:0], timeLayout)
+			v.gutterText(p, v.label, x, ry, pal.Foreground.Alpha(0.4))
+		}
+		if abs := snap.First + row; v.LineNumbers && (line.Time != 0 || abs <= cursor) {
+			v.label = strconv.AppendInt(v.label[:0], int64(abs+1), 10)
+			v.gutterText(p, v.label, x+float32(max(numEnd-len(v.label), numAt))*cw, ry, pal.Foreground.Alpha(0.55))
+		}
+	}
+	lx := float32(math.Round(float64((x+float32(cells-1)*cw)*s))) / s
+	p.Fill(ui.Rect{X: lx, Y: r.Y, W: max(1/s, 1), H: r.H}, pal.Foreground.Alpha(0.12), 0)
+}
+
+// gutterText draws text, ASCII, one character a cell from x, its
+// baseline at y.
+func (v *View) gutterText(p *ui.Painter, text []byte, x, y float32, c ui.Color) {
+	placed := v.placed[:0]
+	for i := range text {
+		for _, g := range v.shapeBytes(text[i:i+1], 0) {
+			g.X = float32(i)*v.CellW + max((v.CellW-g.Advance)/2, 0)
+			placed = append(placed, g)
+		}
+	}
+	v.placed = placed
+	p.Glyphs(placed, x, y, c)
+}
+
+// placeGlyphs puts the glyphs g of a run of cells in their cells:
+// colOf is the column of each rune of the run. Each cluster is centered
+// in its cell(s), as monospace fallback fonts are often narrower or
+// wider; the glyphs after the first of a cluster (combining marks) keep
+// their place on it.
+func placeGlyphs(placed, g []ui.Glyph, colOf []int, cells []vt.Cell, cw float32) {
+	shift := float32(0)
+	for i := range placed {
+		ci := placed[i].Cluster
+		if ci < 0 || ci >= len(colOf) {
+			continue
+		}
+		if i > 0 && g[i].Cluster == g[i-1].Cluster {
+			placed[i].X = g[i].X + shift
+			continue
+		}
+		col := colOf[ci]
+		cellsW := cw * float32(max(int(cells[col].Width), 1))
+		dx := (cellsW - placed[i].Advance) / 2
+		// A ligature over several cells starts at the first.
+		if end := ci + max(placed[i].Runes, 1) - 1; end < len(colOf) && colOf[end] != col || placed[i].Advance > cellsW {
+			dx = 0
+		}
+		placed[i].X = float32(col)*cw + max(dx, 0)
+		shift = placed[i].X - g[i].X
+	}
+}
+
+// Caret is the cursor's cell in the element's box, where the input
+// method's window goes.
+func (v *View) Caret() ui.Rect {
+	x, y := v.target.Terminal().Cursor(v.Offset)
+	return ui.Rect{X: Pad + v.gutterW() + float32(x)*v.CellW, Y: Pad + float32(y)*v.CellH, W: max(v.CellW, 1), H: max(v.CellH, 1)}
+}
+
+// ClearScreen clears the terminal's scrollback and the screen above the
+// cursor's line, as ⌘K does in Terminal.app, and returns the view to the
+// live screen. A full-screen program's screen is left alone.
+func (v *View) ClearScreen() bool {
+	if !v.target.Terminal().ClearScreen() {
+		return false
+	}
+	v.Offset = 0
+	v.dragScroll = 0
+	v.Selected, v.Selecting = false, false
+	v.block.on, v.block.pending = false, false
+	v.SelA, v.SelB = vt.Pos{}, vt.Pos{}
+	if c, ok := v.target.(consoleClearer); ok {
+		c.ClearScreen()
+	}
+	return true
+}
+
+func (v *View) Send(b []byte) {
+	if len(b) == 0 {
+		return
+	}
+	v.Blink.At = time.Time{}
+	if v.ScrollOnKey {
+		v.Offset = 0
+	}
+	v.Selected = false
+	v.dragScroll = 0
+	v.target.Write(b) // refused while a paste waits for the server to take it
+}
+
+// reports says whether the program gets the mouse: it asked, the view is
+// at the bottom, and the user is not holding the key that keeps the mouse
+// for selecting text (Shift, or ⌥ too on macOS).
+func (v *View) reports(m vt.Modes, mods ui.Modifiers) bool {
+	if m.Mouse == vt.MouseOff || v.Offset != 0 {
+		return false
+	}
+	if mods&ui.Shift != 0 || runtime.GOOS == "darwin" && mods&ui.Alt != 0 {
+		return false
+	}
+	return true
+}
+
+// report sends a mouse event at cell p of the view to the program.
+func (v *View) report(m vt.Modes, btn vt.MouseBtn, act vt.MouseAction, p vt.Pos, mods ui.Modifiers) {
+	ev := vt.MouseEvent{Button: btn, Action: act, Col: p.Col, Row: p.Line - v.First,
+		Shift: mods&ui.Shift != 0, Alt: mods&ui.Alt != 0 && runtime.GOOS != "darwin", Ctrl: mods&ui.Ctrl != 0}
+	if b := vt.EncodeMouse(m, ev); b != nil {
+		v.target.Write(b)
+	}
+}
+
+// moveCursorTo moves the shell's cursor to the cell p, as ⌥-click
+// (Alt-click elsewhere) does: the arrows that take it there along the
+// line it is on. Only on the main screen of a program that does not read
+// the mouse, and only within the cursor's line, lines that wrapped
+// counting as one; up and down would page through a shell's history.
+func (v *View) moveCursorTo(p vt.Pos) {
+	snap := v.target.Terminal().Snapshot(0)
+	if snap.Modes.AltScreen || snap.Modes.Mouse != vt.MouseOff {
+		return
+	}
+	if steps, ok := snap.CursorSteps(p.Line-snap.First, p.Col); ok {
+		v.Send(cursorMoveBytes(steps, snap.Modes))
+	}
+}
+
+// cursorMoveBytes are the arrows that move the cursor steps characters
+// right, left when negative, in the cursor key mode of m (DECCKM).
+func cursorMoveBytes(steps int, m vt.Modes) []byte {
+	k := ui.KeyRight
+	if steps < 0 {
+		k = ui.KeyLeft
+	}
+	b, _ := EncodeKey(k, 0, m)
+	return bytes.Repeat(b, abs(steps))
+}
+
+// FocusChanged reports the focus coming to or leaving the pane to a
+// program that asked for it (1004).
+func (v *View) FocusChanged(focused bool) {
+	seen := int8(-1)
+	if focused {
+		seen = 1
+	}
+	if v.focusSeen == seen {
+		return
+	}
+	first := v.focusSeen == 0
+	v.focusSeen = seen
+	v.Blink.At = time.Time{}
+	if first {
+		return
+	}
+	if b := vt.EncodeFocus(v.target.Terminal().Modes(), focused); b != nil {
+		v.target.Write(b)
+	}
+}
+
+// Paste sends text as pasted.
+func (v *View) Paste(text string) {
+	if text == "" {
+		return
+	}
+	v.Suggest.pasted(v.target.Terminal(), text)
+	v.Send(pasteBytes(text, v.target.Terminal().Modes()))
+}
+
+// PasteClipboard pastes the clipboard's text. A local terminal given a
+// clipboard with an image and no text sends Ctrl+V instead, as the key
+// a program such as Codex CLI or Claude Code takes to read the image
+// from the system clipboard itself; it goes to this terminal alone. A
+// remote one has nothing to send: its programs cannot read this
+// computer's clipboard.
+func (v *View) PasteClipboard(cb clipboard) {
+	text := cb.ReadClipboard()
+	if text == "" && v.Local && clipboardHasImage(cb) {
+		v.Send([]byte{0x16})
+		return
+	}
+	v.Paste(text)
+}
+
+// clipboardHasImage reports an image on the clipboard, which only a
+// clipboard that lists its formats (ui.Services) can tell.
+func clipboardHasImage(cb clipboard) bool {
+	f, ok := cb.(interface{ ClipboardFormats() []transfer.Format })
+	return ok && slices.Contains(f.ClipboardFormats(), transfer.PNG)
+}
+
+// onlyControl reports text made of control characters, which keys the
+// view encoded itself already sent.
+func onlyControl(s string) bool {
+	for _, r := range s {
+		if r >= ' ' && r != 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// clipboard is the window's clipboard, through ui.Services.
+type clipboard interface {
+	ReadClipboard() string
+	WriteClipboard(string)
+}
+
+// AppKey sees a key down before the window's shortcuts take it, which
+// they do before input gets it: the text that follows an app shortcut
+// with Alt, as ⌥1 types ¡ on macOS, goes nowhere.
+func (v *View) AppKey(ev ui.InputEvent) {
+	if ev.Kind == ui.InputKeyDown && ev.Mods&ui.Alt != 0 && typesText(ev.Key) && v.appShortcut(ev.Key, ev.Mods) {
+		v.Swallow = true
+	}
+}
+
+// clipboardKey handles the terminal's configured copy and paste shortcuts
+// on goos and reports whether it took the key. When copy is bound to plain
+// Ctrl+C and nothing is selected, the key is left to interrupt the shell.
+// On Windows, uncustomized Ctrl+C / Ctrl+V also keep Ctrl+Shift+C / V.
+func (v *View) clipboardKey(goos string, k ui.Key, mods ui.Modifiers, cb clipboard) bool {
+	if v.Keys == nil {
+		return false
+	}
+	act, alias := v.Keys.Clipboard(goos, keymap.Combo{Mods: mods, Key: k})
+	switch act {
+	case CopyKey:
+		// With no selection, the Ctrl+Insert alias goes to the program
+		// as in xterm. An explicit Ctrl+Insert binding still takes it.
+		if !v.Selected && (alias && k == ui.KeyInsert || mods == ui.Ctrl && k == ui.KeyC) {
+			return false
+		}
+		if s := v.SelectedText(); s != "" {
+			cb.WriteClipboard(s)
+		}
+	case PasteKey:
+		v.PasteClipboard(cb)
+	default:
+		return false
+	}
+	v.Swallow = typesText(k)
+	return true
+}
+
+// Input handles an event; it reports whether it took it.
+func (v *View) Input(ev ui.InputEvent, cb clipboard) bool {
+	return v.InputFor(runtime.GOOS, ev, cb)
+}
+
+func (v *View) InputFor(goos string, ev ui.InputEvent, cb clipboard) bool {
+	t := v.target.Terminal()
+	switch ev.Kind {
+	case ui.InputKeyDown:
+		v.Swallow = false
+		mods := ev.Mods
+		if v.appShortcut(ev.Key, mods) {
+			v.AppKey(ev)
+			return false
+		}
+		if v.clipboardKey(goos, ev.Key, mods, cb) {
+			return true
+		}
+		if mods == ui.Shift {
+			switch ev.Key {
+			case ui.KeyPageUp:
+				v.Offset += max(v.Rows-1, 1)
+				return true
+			case ui.KeyPageDown:
+				v.Offset = max(v.Offset-max(v.Rows-1, 1), 0)
+				return true
+			}
+		}
+		if v.suggestKey(goos, ev.Key, mods) {
+			v.Swallow = typesText(ev.Key)
+			return true
+		}
+		if b, ok := EncodeKey(ev.Key, mods, t.Modes()); ok {
+			v.Suggest.sent(t, b)
+			v.Send(b)
+			v.Swallow = mods&(ui.Ctrl|ui.Alt) != 0 && typesText(ev.Key)
+			return true
+		}
+		if mods&ui.Super != 0 {
+			return false // the app's shortcuts
+		}
+		return typesText(ev.Key)
+	case ui.InputKeyUp:
+		v.Swallow = false
+		return true
+	case ui.InputText:
+		if v.Swallow {
+			v.Swallow = false
+			return true
+		}
+		v.Preedit = ""
+		if ev.Text == "" || onlyControl(ev.Text) {
+			return true
+		}
+		b := []byte(strings.ReplaceAll(ev.Text, "\n", "\r"))
+		v.Suggest.sent(t, b)
+		v.Send(b)
+		return true
+	case ui.InputCompose:
+		v.Blink.At = time.Time{}
+		v.Preedit = ev.Text
+		return true
+	case ui.InputCommand:
+		switch ev.Text {
+		case "copy", "cut":
+			if s := v.SelectedText(); s != "" {
+				cb.WriteClipboard(s)
+			}
+			return true
+		case "paste", "pasteAndMatchStyle":
+			v.PasteClipboard(cb)
+			return true
+		case "selectAll":
+			snap := t.Snapshot(0)
+			v.SelA = vt.Pos{Line: snap.First - snap.Scrollback, Col: 0}
+			v.SelB = vt.Pos{Line: snap.First + snap.Rows - 1, Col: snap.Cols - 1}
+			v.Selected, v.block.on = true, false
+			return true
+		}
+		return false
+	case ui.InputPointerDown:
+		if ev.Button == 0 && v.barPress(ev.X, ev.Y) {
+			return true
+		}
+		if ev.Button == 0 && ev.Clicks <= 1 && ev.Mods&LinkMods() != 0 && v.OpenLink != nil {
+			if url, _, _ := t.LinkAt(v.cellAt(ev.X, ev.Y)); url != "" && ui.SafeToOpen(url) {
+				v.OpenLink(url)
+				return true
+			}
+		}
+		if m := t.Modes(); v.reports(m, ev.Mods) {
+			btn := vt.MouseLeft
+			switch ev.Button {
+			case 1:
+				btn = vt.MouseRight
+			case 2:
+				btn = vt.MouseMiddle
+			}
+			p := v.cellAt(ev.X, ev.Y)
+			v.held, v.heldBtn, v.lastMouse = true, btn, p
+			v.report(m, btn, vt.MousePress, p, ev.Mods)
+			return true
+		}
+		if ev.Button == 1 {
+			return v.rightPress(ev.Mods, cb)
+		}
+		if ev.Button == 2 {
+			v.PasteClipboard(cb)
+			return true
+		}
+		p := v.cellAt(ev.X, ev.Y)
+		v.altClick = ev.Button == 0 && ev.Clicks == 1 && ev.Mods&(ui.Alt|ui.Shift|ui.Ctrl|ui.Super) == ui.Alt
+		v.startBlock(ev)
+		switch {
+		case ev.Clicks == 2:
+			v.SelA, v.SelB = t.WordAt(p)
+			v.Selected = true
+		case ev.Clicks >= 3:
+			v.SelA, v.SelB = vt.Pos{Line: p.Line}, vt.Pos{Line: p.Line, Col: max(v.Cols-1, 0)}
+			v.Selected = true
+		case ev.Mods&ui.Shift != 0 && v.Selected:
+			v.SelB = p
+		default:
+			v.SelA, v.SelB = p, p
+			v.Selected = false
+		}
+		v.Selecting = true
+		v.dragScroll, v.dragAcc, v.dragAt = 0, 0, time.Time{}
+		return true
+	case ui.InputPointerMove:
+		if v.BarDrag {
+			v.Offset = v.barOffset(ev.Y - v.barGrab)
+			return true
+		}
+		track, _, ok := v.ScrollBar()
+		hover := ok && track.Contains(ev.X, ev.Y)
+		if hover != v.BarHover && !v.Selecting && !v.held {
+			v.BarHover = hover
+			return true
+		}
+		if v.BarHover {
+			return true
+		}
+		v.hoverLink(t, ev.X, ev.Y, ev.Mods)
+		if v.held || !v.Selecting {
+			m := t.Modes()
+			btn := vt.MouseNone
+			if v.held {
+				btn = v.heldBtn
+			}
+			if p := v.cellAt(ev.X, ev.Y); (v.held || v.reports(m, ev.Mods)) && m.Mouse != vt.MouseOff {
+				if p != v.lastMouse {
+					v.lastMouse = p
+					v.report(m, btn, vt.MouseMotion, p, ev.Mods)
+				}
+				return v.held || m.Mouse == vt.MouseAny
+			}
+		}
+		if v.Selecting && ev.Button == 0 {
+			if v.holdBlock(ev.X, ev.Y) {
+				return true
+			}
+			v.dragX = ev.X
+			dir, over := v.dragScrollAt(ev.Y)
+			switch {
+			case dir != v.dragScroll:
+				v.dragScroll, v.dragOver = dir, over
+				v.dragAt, v.dragAcc = ev.Time, 0
+				if dir != 0 {
+					// A line at once, the frames after at its rate.
+					v.dragAcc = 1
+				}
+			case dir != 0:
+				v.dragOver = over
+			}
+			if v.dragScroll != 0 {
+				// The frame that scrolls puts the end on the row it goes by.
+				return true
+			}
+			p := v.cellAt(ev.X, ev.Y)
+			if p != v.SelB || p != v.SelA {
+				v.SelB = p
+				v.Selected = v.SelA != v.SelB || v.Selected
+			}
+			return true
+		}
+		return false
+	case ui.InputPointerUp:
+		if v.BarDrag {
+			v.BarDrag = false
+			track, _, ok := v.ScrollBar()
+			v.BarHover = ok && track.Contains(ev.X, ev.Y)
+			return true
+		}
+		if v.held {
+			v.held = false
+			m := t.Modes()
+			v.report(m, v.heldBtn, vt.MouseRelease, v.cellAt(ev.X, ev.Y), ev.Mods)
+			return true
+		}
+		if v.Selecting {
+			v.Selecting = false
+			v.dragScroll, v.dragAcc, v.dragAt = 0, 0, time.Time{}
+			if v.altClick && !v.Selected {
+				v.moveCursorTo(v.SelA)
+			}
+			v.altClick = false
+			if v.CopyOnSelect && v.Selected {
+				if s := v.SelectedText(); s != "" {
+					cb.WriteClipboard(s)
+				}
+			}
+			return true
+		}
+		return false
+	case ui.InputScroll:
+		if v.CellH == 0 {
+			return false
+		}
+		if ev.Mods&FontMods() != 0 && v.ZoomFont != nil {
+			v.wheelFont(ev)
+			return true
+		}
+		if m := t.Modes(); v.reports(m, ev.Mods) {
+			// One report a notch, or three lines of a precise scroll.
+			n := 0
+			if ev.Precise {
+				v.wheelAcc += ev.DY
+				n = int(v.wheelAcc / (3 * v.CellH))
+				v.wheelAcc -= float32(n) * 3 * v.CellH
+			} else if ev.DY > 0 {
+				n = 1
+			} else if ev.DY < 0 {
+				n = -1
+			}
+			btn := vt.MouseWheelDown
+			if n < 0 {
+				btn = vt.MouseWheelUp
+			}
+			p := v.cellAt(ev.X, ev.Y)
+			for range abs(n) {
+				v.report(m, btn, vt.MousePress, p, ev.Mods)
+			}
+			return true
+		}
+		lines := 0
+		if ev.Precise {
+			v.scrollAcc += ev.DY
+			lines = int(v.scrollAcc / v.CellH)
+			v.scrollAcc -= float32(lines) * v.CellH
+		} else if ev.DY > 0 {
+			lines = 3
+		} else if ev.DY < 0 {
+			lines = -3
+		}
+		if lines == 0 {
+			return true
+		}
+		m := t.Modes()
+		if m.AltScreen {
+			// Full-screen programs scroll with the arrows, as xterm's
+			// alternateScroll.
+			k := ui.KeyDown
+			if lines < 0 {
+				k = ui.KeyUp
+			}
+			b, _ := EncodeKey(k, 0, m)
+			for range abs(lines) {
+				v.target.Write(b)
+			}
+			return true
+		}
+		v.Offset = max(v.Offset-lines, 0)
+		return true
+	case ui.InputZoom:
+		if v.ZoomFont == nil || ev.Scale <= 0 {
+			return false
+		}
+		v.pinchAcc += float32(math.Log(float64(ev.Scale)))
+		if n := int(v.pinchAcc / FontPinchStep); n != 0 {
+			v.pinchAcc -= float32(n) * FontPinchStep
+			v.ZoomFont(n)
+		}
+		return true
+	}
+	return false
+}
+
+// FontMods are the modifiers the wheel changes the terminal's font size
+// with: Ctrl, or ⌘ too on macOS.
+func FontMods() ui.Modifiers { return ui.Ctrl | LinkMods() }
+
+// How far a touchpad scrolls (DIPs) or pinches (the log of its scale)
+// for the font to grow or shrink by a point.
+const (
+	FontScrollStep = 40
+	FontPinchStep  = 0.08
+)
+
+// wheelFont makes the font a point larger for each notch the wheel turns
+// up, smaller down, or for each FontScrollStep a touchpad scrolls.
+func (v *View) wheelFont(ev ui.InputEvent) {
+	n := 0
+	switch {
+	case ev.Precise && ev.Momentum:
+		// The glide after the fingers leave would keep on changing it.
+	case ev.Precise:
+		v.zoomAcc -= ev.DY
+		n = int(v.zoomAcc / FontScrollStep)
+		v.zoomAcc -= float32(n) * FontScrollStep
+	case ev.DY < 0:
+		n = 1
+	case ev.DY > 0:
+		n = -1
+	}
+	if n != 0 {
+		v.ZoomFont(n)
+	}
+}
+
+// linkSpan is the cells a link spans, when on.
+type linkSpan struct {
+	a, b vt.Pos
+	On   bool
+}
+
+// LinkMods are the modifiers a click opens a link with: ⌘ on macOS,
+// Ctrl elsewhere.
+func LinkMods() ui.Modifiers {
+	if runtime.GOOS == "darwin" {
+		return ui.Super
+	}
+	return ui.Ctrl
+}
+
+// hoverLink keeps the link under the pointer at (x, y) while mods hold
+// LinkMods and no button is down.
+func (v *View) hoverLink(t *vt.Terminal, x, y float32, mods ui.Modifiers) {
+	v.Link.On = false
+	if mods&LinkMods() == 0 || v.held || v.Selecting || v.OpenLink == nil {
+		return
+	}
+	if url, a, b := t.LinkAt(v.cellAt(x, y)); url != "" && ui.SafeToOpen(url) {
+		v.Link = linkSpan{a, b, true}
+	}
+}
+
+// linkCols are the columns of line the hovered link spans, from > to for
+// none.
+func (v *View) linkCols(line, cols int) (from, to int) {
+	if !v.Link.On || line < v.Link.a.Line || line > v.Link.b.Line {
+		return 1, 0
+	}
+	from, to = 0, cols-1
+	if line == v.Link.a.Line {
+		from = v.Link.a.Col
+	}
+	if line == v.Link.b.Line {
+		to = v.Link.b.Col
+	}
+	return from, to
+}
+
+// rightPress handles a right press no program reads, as rightClick
+// says; it reports false to leave it to the context menu, as always
+// with Shift.
+func (v *View) rightPress(mods ui.Modifiers, cb clipboard) bool {
+	if mods&ui.Shift != 0 {
+		return false
+	}
+	switch v.RightClick {
+	case RightClickPaste:
+		v.PasteClipboard(cb)
+		return true
+	case RightClickCopyPaste:
+		if s := v.SelectedText(); v.Selected && s != "" {
+			cb.WriteClipboard(s)
+			v.Selected = false
+		} else {
+			v.PasteClipboard(cb)
+		}
+		return true
+	}
+	return false
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}

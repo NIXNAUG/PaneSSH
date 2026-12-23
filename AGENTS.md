@@ -1,0 +1,64 @@
+# 改代码的约定
+
+给改 PaneSSH 代码的人和 AI 看。动手前先读一遍。代码结构见 [README.md](README.md#代码结构)。
+
+## 不能破坏的
+
+- **加密标记一个字都不能改**，改了之后已保存的密码和旧备份全部打不开：
+  - `mygo.json` 的 `identifier`（`com.panessh.desktop`）和 `main.go` 里的 `Scope: "PaneSSH"`
+  - `internal/secret/keychain` 的 `PANESSH-SECRETS`、`PANESSH-SEALED`、`panessh/seal/`
+  - `internal/secret/vault` 的 `panessh-vault`、`internal/data/backup` 的 `panessh-backup`
+- **密码、私钥、API 密钥只进加密凭证库**（`secrets.enc`），不写进 JSON、设置、日志和测试文件。系统钥匙串里只有一把随机主密钥。系统钥匙串不能用时，由用户自己选择改用主密码，程序不能自动退回明文。
+- **只在用户主动操作时弹窗要求解锁**。启动时只尝试不打扰用户的解锁，失败就保持锁定，软件照常能用。
+- **备份在本机加密后才写出**，不包含主密钥、MCP 访问令牌和连接前命令。
+- **AI 的每个操作都要经过 `internal/ai/policy`**。新增工具时，同时给出它的风险分级和测试。判断不出风险的，除“完全允许”外都要问用户。
+- **不提交密钥文件**（`*.key` 已忽略）。
+- **保留 `LICENSE` 和 `NOTICE`**，它们随程序和源码一起发布。
+
+## 分层
+
+`internal/` 下的目录是层：`platform`、`ui`、`term`、`secret`、`remote`、`data`、`ai`、`app`。允许的依赖方向写在 `internal/layers_test.go` 里，新包放进对应的层，不要为了省事改允许的方向。
+
+`internal/app` 里的文件按前缀分组（`page_`、`settings_`、`host_`、`connect_`、`term_`、`files_`、`edit_`、`ai_`、`app_`）。文件名不要以 `_windows`、`_linux`、`_darwin` 结尾，除非它真的只给那个系统用，Go 会按文件名决定是否编译。
+
+多个地方都要用的控件放 `internal/ui/kit`，不要在页面里重写一份。
+
+## 界面
+
+- **纯原生**，用 MyGo `ui`（v0.10.0）画。不用网页、HTML 或 xterm.js。
+- **颜色、字号、圆角、间距只取自 `internal/ui/theme`**，不在页面里写死。浅色和深色都要看一遍。
+- **所有文案写进五种语言**：`en`、`zh-Hans`、`zh-Hant`、`ja`、`ko`，包括提示、无障碍标签和错误信息。改完运行：
+
+  ```sh
+  GOFLAGS=-mod=mod go tool mygo generate
+  ```
+
+- **设置项下面不加说明文字**。名字要自己说得清；只有涉及权限、AI 会不会直接执行命令，或者输入框的取值范围，才加一行短的。
+- 设置项用 `settings_group.go` 里的 `row`、`toggle`、`choice`、`pick`，并登记到 `settings_search.go` 的 `settingEntries`，否则搜不到（有测试检查）。
+- 只有图标的按钮用 `kit.IconButton`，必须有 `Label`。
+- 分屏之间用 `kit.GutterSplit`：平时没有分隔线，鼠标移上去才出现。
+- 弹出的表单用 `kit.Sheet`，第一个输入框要自动获得焦点（`kit.FocusHold`）。
+
+## 图标
+
+- 操作图标只用 Remix Icon **v4.8.0**（`internal/ui/icons/svg/`）。4.9 起换了许可，不要升级。
+- 文件图标只用 Material Icon Theme，AI 品牌图标只用 LobeHub，都已放在仓库里，不在运行时下载。
+- 软件图标的源文件是 `icon/logo.jpg`，改完运行 `go run icon/gen.go`，不要手改生成的文件。
+
+## 快捷键
+
+- 全局快捷键登记在 `app_keymap.go` 的 `actions`，用户可以改键，不要在页面里写死。
+- 全局快捷键用 `Ctrl+Shift`（macOS 用 `⌘`），把单独的 `Ctrl+字母` 留给终端。
+- 不占用系统的编辑快捷键（全选、复制、粘贴）。
+
+## 指标和 tmux
+
+- `host_watch.go` 给每台服务器保持一条不开终端的后台连接。自动建立的连接不能弹窗，只在登录信息已保存、主机密钥已信任时才连。
+- 读 tmux 屏幕用 `capture-pane`，不要用 attach，attach 会改变会话的窗口大小。
+- `internal/remote/runprogress` 识别训练进度。屏幕上没有写明的进度就不要给，新格式要加进它的测试。
+
+## 测试
+
+- 改了行为就补测试，测行为和状态，不测颜色、位置和截图。
+- 提交前运行 `gofmt -l .`、`go vet ./...`，和改动涉及的包的测试。
+- 打包只用 `go tool mygo build`。

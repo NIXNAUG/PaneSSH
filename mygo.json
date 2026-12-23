@@ -1,0 +1,29 @@
+{
+  "name": "PaneSSH",
+  "identifier": "com.panessh.desktop",
+  "version": "2.2.0",
+  "icon": "resources/icon.png",
+  "out": "build",
+  "i18n": { "dir": "locales", "source": "en" },
+  "windows": {
+    "installerInclude": "packaging/windows/installer.nsh"
+  },
+  "linux": {
+    "depends": ["libsecret-1-0 (>= 0.19)"],
+    "formats": ["deb"],
+    "webview": false
+  },
+  "macos": {
+    "icon": "icon/mac.icns",
+    "infoPlist": {
+      "CFBundleDocumentTypes": [
+        {
+          "CFBundleTypeName": "Folder",
+          "CFBundleTypeRole": "Viewer",
+          "LSHandlerRank": "Alternate",
+          "LSItemContentTypes": ["public.folder"]
+        }
+      ]
+    }
+  }
+}
