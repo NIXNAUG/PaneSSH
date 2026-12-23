@@ -104,7 +104,8 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 | --- | --- | --- |
 | Windows 10 / 11（x64） | `panessh-setup-<版本>-amd64.exe` | 安装版 |
 | Windows 10 / 11（x64） | `PaneSSH-<版本>-windows-x64.zip` | 免安装版，解压后运行 `PaneSSH.exe` |
-| macOS（Apple 芯片） | `PaneSSH-<版本>-arm64.dmg` | 测试版，不支持 Intel 芯片 |
+| macOS（Apple 芯片） | `PaneSSH-<版本>-arm64.dmg` | 测试版，需要 macOS 13 或更高版本 |
+| macOS（Intel 芯片） | `PaneSSH-<版本>-intel.dmg` | 测试版，需要 macOS 13 或更高版本 |
 
 安装包未购买代码签名证书，首次运行时系统会拦截：
 

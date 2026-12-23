@@ -15,6 +15,7 @@
   },
   "macos": {
     "icon": "icon/mac.icns",
+    "minimumSystemVersion": "13.0",
     "infoPlist": {
       "CFBundleDocumentTypes": [
         {
