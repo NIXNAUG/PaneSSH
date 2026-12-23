@@ -1110,7 +1110,7 @@
   "mcpOnBannerAllowlistEmpty": "Agent access is on, but the host allowlist is empty: agents cannot see or connect to any host.",
   "mcpDeselectAll": "Deselect All",
   "mcpAllowItem": "Allow {name}",
-  "mcpRiskSkill": "An injected skill keeps the token in a file in the agent’s folder, which programs running as you can read. Remove it when you no longer need it.",
+  "mcpRiskSkill": "While agent access is on, the token is kept in a file in PaneSSH’s data folder, which programs running as you can read. An injected skill uses that file. Remove the skill when you no longer need it.",
   "skillSection": "Skill",
   "skillAbout": "PaneSSH skill",
   "skillCopyPrompt": "Copy Install Prompt",

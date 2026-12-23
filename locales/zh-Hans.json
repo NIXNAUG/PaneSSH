@@ -1110,7 +1110,7 @@
   "mcpOnBannerAllowlistEmpty": "AI 智能体接入已开启，但主机白名单为空：智能体当前无法看到或连接任何主机。",
   "mcpDeselectAll": "取消全选",
   "mcpAllowItem": "允许 {name}",
-  "mcpRiskSkill": "注入的 Skill 会把令牌保存在智能体目录下的文件中，以你的身份运行的程序都能读取。不再需要时请移除。",
+  "mcpRiskSkill": "接入开启期间，令牌保存在 PaneSSH 数据目录下的文件中，以你的身份运行的程序都能读取。注入的 Skill 会用到这个文件，不再需要时请移除 Skill。",
   "skillSection": "Skill",
   "skillAbout": "PaneSSH Skill",
   "skillCopyPrompt": "复制安装提示词",

@@ -1110,7 +1110,7 @@
   "mcpOnBannerAllowlistEmpty": "AI 代理程式接入已開啟，但主機白名單為空：代理程式目前無法看到或連線任何主機。",
   "mcpDeselectAll": "取消全選",
   "mcpAllowItem": "允許 {name}",
-  "mcpRiskSkill": "注入的 Skill 會把權杖儲存在代理程式目錄下的檔案中，以你的身份執行的程式都能讀取。不再需要時請移除。",
+  "mcpRiskSkill": "接入開啟期間，權杖儲存在 PaneSSH 資料目錄下的檔案中，以你的身份執行的程式都能讀取。注入的 Skill 會用到這個檔案，不再需要時請移除 Skill。",
   "skillSection": "Skill",
   "skillAbout": "PaneSSH Skill",
   "skillCopyPrompt": "複製安裝提示詞",

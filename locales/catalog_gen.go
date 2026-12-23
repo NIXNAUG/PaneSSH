@@ -11257,11 +11257,11 @@ func (msgs Messages) McpAllowItem(name string) string {
 	return Catalog.Format(msgs.locale, "mcpAllowItem", map[string]any{"name": name})
 }
 
-// McpRiskSkill says "An injected skill keeps the token in a file in the agent’s folder, which programs running as you can read. Remove i…"
+// McpRiskSkill says "While agent access is on, the token is kept in a file in PaneSSH’s data folder, which programs running as you can r…"
 // in the language the app shows.
 func McpRiskSkill() string { return In(i18n.Locale()).McpRiskSkill() }
 
-// McpRiskSkill says "An injected skill keeps the token in a file in the agent’s folder, which programs running as you can read. Remove i…"
+// McpRiskSkill says "While agent access is on, the token is kept in a file in PaneSSH’s data folder, which programs running as you can r…"
 // in the language of msgs.
 func (msgs Messages) McpRiskSkill() string {
 	return Catalog.Format(msgs.locale, "mcpRiskSkill", nil)
