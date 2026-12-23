@@ -1,91 +1,151 @@
-<div align="center">
-
-<img src="resources/icon.png" alt="PaneSSH" width="104" height="104">
-
-# PaneSSH
-
-给在服务器上跑训练的人用的 SSH 客户端
-
-[![Release](https://img.shields.io/github/v/release/NIXNAUG/PaneSSH?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC)](https://github.com/NIXNAUG/PaneSSH/releases/latest)
-[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-![Windows](https://img.shields.io/badge/Windows-x64-0078D4)
-![macOS](https://img.shields.io/badge/macOS-Apple%20%E8%8A%AF%E7%89%87%EF%BC%88%E6%B5%8B%E8%AF%95%E7%89%88%EF%BC%89-555555)
-
-[下载](https://github.com/NIXNAUG/PaneSSH/releases/latest) · [使用说明](使用说明.md) · [提问题](https://github.com/NIXNAUG/PaneSSH/issues)
-
-</div>
-
-我平时把模型放在服务器的 tmux 里跑，人走开了又总想看看跑到哪了。每次都得先连上去，`tmux ls`，`tmux attach`，看一眼再退出来，服务器一多就很烦。
-
-所以有了 PaneSSH。打开它就能看到每台服务器上开着哪些 tmux 会话，训练跑到第几轮，大概还要多久。想进去看看或者敲两行命令，点一下那张卡片就行。
-
 <p align="center">
-<img src="docs/images/server-tmux.png" alt="一台服务器的页面，每个 tmux 会话是一张卡片，上面有训练进度和最后几行输出" width="820">
+  <img src="resources/icon.png" alt="PaneSSH 图标" width="112" height="112">
 </p>
 
-YOLO（Ultralytics）、tqdm、Lightning 和 Keras 的进度条它都认得。自己写的 `print` 认不出进度，不过最后几行输出照样看得到。
+<h1 align="center">PaneSSH</h1>
 
-## 还能干什么
+<p align="center">
+  <a href="https://github.com/NIXNAUG/PaneSSH/releases/latest"><img src="https://img.shields.io/github/v/release/NIXNAUG/PaneSSH?label=%E7%89%88%E6%9C%AC" alt="版本"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-AGPL--3.0-blue" alt="许可"></a>
+  <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS-555555" alt="平台">
+</p>
 
-### 找一台空着的显卡
+<p align="center">
+  <a href="https://github.com/NIXNAUG/PaneSSH/releases/latest">下载</a> ·
+  <a href="使用说明.md">使用说明</a> ·
+  <a href="docs/开发.md">开发说明</a> ·
+  <a href="https://github.com/NIXNAUG/PaneSSH/issues">问题反馈</a>
+</p>
 
-几台服务器的显卡、CPU、内存和硬盘都在一页上。一台机器有好几张卡的话会分开列，哪张闲着一看就知道。
+PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，主要面向在远程 GPU 服务器上使用 tmux 运行训练任务的用户。
 
-![指标页，每台服务器一张卡片](docs/images/metrics.png)
+连接服务器后，无需进入会话，即可查看每个 tmux 会话正在执行的命令、最新输出和训练进度，以及服务器的显卡、CPU、内存等状态。终端、文件管理和 AI 助手也在同一个窗口中。服务器端不需要安装额外程序。
 
-### 传文件、改配置
+## 截图
 
-直接拖进窗口就能上传。双击文件可以打开来改，保存就写回服务器，改个参数不用再开别的软件。
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/server-tmux.png" alt="服务器页面：上方是系统指标，下方每个 tmux 会话一张卡片" width="100%"><br>
+      tmux 会话与训练进度
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/metrics.png" alt="指标页：每台服务器一张卡片" width="100%"><br>
+      服务器与显卡指标
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/terminals.png" alt="终端页：所有服务器上的活跃会话" width="100%"><br>
+      所有服务器的活跃会话
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/terminal-ai.png" alt="左侧是终端，右侧是 AI 助手" width="100%"><br>
+      终端与 AI 助手
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/files.png" alt="文件页：浏览服务器上的目录" width="100%"><br>
+      文件管理
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/mac-server.png" alt="macOS 深色外观下的服务器页面" width="100%"><br>
+      macOS 版（深色外观）
+    </td>
+  </tr>
+</table>
 
-![文件页](docs/images/files.png)
+## 功能
 
-### 报错了让 AI 看看
+- **tmux 与训练进度**
+  - 以卡片列出服务器上的 tmux 会话，显示当前命令和最近几行输出，点击进入会话
+  - 识别 Ultralytics（YOLO）、tqdm、Lightning 和 Keras 的输出，显示轮次、百分比和剩余时间
+  - 新建、重命名和结束会话；可为服务器指定默认会话，打开终端时自动进入
+  - 任务运行结束后发送系统通知
 
-终端右边可以打开 AI，让它看报错、翻日志，也可以让它帮你跑命令。默认它只能自己查看，要动服务器上的东西会先问你。密钥填你自己的，DeepSeek、OpenAI、Anthropic 都可以。
+- **指标监控**
+  - 集中显示多台服务器的 CPU、内存、显卡、磁盘、网络和 I/O
+  - 多张显卡逐卡显示占用率、显存和温度，并可查看占用显存的进程
+  - 登录信息已保存的服务器在启动后自动连接，可关闭
 
-![终端右边开着 AI](docs/images/terminal-ai.png)
+- **终端**
+  - 多标签、分屏、终端搜索和断线自动重连
+  - 根据服务器的命令历史提示命令，并支持路径补全
+  - 内置 18 套配色，可导入 iTerm2（`.itermcolors`）和 Xshell（`.scs`）配色
+  - 关键字高亮、输出编码、字体和光标均可设置，快捷键可自定义
 
-标签页、分屏、命令补全、断线重连这些终端常用的也都有，任务跑完还会弹个通知。
+- **文件管理**
+  - 上传、下载、拖放和文件夹传输，传输队列支持暂停和继续
+  - 内置编辑器，保存后直接写回服务器
+  - 在两台服务器之间直接复制文件
+  - 可通过 sudo 访问文件；服务器没有 SFTP 时自动改用 SCP
 
-服务器那边什么都不用装，能 SSH 上去就能用。显卡信息是从 `nvidia-smi` 读的，所以目前只支持 NVIDIA 的卡。
+- **AI 助手**
+  - 在终端右侧打开，可读取服务器状态、分析日志、执行命令和编辑文件
+  - 使用自己的 API 密钥接入 DeepSeek、OpenAI、Anthropic 等服务商，或使用本机已安装的 Claude Code、Codex 等智能体
+  - 提供询问、自动审核和完全允许三种权限
 
-## 下载
+- **服务器与凭据**
+  - 从 `~/.ssh/config` 导入，或通过 `user@host:port` 快速连接
+  - 支持密码、OpenSSH / PEM / PuTTY 密钥、OpenSSH 证书和 SSH Agent
+  - 支持多级跳板机和 HTTP / SOCKS5 代理
+  - 加密备份服务器、凭据和设置，可在其他电脑上恢复
 
-都在 [Releases](https://github.com/NIXNAUG/PaneSSH/releases/latest) 里：
+- **界面**
+  - 浅色与深色主题，支持背景图片和界面缩放
+  - 简体中文、繁体中文、英文、日文和韩文
 
-- Windows 10 / 11：下载 `panessh-setup-…-amd64.exe`，双击安装。不想安装就下载 zip，解压出来直接运行。
-- Mac：下载 `PaneSSH-…-arm64.dmg`，只支持 M 系列芯片。Mac 版刚做出来，还在测试，碰到毛病请告诉我。
+## 安装
 
-我没有买签名证书，所以第一次打开时系统会拦一下。Windows 上点“更多信息 → 仍要运行”，Mac 上去“系统设置 → 隐私与安全性”里点“仍要打开”，之后就正常了。
+从 [Releases](https://github.com/NIXNAUG/PaneSSH/releases/latest) 下载对应系统的文件：
 
-Mac 上是这个样子（服务器地址和用户名换过了）：
+| 系统 | 文件 | 说明 |
+| --- | --- | --- |
+| Windows 10 / 11（x64） | `panessh-setup-<版本>-amd64.exe` | 安装版 |
+| Windows 10 / 11（x64） | `PaneSSH-<版本>-windows-x64.zip` | 免安装版，解压后运行 `PaneSSH.exe` |
+| macOS（Apple 芯片） | `PaneSSH-<版本>-arm64.dmg` | 测试版，不支持 Intel 芯片 |
 
-![Mac 版，正在看一个训练任务](docs/images/mac-server.png)
+安装包未购买代码签名证书，首次运行时系统会拦截：
 
-## 第一次用
+- **Windows**：选择「更多信息 → 仍要运行」
+- **macOS**：在「系统设置 → 隐私与安全性」中选择「仍要打开」
 
-点右上角的 **+**，选“添加服务器”，填上地址、用户名和密码，用密钥登录也行。保存后点开这台服务器，就能看到上面的会话了。
+服务器需要安装 `tmux` 才能显示会话。显卡信息通过 `nvidia-smi` 读取，目前仅支持 NVIDIA 显卡。
 
-电脑里已经有 `~/.ssh/config` 的话可以直接导入，不用一台台填。
+## 快速开始
 
-分屏快捷键、跳板机、换电脑怎么搬数据这些，都写在[使用说明](使用说明.md)里。
+1. 点击右上角的 **+**，选择「添加服务器」，填写地址、用户名，以及密码或密钥
+2. 保存后打开该服务器，首次连接时核对并确认主机密钥
+3. 在服务器页面查看指标和 tmux 会话，点击会话卡片进入终端
 
-## 密码存在哪
+分屏、跳板机、AI 配置、备份和常见问题见[使用说明](使用说明.md)。
 
-加密后存在你自己的电脑上。PaneSSH 不用注册账号，也不会上传你的使用数据。
+## 数据与隐私
 
-用 AI 的时候要留意一下：你问的话，还有它读到的服务器内容，会发给你填的那家 AI 服务商。
+- 不需要注册账号，不收集使用数据
+- 密码、私钥和 API 密钥加密保存在本机，主密钥由系统钥匙串保管
+- 使用 AI 助手时，提问内容和助手读取到的服务器输出会发送给所选的 AI 服务商
 
-## 提问题和改代码
+## 开发
 
-用着不顺手，或者想要什么功能，直接开个 [Issue](https://github.com/NIXNAUG/PaneSSH/issues) 就好。
+使用 Go 和 [MyGo](https://github.com/egoist/mygo) 编写，界面为原生绘制。需要 Go 1.27.3 或更新版本，不需要 cgo。
 
-代码是用 Go 写的，怎么编译、代码怎么分的，看[开发说明](docs/开发.md)。动手改之前，先看一眼 [AGENTS.md](AGENTS.md)。
+```sh
+# 运行
+go run .
 
-## 感谢
+# 测试
+go test ./...
 
-PaneSSH 是在 [SSHYard](https://github.com/Licoy/sshyard) 1.15.1 的基础上改出来的，谢谢 Licoy 和各位贡献者把它开源。我在 2026 年 12 月换了界面，加了 tmux 预览和显卡监控，也去掉了一些自己用不到的功能，具体写在 [NOTICE](NOTICE) 里。
+# 打包 Windows 版
+go tool mygo build -platform windows/amd64
+```
 
-它不是 SSHYard 的官方版本。用 PaneSSH 遇到问题请来这里提，不要去麻烦原作者。
+代码结构和其他平台的打包方法见[开发说明](docs/开发.md)，提交代码前请阅读 [AGENTS.md](AGENTS.md)。
 
-代码和 SSHYard 一样用 [AGPL-3.0](LICENSE) 许可，可以自由使用和修改。如果要把软件发给别人，请把源码也一起给，并留着 `LICENSE` 和 `NOTICE` 这两个文件。用到的第三方图标，许可放在 `resources/licenses/`、`internal/ui/icons/` 和 `internal/ai/brands/`。
+## 致谢与许可
+
+PaneSSH 基于 Licoy 及贡献者开发的 [SSHYard](https://github.com/Licoy/sshyard) 1.15.1 修改而来，感谢原作者的工作。本项目不是 SSHYard 的官方版本，使用中的问题请在本仓库反馈。修改内容见 [NOTICE](NOTICE)。
+
+本项目以 [GNU Affero General Public License v3.0](LICENSE) 发布。分发本软件时须同时提供完整源码，并保留 `LICENSE` 和 `NOTICE`。第三方图标的许可见 `resources/licenses/`、`internal/ui/icons/` 和 `internal/ai/brands/`。
