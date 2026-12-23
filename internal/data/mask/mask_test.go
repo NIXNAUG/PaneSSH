@@ -4,9 +4,9 @@ import "testing"
 
 func TestText(t *testing.T) {
 	for in, want := range map[string]string{
-		"root@12.32.43.55":                           "root@1*.**.**.*5",
-		"root@12.32.43.55:2222":                      "root@1*.**.**.*5:2222",
-		"dial tcp 8.159.146.156:22: i/o timeout":     "dial tcp 8.***.***.**6:22: i/o timeout",
+		"root@198.51.100.55":                         "root@1**.**.***.*5",
+		"root@198.51.100.55:2222":                    "root@1**.**.***.*5:2222",
+		"dial tcp 203.0.113.156:22: i/o timeout":     "dial tcp 2**.*.***.**6:22: i/o timeout",
 		"[2001:db8::1]:22":                           "[2***:***::1]:22",
 		"via 10.0.0.1 → 10.0.0.2.":                   "via 1*.*.*.1 → 1*.*.*.2.",
 		"fe80::1 and ::1":                            "f***::1 and ::1",

@@ -1,6 +1,6 @@
 // Package mask hides IP addresses in what the app shows while privacy
-// mode is on, as for a screen share or a recording: "12.32.43.55" is
-// "1*.**.**.*5". Only the first character of the address and the last
+// mode is on, as for a screen share or a recording: "198.51.100.55" is
+// "1**.**.***.*5". Only the first character of the address and the last
 // one stay, so that the user can still tell two hosts apart at a glance;
 // the shape (the dots, the colons, the number of digits) stays too.
 package mask

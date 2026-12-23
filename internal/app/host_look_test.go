@@ -19,7 +19,7 @@ import (
 func TestPrivacyMode(t *testing.T) {
 	a, tt := newTestApp(t)
 	m := locales.In("en")
-	if _, err := a.Store().Add(assets.Host{Address: "12.32.43.55", User: "root"}); err != nil {
+	if _, err := a.Store().Add(assets.Host{Address: "198.51.100.55", User: "root"}); err != nil {
 		t.Fatal(err)
 	}
 	shows := func(s string) bool {
@@ -33,15 +33,15 @@ func TestPrivacyMode(t *testing.T) {
 		clickControl(t, tt, m.PrivacyMode())
 		tt.Frame()
 	}
-	if !shows("12.32.43.55") {
+	if !shows("198.51.100.55") {
 		t.Fatalf("no address in %q", tt.Texts())
 	}
 	turn()
-	if !a.settings.Privacy || shows("12.32.43.55") || !shows("1*.**.**.*5") {
+	if !a.settings.Privacy || shows("198.51.100.55") || !shows("1**.**.***.*5") {
 		t.Errorf("address not masked: %q", tt.Texts())
 	}
 	turn()
-	if a.settings.Privacy || !shows("12.32.43.55") {
+	if a.settings.Privacy || !shows("198.51.100.55") {
 		t.Errorf("privacy mode not off: %q", tt.Texts())
 	}
 }
