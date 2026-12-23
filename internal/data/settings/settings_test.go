@@ -401,11 +401,11 @@ func TestTerminalSchemes(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "s.json")
 	s := Default()
 	s.ShellFontVersion = 1
-	s.SchemeDark, s.SchemeLight = "nord", "github-light"
+	s.SchemeDark, s.SchemeLight = "tokyo-night", "one-light"
 	sc := theme.Schemes[0]
 	sc.ID, sc.Name = theme.CustomPrefix+"Mine", "Mine"
 	s.AddTerminalScheme(sc)
-	if s.SchemeDark != sc.ID || s.SchemeLight != "github-light" || len(s.TerminalSchemes) != 1 {
+	if s.SchemeDark != sc.ID || s.SchemeLight != "one-light" || len(s.TerminalSchemes) != 1 {
 		t.Fatalf("import not chosen for the dark appearance: %q %q %+v", s.SchemeDark, s.SchemeLight, s.TerminalSchemes)
 	}
 	// Again, under the same name: replaced, not added.
@@ -421,7 +421,7 @@ func TestTerminalSchemes(t *testing.T) {
 		t.Fatalf("round trip %+v %v", got.TerminalSchemes, err)
 	}
 	s.RemoveTerminalScheme(sc.ID)
-	if s.SchemeDark != "" || s.SchemeLight != "github-light" || len(s.TerminalSchemes) != 0 {
+	if s.SchemeDark != "" || s.SchemeLight != "one-light" || len(s.TerminalSchemes) != 0 {
 		t.Errorf("removed scheme still chosen: %q", s.SchemeDark)
 	}
 	// A broken or built-in looking entry is dropped, an unknown choice

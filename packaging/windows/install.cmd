@@ -2,7 +2,7 @@
 rem Copies the installer off this folder first: programs started from a folder
 rem that Windows marks as untrusted may not write anything.
 setlocal
-set "S=%~dp0panessh-setup-2.3.1-amd64.exe"
+set "S=%~dp0panessh-setup-2.3.2-amd64.exe"
 set "T=%TEMP%\PaneSSH-setup-%RANDOM%%RANDOM%"
 if not exist "%S%" goto missing
 mkdir "%T%" || goto failed

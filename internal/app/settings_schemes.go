@@ -58,8 +58,9 @@ func (a *App) schemeSection(c *ui.Context, m locales.Messages, tok theme.Tokens,
 }
 
 // schemeRow is the choice of *cur, the scheme of one appearance: the name
-// of the one chosen, and under it the schemes as cards in a row that
-// scrolls sideways, those made for the appearance first.
+// of the one chosen, and under it as cards the app's own colors, the
+// built-in schemes made for the appearance and the imported ones, in a row
+// that scrolls sideways when they do not fit.
 func (a *App) schemeRow(g *settingsGroup, m locales.Messages, key, label string, dark bool, s *settings.Settings, cur *string, changed *bool) {
 	c, tok := g.c, g.tok
 	own := theme.LightTokens().Terminal
@@ -71,16 +72,6 @@ func (a *App) schemeRow(g *settingsGroup, m locales.Messages, key, label string,
 		name = sc.Name
 	}
 	g.row(label, "", func() { ui.Text(c, name).FontSize(theme.Body).TextColor(tok.TextMuted).SingleLine() })
-	all := append(slices.Clone(s.TerminalSchemes), theme.Schemes...)
-	slices.SortStableFunc(all, func(x, y theme.Scheme) int {
-		switch {
-		case x.Dark() == y.Dark():
-			return 0
-		case x.Dark() == dark:
-			return -1
-		}
-		return 1
-	})
 	box := ui.Box(c.Key("schemes:" + key)).FillWidth()
 	if box.FileDragOver() {
 		box.Background(tok.Accent.Alpha(0.08))
@@ -106,7 +97,7 @@ func (a *App) schemeRow(g *settingsGroup, m locales.Messages, key, label string,
 					}
 				}
 				card("", m.SchemeOwn(), own)
-				for _, sc := range all {
+				for _, sc := range schemeChoices(dark, *cur, s.TerminalSchemes) {
 					card(sc.ID, sc.Name, sc.Terminal(own))
 				}
 			})
@@ -122,6 +113,14 @@ func (a *App) schemeRow(g *settingsGroup, m locales.Messages, key, label string,
 			c.Invalidate()
 		}
 	})
+}
+
+// schemeChoices are the schemes to choose from for one appearance: the
+// built-in ones made for it, and the one chosen now even if it is not, then
+// the imported ones.
+func schemeChoices(dark bool, cur string, imported []theme.Scheme) []theme.Scheme {
+	own := slices.DeleteFunc(slices.Clone(theme.Schemes), func(sc theme.Scheme) bool { return sc.Dark() != dark && sc.ID != cur })
+	return append(own, imported...)
 }
 
 // schemeArrow is a round button over an end of a row of schemes.

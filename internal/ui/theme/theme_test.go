@@ -201,7 +201,7 @@ func TestSchemes(t *testing.T) {
 			light++
 		}
 	}
-	if dark < 10 || light < 5 {
+	if dark < 3 || light < 3 {
 		t.Errorf("%d dark and %d light built-in schemes", dark, light)
 	}
 	ids := map[string]bool{}

@@ -40,7 +40,7 @@ func TestTerminalSchemes(t *testing.T) {
 	a.openSettings(prefTerminal)
 	tt.SetSize(1200, 2600)
 	tt.Frame()
-	for _, s := range []string{"Color Scheme", "Dark theme", "Light theme", "Dracula", "Solarized Light", "Catppuccin Mocha", "Custom theme"} {
+	for _, s := range []string{"Color Scheme", "Dark theme", "Light theme", "Dracula", "Solarized Light", "Tokyo Night", "Custom theme"} {
 		if !tt.HasText(s) {
 			t.Fatalf("no %q: %q", s, tt.Texts())
 		}
@@ -58,7 +58,7 @@ func TestTerminalSchemes(t *testing.T) {
 		t.Fatalf("a dark scheme changed the light one: %q", a.settings.SchemeLight)
 	}
 
-	sumi := theme.Schemes[3]
+	sumi := theme.Schemes[1]
 	sumi.Background = "#1E1B18"
 	a.addScheme(en, "/tmp/Sumi Ink.itermcolors", itermcolors(sumi), nil)
 	tt.Frame()
@@ -77,6 +77,27 @@ func TestTerminalSchemes(t *testing.T) {
 	tt.Frame()
 	if len(a.settings.TerminalSchemes) != 0 || a.settings.SchemeDark != "" {
 		t.Errorf("not deleted: %+v", a.settings.TerminalSchemes)
+	}
+}
+
+func TestSchemeChoices(t *testing.T) {
+	mine := []theme.Scheme{{ID: theme.CustomPrefix + "Mine", Name: "Mine"}}
+	for _, tc := range []struct {
+		dark bool
+		cur  string
+		want string
+	}{
+		{true, "", "Tokyo Night, Dracula, One Dark, Mine"},
+		{false, "", "One Light, Catppuccin Latte, Solarized Light, Mine"},
+		{false, "dracula", "Dracula, One Light, Catppuccin Latte, Solarized Light, Mine"},
+	} {
+		var names []string
+		for _, sc := range schemeChoices(tc.dark, tc.cur, mine) {
+			names = append(names, sc.Name)
+		}
+		if got := strings.Join(names, ", "); got != tc.want {
+			t.Errorf("dark %v, chosen %q: %s", tc.dark, tc.cur, got)
+		}
 	}
 }
 

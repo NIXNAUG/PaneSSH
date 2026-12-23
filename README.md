@@ -72,7 +72,7 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 - **终端**
   - 多标签、分屏、终端搜索和断线自动重连
   - 根据服务器的命令历史提示命令，并支持路径补全
-  - 内置 18 套配色，可导入 iTerm2（`.itermcolors`）和 Xshell（`.scs`）配色
+  - 深色、浅色各 4 套配色，可导入 iTerm2（`.itermcolors`）和 Xshell（`.scs`）配色
   - 关键字高亮、输出编码、字体和光标均可设置，快捷键可自定义
 
 - **文件管理**
