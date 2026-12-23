@@ -145,7 +145,7 @@ func (e *shellEnv) gradeAtop(args []arg) partial {
 				}
 				if c == 'r' && v != "" && !atopDailyLog(v) {
 					if e.sensitive(v) {
-						g = better(g, sens(v))
+						g = better(g, e.sens(v))
 					} else if !e.trustedRead(v) {
 						g = better(g, partial{cat: "sensitive-read", risk: RiskMedium, why: "unresolved file content read"})
 					}

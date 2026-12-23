@@ -29,11 +29,11 @@ func (e *shellEnv) wrap(name string, args []arg) partial {
 	case "sh", "bash", "zsh", "dash", "ksh", "ash":
 		return e.wrapShell(name, args)
 	case "sudo":
-		return e.wrapSudo(args)
+		return e.wrapSudo(args).asRoot()
 	case "doas":
-		return e.wrapDoas(args)
+		return e.wrapDoas(args).asRoot()
 	case "su":
-		return e.wrapSu(args)
+		return e.wrapSu(args).asRoot()
 	case "env":
 		return e.wrapEnv(args)
 	case "xargs":
@@ -111,7 +111,7 @@ func (e *shellEnv) wrapShell(name string, args []arg) partial {
 	if strings.TrimSpace(script) == "" {
 		return better(g, unk("shell -c"))
 	}
-	inner := e.script(script)
+	inner := e.script(script).runs()
 	inner.interp = true
 	return inner
 }
@@ -229,7 +229,7 @@ func (e *shellEnv) wrapSu(args []arg) partial {
 		if strings.TrimSpace(script) == "" {
 			return unk("su -c")
 		}
-		return raise(e.script(script), RiskMedium, "permission")
+		return raise(e.script(script).runs(), RiskMedium, "permission")
 	}
 	return highPerm("su")
 }
@@ -257,12 +257,16 @@ func (e *shellEnv) wrapEnv(args []arg) partial {
 		if !strings.HasPrefix(t, "-") {
 			break
 		}
+		// -S splits its operand into a command line of its own.
+		if strings.HasPrefix(t, "--s") || !strings.HasPrefix(t, "--") && envSplits(t[1:]) {
+			return unk("env -S")
+		}
 		name := strings.TrimLeft(t, "-")
 		if before, _, ok := strings.Cut(name, "="); ok {
 			name = before
 		}
 		switch name {
-		case "u", "unset", "C", "chdir", "S", "split-string":
+		case "u", "unset", "C", "chdir":
 			if strings.Contains(t, "=") {
 				i++
 				continue
@@ -286,6 +290,20 @@ func (e *shellEnv) wrapEnv(args []arg) partial {
 		g = better(unk("environment"), g)
 	}
 	return g
+}
+
+// envSplits reports whether the cluster of env's short options has -S, the
+// operand of -u or -C aside.
+func envSplits(cluster string) bool {
+	for _, c := range cluster {
+		switch c {
+		case 'S':
+			return true
+		case 'u', 'C':
+			return false
+		}
+	}
+	return false
 }
 
 // dangerVar is an assignment that can change which code runs.
@@ -358,7 +376,7 @@ func (e *shellEnv) wrapXargs(args []arg) partial {
 	if len(rest) == 0 {
 		return raise(partial{cat: "read", risk: RiskReadOnly, prefix: "xargs", why: "xargs echo"}, RiskMedium, "")
 	}
-	return e.wrapRest("xargs", rest, "")
+	return e.wrapRest("xargs", rest, "").runs() // on whatever it reads
 }
 
 func (e *shellEnv) wrapTimeout(args []arg) partial {
@@ -448,7 +466,7 @@ func (e *shellEnv) wrapFlock(args []arg) partial {
 		if strings.TrimSpace(script) == "" {
 			return unk("flock -c")
 		}
-		return raise(e.script(script), RiskMedium, "")
+		return raise(e.script(script).runs(), RiskMedium, "")
 	}
 	// flock [opts] FILE COMMAND...
 	if len(rest) >= 2 {
@@ -502,7 +520,7 @@ func (e *shellEnv) core(name string, args []arg) partial {
 	}
 	switch name {
 	case "curl", "wget":
-		return e.gradeCurl(name, args)
+		return e.gradeDownload(name, args)
 	case "ssh", "scp", "sftp", "telnet", "nc", "netcat", "rsync":
 		return e.gradeRemoteTool(name, args)
 	case "rm":
@@ -576,67 +594,11 @@ func helpOnly(args []arg) bool {
 	return true
 }
 
-func (e *shellEnv) gradeCurl(name string, args []arg) partial {
-	// A plain GET to stdout is Medium "network" (conservative: the bytes
-	// leave the host). -o / -O saves a file, so the category is a write and
-	// the risk stays at least Medium — a destination under /tmp is not a
-	// low-risk write. A disk or auth-path destination still raises further.
-	g := partial{cat: "network", risk: RiskMedium, prefix: name, why: "download", curl: true}
-	for i := 1; i < len(args); i++ {
-		if !args[i].ok {
-			continue
-		}
-		t := args[i].text
-		dest := ""
-		dir := false
-		switch {
-		case t == "-o" || t == "--output" || (name == "wget" && (t == "-O" || t == "--output-document")):
-			if i+1 < len(args) && args[i+1].ok {
-				dest = args[i+1].text
-			}
-			i++
-		case name == "wget" && (t == "-P" || t == "--directory-prefix"):
-			// curl -P is the FTP port, not a directory.
-			if i+1 < len(args) && args[i+1].ok {
-				dest = args[i+1].text
-			}
-			dir = true
-			i++
-		case name == "curl" && t == "--output-dir":
-			if i+1 < len(args) && args[i+1].ok {
-				dest = args[i+1].text
-			}
-			dir = true
-			i++
-		case strings.HasPrefix(t, "--output="), strings.HasPrefix(t, "--output-document="):
-			dest = t[strings.Index(t, "=")+1:]
-		case name == "wget" && strings.HasPrefix(t, "--directory-prefix="):
-			dest = strings.TrimPrefix(t, "--directory-prefix=")
-			dir = true
-		case name == "curl" && strings.HasPrefix(t, "--output-dir="):
-			dest = strings.TrimPrefix(t, "--output-dir=")
-			dir = true
-		case name == "curl" && (t == "-O" || t == "--remote-name"):
-			dest = e.dir
-			if dest == "" {
-				dest = e.scope.Home
-			}
-		}
-		if dest == "" || dest == "-" {
-			continue
-		}
-		if dir {
-			dest = strings.TrimRight(dest, "/") + "/f"
-		}
-		g = mergeDownload(g, e.gradeWrite(dest, writeRedirect))
-	}
-	return g
-}
-
 // mergeDownload keeps the network floor and the curl flag. A file
 // destination is category "write" at least Medium. Critical, permission
 // and unknown destinations replace that.
 func mergeDownload(g, w partial) partial {
+	g = g.with(g, w)
 	g.curl = true
 	if w.cat == "" {
 		return g
@@ -809,7 +771,7 @@ func (e *shellEnv) gradeMutate(name string, args []arg) partial {
 	if name == "cp" {
 		for _, s := range sources {
 			if s.ok && e.sensitive(s.text) {
-				g = better(g, sens(s.text))
+				g = better(g, e.sens(s.text))
 			}
 		}
 	}
@@ -941,7 +903,7 @@ func (e *shellEnv) gradeSed(args []arg) partial {
 		untrusted := false
 		for _, f := range files {
 			if f.ok && e.sensitive(f.text) {
-				g = better(g, sens(f.text))
+				g = better(g, e.sens(f.text))
 			} else if f.text != "-" && !e.trustedRead(f.text) {
 				untrusted = true
 			}
@@ -1200,7 +1162,7 @@ func (e *shellEnv) gradeFind(args []arg) partial {
 			if len(cmd) == 0 {
 				g = better(g, unk("find -exec"))
 			} else {
-				g = better(g, e.gradeArgs(cmd))
+				g = better(g, e.gradeArgs(cmd).runs())
 			}
 		case "-fprint", "-fprint0", "-fprintf", "-fls":
 			if i+1 < len(args) && args[i+1].ok {
@@ -1209,7 +1171,7 @@ func (e *shellEnv) gradeFind(args []arg) partial {
 			}
 		default:
 			if pathLike(t) && e.sensitive(t) {
-				g = better(g, sens(t))
+				g = better(g, e.sens(t))
 			}
 		}
 	}
@@ -1327,7 +1289,7 @@ func (e *shellEnv) gradeDD(args []arg) partial {
 			}
 		}
 		if key == "if" && e.sensitive(val) {
-			g = better(g, sens(val))
+			g = better(g, e.sens(val))
 		}
 	}
 	if !saw {
@@ -1368,7 +1330,7 @@ func (e *shellEnv) gradeSystemctl(args []arg) partial {
 		g := partial{cat: "read", risk: RiskReadOnly, prefix: "systemctl " + verb, why: "systemctl " + verb}
 		for _, a := range rest[1:] {
 			if a.ok && pathLike(a.text) && e.sensitive(a.text) {
-				g = better(g, sens(a.text))
+				g = better(g, e.sens(a.text))
 			}
 		}
 		g.prefix = "systemctl " + verb
@@ -1440,7 +1402,8 @@ func (e *shellEnv) gradeDocker(args []arg) partial {
 		}
 	}
 	if dockerService[verb] {
-		return partial{cat: "service", risk: RiskMedium, prefix: "docker " + verb, why: "docker " + verb}
+		// What a new container is given of the host is in its options.
+		return partial{cat: "service", risk: RiskMedium, prefix: "docker " + verb, why: "docker " + verb, once: verb == "run"}
 	}
 	return partial{cat: "unknown", risk: RiskUnknown, prefix: "docker " + verb, why: "unlisted command: docker " + verb}
 }
@@ -1470,7 +1433,7 @@ func (e *shellEnv) gitVerb(rest []arg) partial {
 		g := partial{cat: "read", risk: RiskReadOnly, prefix: "git " + verb, why: "git " + verb}
 		for _, a := range rest[1:] {
 			if a.ok && pathLike(a.text) && e.sensitive(a.text) {
-				g = better(g, sens(a.text))
+				g = better(g, e.sens(a.text))
 			}
 		}
 		g = better(g, e.gitOutput(rest[1:]))
@@ -1716,7 +1679,7 @@ func (e *shellEnv) gradeKubectl(args []arg) partial {
 	}
 	g := partial{}
 	if vals["kubeconfig"] != "" && e.sensitive(vals["kubeconfig"]) {
-		g = sens(vals["kubeconfig"])
+		g = e.sens(vals["kubeconfig"])
 	}
 	verb := rest[0].text
 	switch verb {
@@ -2025,7 +1988,7 @@ func (e *shellEnv) gradeSimple(name string, args []arg) (partial, bool) {
 			return u, true
 		}
 		if name == "rg" || name == "printenv" || recursiveRead(name, args) || processEnvironment(name, args) {
-			return partial{cat: "sensitive-read", risk: RiskMedium, prefix: name, why: "potential secret disclosure"}, true
+			return partial{cat: "sensitive-read", risk: RiskMedium, prefix: name, why: "potential secret disclosure", once: true}, true
 		}
 		if name == "sort" && sortCompress(args) {
 			u := unk("sort --compress-program")
@@ -2048,7 +2011,7 @@ func (e *shellEnv) gradeSimple(name string, args []arg) (partial, bool) {
 			paths := operandPaths(name, a.text)
 			for _, p := range paths {
 				if e.sensitive(p) {
-					g = better(g, sens(p))
+					g = better(g, e.sens(p))
 				}
 			}
 		}

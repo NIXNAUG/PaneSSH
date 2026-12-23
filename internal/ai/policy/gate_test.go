@@ -205,13 +205,17 @@ func TestGateFlows(t *testing.T) {
 		if err != nil || !v.Run || v.By != ByUser || v.Answer != AllowSimilar || len(p.seen()) != 1 {
 			t.Fatalf("%+v prompts=%d err=%v", v, len(p.seen()), err)
 		}
-		v, err = g.Authorize(ctx, cmdAction("cat /etc/gshadow"), "")
+		v, err = g.Authorize(ctx, cmdAction("cat -n /etc/shadow"), "")
 		if err != nil || !v.Run || v.Answer != AllowSimilar || len(p.seen()) != 1 {
 			t.Fatalf("grant missed %+v prompts=%d", v, len(p.seen()))
 		}
 		v, err = g.Authorize(ctx, cmdAction("less /etc/shadow"), "")
-		if err != nil || len(p.seen()) != 2 {
+		if err != nil || v.Run || len(p.seen()) != 2 {
 			t.Fatalf("different prefix should ask, prompts=%d err=%v", len(p.seen()), err)
+		}
+		v, err = g.Authorize(ctx, cmdAction("cat /etc/gshadow"), "")
+		if err != nil || v.Run || len(p.seen()) != 3 {
+			t.Fatalf("another secret should ask, prompts=%d err=%v", len(p.seen()), err)
 		}
 	})
 
@@ -699,7 +703,7 @@ func TestGateAuditFailures(t *testing.T) {
 			t.Fatalf("%q %v", code, ok)
 		}
 		aud.fail(nil)
-		v, err = g.Authorize(ctx, cmdAction("cat /etc/gshadow"), "")
+		v, err = g.Authorize(ctx, cmdAction("cat -n /etc/shadow"), "")
 		if err != nil || !v.Run || v.Answer != AllowSimilar || len(p.seen()) != 1 {
 			t.Fatalf("grant lost %+v prompts=%d err=%v", v, len(p.seen()), err)
 		}

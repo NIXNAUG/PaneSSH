@@ -84,8 +84,8 @@ func (engine) Classify(a Action, scope Scope) Grade {
 // is not evidence against the action. Critical and Unknown still set Red
 // and never offer Similar; what ran unjudged stays visible through its
 // grade, "unknown" on the tool card and in the audit. High auto-runs.
-// Similar is offered only for Low and Medium on Ask or Review outcomes; the
-// gate narrows it to a single command when a reviewer is configured.
+// Similar is offered only for Low and Medium on Ask or Review outcomes, and
+// for one plain command whose grade tells all it does (Grade.Once).
 func (engine) Decide(mode Mode, g Grade, reviewerConfigured bool) Decision {
 	if !mode.Valid() {
 		mode = ModeAsk
@@ -118,7 +118,7 @@ func (engine) Decide(mode Mode, g Grade, reviewerConfigured bool) Decision {
 			d.Outcome = Allow
 		}
 	}
-	if (d.Outcome == Ask || d.Outcome == Review) && (g.Risk == RiskLow || g.Risk == RiskMedium) {
+	if (d.Outcome == Ask || d.Outcome == Review) && (g.Risk == RiskLow || g.Risk == RiskMedium) && !g.Once && g.Prefix != "" {
 		d.Similar = true
 	}
 	if mode == ModeAsk && d.Diff {
@@ -135,7 +135,8 @@ func gradeRemote(a Action, scope Scope) partial {
 		return partial{cat: "read", risk: RiskReadOnly, prefix: tool, why: tool}
 	case "search_files":
 		g := gradeReadPath(env, a.Path)
-		return better(g, partial{cat: "sensitive-read", risk: RiskMedium, prefix: g.prefix, why: "directory content search"})
+		// What a search reaches is told by its folder alone.
+		return better(g, partial{cat: "sensitive-read", risk: RiskMedium, prefix: g.prefix, why: "directory content search", secret: env.secretName(a.Path)})
 	case "list_dir", "read_file":
 		return gradeReadPath(env, a.Path)
 	case "write_file":
@@ -201,7 +202,7 @@ func gradeLocal(a Action, scope Scope) partial {
 		}
 		return g
 	case "fetch":
-		g := partial{cat: "network", risk: RiskMedium, prefix: "fetch", why: "fetch", curl: true}
+		g := partial{cat: "network", risk: RiskMedium, prefix: "fetch", why: "fetch", curl: true, once: true}
 		if strings.TrimSpace(a.Command) != "" {
 			g = better(g, env.script(a.Command))
 		}
@@ -225,7 +226,7 @@ func localRead(env *shellEnv, p string) partial {
 	abs, ok := env.resolve(p)
 	inside := ok && env.scope.Sandbox != "" && localWithin(env.scope.Sandbox, abs)
 	if env.sensitive(p) {
-		g := sens(p)
+		g := env.sens(p)
 		g.prefix = prefixOfPath(env, p)
 		return g
 	}
@@ -256,7 +257,7 @@ func gradeReadPath(env *shellEnv, p string) partial {
 		return unk("missing path")
 	}
 	if env.sensitive(p) {
-		g := sens(p)
+		g := env.sens(p)
 		g.prefix = prefixOfPath(env, p)
 		return g
 	}

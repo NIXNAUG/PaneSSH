@@ -75,7 +75,7 @@ func (e *shellEnv) gradeAwk(name string, args []arg) partial {
 			continue
 		}
 		if e.sensitive(f.text) {
-			g = better(g, sens(f.text))
+			g = better(g, e.sens(f.text))
 		} else if !e.trustedRead(f.text) {
 			g = better(g, partial{cat: "sensitive-read", risk: RiskMedium, why: "unresolved file content read"})
 		}

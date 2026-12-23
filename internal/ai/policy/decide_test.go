@@ -57,7 +57,7 @@ func TestDecide(t *testing.T) {
 		{"review readonly no reviewer", ModeReview, ro, false, Allow, ByRule, false, false, false},
 		{"review mkdir with reviewer", ModeReview, low, true, Review, ByRule, true, true, false},
 		{"review mkdir no reviewer", ModeReview, low, false, Allow, ByRule, false, true, false},
-		{"review write records diff", ModeReview, write, true, Review, ByRule, true, true, false},
+		{"review write records diff", ModeReview, write, true, Review, ByRule, false, true, false},
 		{"review sensitive", ModeReview, sens, true, Review, ByRule, true, false, false},
 		{"review service with reviewer", ModeReview, svc, true, Review, ByRule, true, false, false},
 		{"review service no reviewer", ModeReview, svc, false, Ask, ByRule, true, false, false},

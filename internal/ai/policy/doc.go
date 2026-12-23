@@ -9,7 +9,9 @@
 // path reader is Unknown. python -c and the other interpreters are not
 // parsed; piping curl or wget into one of them is Critical.
 //
-// curl or wget with no save path is Medium "network". A save (-o, -O,
+// curl or wget with no save path is Medium "network"; one that sends a
+// body, a form or a file, or uses a method other than GET and HEAD, is High
+// "network" ("upload"). A save (-o, -O,
 // --output, --output-document, wget -P / --directory-prefix, curl
 // --output-dir) or a shell redirect of that output is graded as a write
 // of the target, and the grade is at least the network grade. Under /tmp
@@ -101,6 +103,13 @@
 // ModeAsk does not offer "allow similar" for a file write, so the diff is
 // shown every time. That is stricter than the spec table and is an open
 // question. Session grants never skip the review model.
+// A session grant covers one plain command, or file tool, of the category
+// and prefix allowed, as the same user, that touches the same sensitive
+// files and downloads from the same host. It is not offered for a script (a
+// list, pipe, redirection or substitution), for a command run by another
+// (sh -c, find -exec, xargs), nor for one whose reach its prefix does not
+// tell: a recursive search, docker run, or curl with an option the grader
+// does not vouch for (download.go).
 // ModeReview auto-runs ReadOnly and sends every other grade except
 // Critical to a configured model, including Unknown; Critical always asks
 // the user. The model is told to let work that moves the user's task
@@ -108,8 +117,7 @@
 // for named harms; it sees the current request and the user's earlier
 // messages in the pane, never the assistant's text. Only an explicit allow runs
 // automatically; ask, invalid replies, errors and timeouts ask the user.
-// After the model asks, a session grant still covers one plain command (no
-// list, pipe, redirection or substitution) but never a script. Without a
+// After the model asks, a session grant still covers its like. Without a
 // model, ReadOnly and Low auto-run and all other grades ask. Grades remain
 // metadata and audit context for the model.
 // ModeFull auto-runs every grade, Unknown included, so nothing interrupts

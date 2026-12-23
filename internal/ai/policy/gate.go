@@ -76,9 +76,16 @@ type gate struct {
 	pending []pendingRec
 }
 
+// grant is an action the user allowed the similar of: those of its category
+// and prefix, in the same place and as the same user, that touch the same
+// sensitive files and download from the same host.
 type grant struct {
+	where  Where
 	cat    Category
 	prefix string
+	secret string
+	host   string
+	root   bool
 }
 
 type pendingRec struct {
@@ -173,11 +180,6 @@ func (g *gate) Authorize(ctx context.Context, a Action, diff string) (Verdict, e
 		return g.commit(v, a, diff)
 	}
 
-	// Under a reviewer, a grant only covers one plain command, so a script
-	// cannot ride on a prefix the user allowed for something else.
-	if mode == ModeReview && g.reviewer != nil && !singleCommand(a.Command) {
-		v.Similar = false
-	}
 	if g.hasGrant(v, a) {
 		v.Run = true
 		v.By = ByUser
@@ -200,7 +202,7 @@ func (g *gate) Authorize(ctx context.Context, a Action, diff string) (Verdict, e
 		v.Outcome = Allow
 		if v.Similar && (v.Risk == RiskLow || v.Risk == RiskMedium) {
 			v.Answer = AllowSimilar
-			g.addGrant(v)
+			g.addGrant(v, a)
 		} else {
 			v.Answer = AllowOnce
 		}
@@ -383,20 +385,20 @@ func (g *gate) hasGrant(v Verdict, a Action) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, gr := range g.grants {
-		if gr.cat == v.Category && grantCovers(gr.prefix, v.Prefix, a.Path) {
+		if gr.where == a.Where && gr.cat == v.Category && gr.secret == v.Secret && gr.host == v.Host && gr.root == v.Root && grantCovers(gr.prefix, v.Prefix, a.Path) {
 			return true
 		}
 	}
 	return false
 }
 
-func (g *gate) addGrant(v Verdict) {
+func (g *gate) addGrant(v Verdict, a Action) {
 	if v.Prefix == "" {
 		return
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.grants = append(g.grants, grant{cat: v.Category, prefix: v.Prefix})
+	g.grants = append(g.grants, grant{where: a.Where, cat: v.Category, prefix: v.Prefix, secret: v.Secret, host: v.Host, root: v.Root})
 }
 
 func grantCovers(grantPrefix, gradePrefix, path string) bool {

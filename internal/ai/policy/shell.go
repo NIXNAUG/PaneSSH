@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -17,6 +18,11 @@ type partial struct {
 	why    string
 	curl   bool
 	interp bool
+	// secret, host, root and once are what a grant must match (Grade).
+	secret string
+	host   string
+	root   bool
+	once   bool
 }
 
 func (p partial) Grade() Grade {
@@ -26,7 +32,7 @@ func (p partial) Grade() Grade {
 	if p.why == "" {
 		p.why = string(p.cat)
 	}
-	return Grade{Category: p.cat, Risk: p.risk, Prefix: p.prefix, Why: p.why}
+	return Grade{Category: p.cat, Risk: p.risk, Prefix: p.prefix, Why: p.why, Secret: p.secret, Host: p.host, Root: p.root, Once: p.once}
 }
 
 func unk(why string) partial {
@@ -37,8 +43,30 @@ func crit(prefix, why string) partial {
 	return partial{cat: "critical", risk: RiskCritical, prefix: prefix, why: why}
 }
 
-func sens(path string) partial {
-	return partial{cat: "sensitive-read", risk: RiskMedium, prefix: path, why: "sensitive path"}
+// sens is a read of the sensitive file raw.
+func (e *shellEnv) sens(raw string) partial {
+	return partial{cat: "sensitive-read", risk: RiskMedium, prefix: raw, why: "sensitive path", secret: e.secretName(raw)}
+}
+
+// asRoot marks a command run as another user.
+func (p partial) asRoot() partial {
+	p.root = true
+	return p
+}
+
+// secretName is how a grant names file raw: by its absolute path when that
+// is known, else as given.
+func (e *shellEnv) secretName(raw string) string {
+	if abs, ok := e.resolve(raw); ok {
+		return toSlash(abs)
+	}
+	return raw
+}
+
+// runs marks a command run by another, as sh -c or find -exec run one.
+func (p partial) runs() partial {
+	p.once = true
+	return p
 }
 
 func highPerm(why string) partial {
@@ -79,8 +107,6 @@ func catRank(c Category) int {
 }
 
 func better(a, b partial) partial {
-	curl := a.curl || b.curl
-	interp := a.interp || b.interp
 	var w partial
 	switch {
 	case Rank(b.risk) > Rank(a.risk):
@@ -92,9 +118,33 @@ func better(a, b partial) partial {
 	default:
 		w = a
 	}
-	w.curl = curl
-	w.interp = interp
-	return w
+	return w.with(a, b)
+}
+
+// with keeps on p what either of a and b tells of the whole command.
+func (p partial) with(a, b partial) partial {
+	p.curl = a.curl || b.curl
+	p.interp = a.interp || b.interp
+	p.root = a.root || b.root
+	p.once = a.once || b.once || a.host != "" && b.host != "" && a.host != b.host
+	p.host = a.host
+	if p.host == "" {
+		p.host = b.host
+	}
+	p.secret = joinSecrets(a.secret, b.secret)
+	return p
+}
+
+func joinSecrets(a, b string) string {
+	if a == "" || a == b {
+		return b
+	}
+	if b == "" {
+		return a
+	}
+	names := append(strings.Split(a, "\n"), strings.Split(b, "\n")...)
+	slices.Sort(names)
+	return strings.Join(slices.Compact(names), "\n")
 }
 
 func fold(ps []partial) partial {
@@ -245,10 +295,10 @@ func (e *shellEnv) gradeWrite(raw string, class writeClass) partial {
 		return partial{cat: "permission", risk: RiskHigh, prefix: prefix, why: "auth path " + abs}
 	}
 	if pathSensitive(abs, e.scope) {
-		return partial{cat: "write", risk: RiskMedium, prefix: prefix, why: "sensitive write " + abs}
+		return partial{cat: "write", risk: RiskMedium, prefix: prefix, why: "sensitive write " + abs, secret: toSlash(abs)}
 	}
 	if persistPath(abs) {
-		return partial{cat: "write", risk: RiskMedium, prefix: prefix, why: "startup file " + abs}
+		return partial{cat: "write", risk: RiskMedium, prefix: prefix, why: "startup file " + abs, secret: toSlash(abs)}
 	}
 	if e.writable(abs) && lowWrite(class, abs) {
 		return partial{cat: "low-write", risk: RiskLow, prefix: prefix, why: "write " + abs}
@@ -280,7 +330,11 @@ func (e *shellEnv) script(src string) partial {
 	}
 	child := e.clone()
 	child.depth++
-	return child.block(f.Stmts)
+	g := child.block(f.Stmts)
+	if !singleCommand(src) {
+		g.once = true
+	}
+	return g
 }
 
 // singleCommand reports whether src is one plain command: no list, pipe,
@@ -523,7 +577,7 @@ func (e *shellEnv) redir(r *syntax.Redirect) partial {
 	if e.trustedRead(w.text) {
 		return g
 	}
-	return better(g, sens(w.text))
+	return better(g, e.sens(w.text))
 }
 
 func isFD(s string) bool {
@@ -721,7 +775,7 @@ func (e *shellEnv) gradeArgs(args []arg) partial {
 func foldSubsts(args []arg) partial {
 	var gs []partial
 	for _, a := range args {
-		if a.subst.cat != "" || a.subst.risk != 0 || a.subst.curl || a.subst.interp {
+		if a.subst != (partial{}) {
 			gs = append(gs, a.subst)
 		}
 	}

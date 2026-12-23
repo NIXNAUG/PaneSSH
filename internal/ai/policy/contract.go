@@ -94,6 +94,16 @@ type Grade struct {
 	Risk     Risk
 	Prefix   string // command prefix or directory that "allow similar this session" matches on
 	Why      string // short machine reason, e.g. "rm in pipeline", for the timeline and audit
+	// Secret names the sensitive files the action touches, one a line, Host
+	// the host it downloads from, and Root says that it runs as another user,
+	// by sudo and the like. "Allow similar" covers an action only when these
+	// are the same as in the one allowed. Once is an action that
+	// says too little of itself to be remembered: a script, a command run by
+	// another, or one whose reach its prefix does not tell.
+	Secret string
+	Host   string
+	Root   bool
+	Once   bool
 }
 
 // Outcome is what happens next.
@@ -121,7 +131,7 @@ type Decision struct {
 	Mode    Mode
 	Outcome Outcome
 	By      Decider
-	Similar bool // the confirmation may offer "allow similar this session" (never for High/Critical/Unknown)
+	Similar bool // the confirmation may offer "allow similar this session" (never for High/Critical/Unknown, nor for Once)
 	Diff    bool // a write: show the diff (new file: full text) before asking
 	Red     bool // RiskCritical: red warning in the dialog / timeline
 }
