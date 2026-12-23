@@ -225,7 +225,7 @@ func TestMCPConnectAndRun(t *testing.T) {
 	}
 	skill, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if string(skill) != a.mcp.skill || !strings.Contains(string(skill), a.mcp.srv.Base()+"/api/v1") || !strings.Contains(string(skill), c.token) {
+	if string(skill) != a.mcp.skill || !strings.Contains(string(skill), a.mcp.srv.Base()+"/api/v1") || strings.Contains(string(skill), c.token) {
 		t.Fatalf("skill %q", skill)
 	}
 

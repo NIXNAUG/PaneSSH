@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -12,11 +13,11 @@ import (
 
 func TestSkillText(t *testing.T) {
 	a, _ := newTestApp(t)
-	text := skillText("http://127.0.0.1:4000", "tok-123", a.mcpHandler("tok-123").Tools)
+	text := skillText("http://127.0.0.1:4000", "/data/agent-auth.txt", a.mcpHandler("tok-123").Tools)
 	for _, want := range []string{
 		"---\nname: panessh\ndescription: ",
 		"Base URL: http://127.0.0.1:4000/api/v1",
-		"Authorization: Bearer tok-123",
+		`-H "@/data/agent-auth.txt" -H "Content-Type: application/json" -d '{}'`,
 		"### run_command",
 		"- `host_id` (string, required): The id from list_hosts",
 		"- `timeout_seconds` (integer): Default 60",
@@ -66,7 +67,7 @@ func TestSkillInject(t *testing.T) {
 	tt.Frame()
 	for _, f := range []string{claude, agents} {
 		b, err := os.ReadFile(f)
-		if err != nil || string(b) != a.mcp.skill || !strings.Contains(string(b), a.mcp.token) {
+		if err != nil || string(b) != a.mcp.skill || strings.Contains(string(b), a.mcp.token) || !strings.Contains(string(b), a.authPath()) {
 			t.Fatalf("%s: %v %q", f, err, b)
 		}
 		if fi, _ := os.Stat(f); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
@@ -89,12 +90,24 @@ func TestSkillInject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A new token rewrites PaneSSH's skills.
+	// One written by a version that put the token in it is replaced as the
+	// endpoint starts, and a new token goes to its own file alone.
+	old := a.mcp.token
+	if err := os.WriteFile(claude, []byte(skillHead+"description: Operate the user's SSH servers saved in PaneSSH \nBearer "+old), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := a.newMCPToken(); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(claude); string(b) != a.mcp.skill || !strings.Contains(string(b), a.mcp.token) {
+	if b, _ := os.ReadFile(claude); string(b) != a.mcp.skill {
 		t.Fatalf("not refreshed: %q", b)
+	}
+	auth := filepath.Join(a.p.DataDir, authFile)
+	if b, _ := os.ReadFile(auth); a.mcp.token == old || string(b) != "Authorization: Bearer "+a.mcp.token+"\n" {
+		t.Fatalf("token file %q", b)
+	}
+	if fi, err := os.Stat(auth); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Fatalf("token file %v %v", fi, err)
 	}
 	if b, _ := os.ReadFile(other); string(b) != "my own" {
 		t.Fatalf("overwrote another skill: %q", b)
@@ -125,6 +138,9 @@ func TestSkillInject(t *testing.T) {
 	if _, err := os.Stat(agents); err == nil {
 		t.Fatal("not removed while off")
 	}
+	if _, err := os.Stat(auth); err == nil {
+		t.Fatal("the token file stays while off")
+	}
 	if a.skillPrompt() != "" || a.apiExample() != "" {
 		t.Fatal("prompt while off")
 	}
@@ -140,10 +156,20 @@ func TestSkillPrompt(t *testing.T) {
 	if err := a.setMCP(true); err != nil {
 		t.Fatal(err)
 	}
-	if p := a.skillPrompt(); !strings.Contains(p, a.mcp.srv.Base()+mcp.SkillPath) || !strings.Contains(p, "Bearer "+a.mcp.token) {
+	if p := a.skillPrompt(); !strings.Contains(p, a.mcp.srv.Base()+mcp.SkillPath) || !strings.Contains(p, `"@`+a.authPath()+`"`) || strings.Contains(p, a.mcp.token) {
 		t.Fatalf("prompt %q", p)
 	}
-	if e := a.apiExample(); !strings.Contains(e, a.mcp.srv.Base()+"/api/v1/list_hosts") {
+	e := a.apiExample()
+	if !strings.Contains(e, a.mcp.srv.Base()+"/api/v1/list_hosts") || strings.Contains(e, a.mcp.token) {
 		t.Fatalf("example %q", e)
+	}
+	// The command works as copied: curl takes the token from the file.
+	if _, err := exec.LookPath("curl"); err != nil || runtime.GOOS == "windows" {
+		return
+	}
+	cmd := exec.Command("sh", "-c", e)
+	cmd.Env = append(os.Environ(), "NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1")
+	if out, err := cmd.Output(); err != nil || !strings.Contains(string(out), `"result"`) {
+		t.Fatalf("%v: %s", err, out)
 	}
 }

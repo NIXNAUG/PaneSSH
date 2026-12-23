@@ -47,7 +47,8 @@ type mcpState struct {
 	srv   *mcp.Server
 	err   error
 	token string
-	// skill is the SKILL.md served and installed, for this token and port.
+	// skill is the SKILL.md served and installed, for this port. It says
+	// where the token is, never what it is.
 	skill    string
 	skillErr error
 
@@ -127,10 +128,15 @@ func (a *App) syncMCP() {
 	tok, err := a.mcpToken()
 	if err == nil {
 		h := a.mcpHandler(tok)
-		skill := skillText("http://127.0.0.1:"+strconv.Itoa(a.settings.MCPPort), tok, h.Tools)
+		skill := skillText("http://127.0.0.1:"+strconv.Itoa(a.settings.MCPPort), a.authPath(), h.Tools)
 		h.Skill = func() string { return skill }
 		a.mcp.token, a.mcp.skill = tok, skill
-		a.mcp.srv, err = mcp.Listen(a.settings.MCPPort, h)
+		if err = a.writeAuthFile(tok); err == nil {
+			a.mcp.srv, err = mcp.Listen(a.settings.MCPPort, h)
+		}
+		if err != nil {
+			a.removeAuthFile()
+		}
 	}
 	a.mcp.err = err
 	if err == nil {
@@ -145,6 +151,7 @@ func (a *App) stopMCP() {
 		a.mcp.srv.Close()
 		a.mcp.srv = nil
 	}
+	a.removeAuthFile()
 	a.mcp.err, a.mcp.skill, a.mcp.skillErr = nil, "", nil
 	a.mcp.mu.Lock()
 	a.mcp.generation++

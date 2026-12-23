@@ -97,12 +97,16 @@ func TestSkillTokenRotationReportsPartialRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	targets := a.skillTargets()
+	// Both were installed by a version that put the token in them.
+	old := a.mcp.token
 	for _, target := range targets[:2] {
 		if err := a.installSkill(target); err != nil {
 			t.Fatal(err)
 		}
+		if err := os.WriteFile(target.file(), []byte(skillHead+"description: Operate the user's SSH servers saved in PaneSSH \nBearer "+old), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	old := a.mcp.token
 	blocked := filepath.Dir(targets[0].file())
 	if err := os.Chmod(blocked, 0500); err != nil {
 		t.Fatal(err)
