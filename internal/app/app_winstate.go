@@ -43,6 +43,9 @@ type winState struct {
 	shellTab  int
 	shellView shellView
 	shellHost string
+	// lastServer is the server whose page this window showed last: the
+	// Terminal tab opens it again.
+	lastServer string
 	// soleShown is set once the page of the only server was opened by itself.
 	soleShown   bool
 	shellSearch string

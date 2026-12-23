@@ -146,7 +146,43 @@ func (a *App) shellOpenServer(id string) {
 	}
 	w := a.winState
 	w.shellTab, w.shellView, w.shellHost = shellTerminalsTab, shellViewServer, id
+	w.lastServer = id
 	a.openWatch(id)
+}
+
+// shellNavGo is a click on page tab in the top bar. The Terminal tab shows
+// the page of a server, the one a card of the Metrics page opens: the
+// server whose page this window showed last, else the only one there is.
+// With neither it shows the list, which the page's back button also leads
+// to.
+func (a *App) shellNavGo(tab int) {
+	last := a.winState.lastServer
+	a.shellGo(tab)
+	if tab != shellTerminalsTab {
+		return
+	}
+	if id := a.navServer(last); id != "" {
+		a.shellOpenServer(id)
+	}
+}
+
+// navServer is the server the Terminal tab opens: last while it is still
+// saved, else the only remote server, else none.
+func (a *App) navServer(last string) string {
+	if h, ok := a.host(last); ok && !isLocal(h.ID) {
+		return h.ID
+	}
+	only := ""
+	for _, h := range a.store.List() {
+		if isLocal(h.ID) {
+			continue
+		}
+		if only != "" {
+			return ""
+		}
+		only = h.ID
+	}
+	return only
 }
 
 // shellFrame is the whole shell window: the top bar, the secrets banner
@@ -365,7 +401,7 @@ func (a *App) shellNav(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 				if a.shellFormOpen() {
 					a.editing = false
 				}
-				a.shellGo(i)
+				a.shellNavGo(i)
 				c.Invalidate()
 			}
 		}
