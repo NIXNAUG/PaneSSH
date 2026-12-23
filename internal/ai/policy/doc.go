@@ -9,7 +9,11 @@
 // path reader is Unknown. python -c and the other interpreters are not
 // parsed; piping curl or wget into one of them is Critical.
 //
-// curl or wget with no save path is Medium "network". A save (-o, -O,
+// curl or wget with no save path is Medium "network". Sending a body or
+// a file (curl -d, --data*, --json, -F, -T, -K; wget --post-*, --body-*)
+// is High "network": it can carry anything the host can read. A line
+// that both reads something sensitive and uses the network is High too,
+// and "sensitive-read" is never offered "allow similar". A save (-o, -O,
 // --output, --output-document, wget -P / --directory-prefix, curl
 // --output-dir) or a shell redirect of that output is graded as a write
 // of the target, and the grade is at least the network grade. Under /tmp

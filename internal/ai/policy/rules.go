@@ -581,12 +581,18 @@ func (e *shellEnv) gradeCurl(name string, args []arg) partial {
 	// leave the host). -o / -O saves a file, so the category is a write and
 	// the risk stays at least Medium — a destination under /tmp is not a
 	// low-risk write. A disk or auth-path destination still raises further.
-	g := partial{cat: "network", risk: RiskMedium, prefix: name, why: "download", curl: true}
+	g := partial{cat: "network", risk: RiskMedium, prefix: name, why: "download", curl: true, net: true}
 	for i := 1; i < len(args); i++ {
 		if !args[i].ok {
 			continue
 		}
 		t := args[i].text
+		if sendsData(name, t) {
+			// A request body or upload can carry anything the host can
+			// read, a key included, so it is never a plain download.
+			g = better(g, partial{cat: "network", risk: RiskHigh, prefix: name, why: "upload", curl: true, net: true})
+			continue
+		}
 		dest := ""
 		dir := false
 		switch {
@@ -631,6 +637,38 @@ func (e *shellEnv) gradeCurl(name string, args []arg) partial {
 		g = mergeDownload(g, e.gradeWrite(dest, writeRedirect))
 	}
 	return g
+}
+
+// curlShortArg are curl's short options that take an argument. In a
+// bundle such as -sd the first of them takes the rest of the word.
+const curlShortArg = "AbCcDdEeFHKmoPQrTtuUwXxYyz"
+
+// sendsData reports an option that makes curl or wget send a request body
+// or upload a file: data, forms, uploads, and config files that can hold
+// either.
+func sendsData(name, t string) bool {
+	if name == "wget" {
+		for _, o := range []string{"--post-data", "--post-file", "--body-data", "--body-file"} {
+			if t == o || strings.HasPrefix(t, o+"=") {
+				return true
+			}
+		}
+		return false
+	}
+	switch t {
+	case "--data", "--data-ascii", "--data-binary", "--data-raw", "--data-urlencode",
+		"--json", "--form", "--form-string", "--upload-file", "--config":
+		return true
+	}
+	if !strings.HasPrefix(t, "-") || strings.HasPrefix(t, "--") {
+		return false
+	}
+	for _, c := range t[1:] {
+		if strings.ContainsRune(curlShortArg, c) {
+			return c == 'd' || c == 'F' || c == 'T' || c == 'K'
+		}
+	}
+	return false
 }
 
 // mergeDownload keeps the network floor and the curl flag. A file

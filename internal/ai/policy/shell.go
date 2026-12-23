@@ -17,11 +17,19 @@ type partial struct {
 	why    string
 	curl   bool
 	interp bool
+	// secret and net record that some part of the line reads something
+	// sensitive and that some part talks to the network. Together they
+	// raise the line to High: the secret could leave the host.
+	secret bool
+	net    bool
 }
 
 func (p partial) Grade() Grade {
 	if p.cat == "" {
 		p.cat = "read"
+	}
+	if p.secret && p.net && Rank(p.risk) < Rank(RiskHigh) {
+		p.cat, p.risk, p.why = "network", RiskHigh, "sensitive data and network"
 	}
 	if p.why == "" {
 		p.why = string(p.cat)
@@ -81,6 +89,8 @@ func catRank(c Category) int {
 func better(a, b partial) partial {
 	curl := a.curl || b.curl
 	interp := a.interp || b.interp
+	secret := a.secret || b.secret || a.cat == "sensitive-read" || b.cat == "sensitive-read"
+	net := a.net || b.net || a.curl || b.curl || a.cat == "network" || b.cat == "network"
 	var w partial
 	switch {
 	case Rank(b.risk) > Rank(a.risk):
@@ -94,6 +104,8 @@ func better(a, b partial) partial {
 	}
 	w.curl = curl
 	w.interp = interp
+	w.secret = secret
+	w.net = net
 	return w
 }
 

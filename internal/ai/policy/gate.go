@@ -374,7 +374,7 @@ func (g *gate) build(v Verdict, a Action, diff string) AuditRecord {
 }
 
 func (g *gate) hasGrant(v Verdict, a Action) bool {
-	if !v.Similar || v.Risk == RiskHigh || v.Risk == RiskCritical || v.Risk == RiskUnknown {
+	if !v.Similar || v.Risk == RiskHigh || v.Risk == RiskCritical || v.Risk == RiskUnknown || v.Category == "sensitive-read" {
 		return false
 	}
 	if v.Risk != RiskLow && v.Risk != RiskMedium {

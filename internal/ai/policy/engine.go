@@ -124,6 +124,11 @@ func (engine) Decide(mode Mode, g Grade, reviewerConfigured bool) Decision {
 	if mode == ModeAsk && d.Diff {
 		d.Similar = false
 	}
+	// A grant names a command, not what it reads: allowing cat on a config
+	// file must not let cat read a key later, so secrets ask every time.
+	if g.Category == "sensitive-read" {
+		d.Similar = false
+	}
 	return d
 }
 
