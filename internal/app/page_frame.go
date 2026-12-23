@@ -411,22 +411,28 @@ func (a *App) shellSet(fn func(*settings.Settings)) {
 	}
 }
 
-// mainPane is the terminal or files pane the header over tab t is about:
-// its only one, whatever of the assistant and the tool panes is beside it;
-// nil for a tab with more, whose panes have headers of their own.
+// mainPane is the pane the header over tab t is about: its only terminal,
+// whatever of the files, the assistant and the tool panes is beside it, or
+// the files in a tab without one; nil for a tab with more terminals, whose
+// panes have headers of their own.
 func (a *App) mainPane(t *layout.Tab) (*layout.Node, *conn) {
 	if t == nil {
 		return nil, nil
 	}
-	var main *layout.Node
+	var main, files *layout.Node
 	for _, p := range t.Panes() {
 		switch k := p.Item.Kind; {
 		case k == layout.AI || isTool(k):
-			continue
+		case k == layout.Files:
+			files = p
 		case main != nil:
 			return nil, nil
+		default:
+			main = p
 		}
-		main = p
+	}
+	if main == nil {
+		main = files
 	}
 	if main == nil {
 		return nil, nil
@@ -471,9 +477,9 @@ func (a *App) shellContentHeader(c *ui.Context, m locales.Messages, tok theme.To
 	if mark != nil && mark.name != "" {
 		title, sub = a.pv(mark.name), title+" · "+sub
 	}
-	acts := a.paneActions(c, t, n, cn, true, m)
-	// The files are one of the labeled buttons.
-	acts = slices.DeleteFunc(acts, func(b kit.BarAction) bool { return b.Key == "files" })
+	acts := a.paneActions(c, t, n, cn, t.Focus == n.ID, m)
+	// The files and the assistant are the labeled buttons.
+	acts = slices.DeleteFunc(acts, func(b kit.BarAction) bool { return b.Key == "files" || b.Key == "ai" })
 	for i := range acts {
 		if acts[i].Show == nil {
 			acts[i].Button.Size = shellIcon
@@ -524,9 +530,18 @@ func (a *App) shellContentHeader(c *ui.Context, m locales.Messages, tok theme.To
 		if cn.kind == layout.Files {
 			reserve += a.shellFileButtons(c, m, tok, cn)
 		} else if remoteOnly(cn) {
-			if kit.LabelButtonAs(c, tok, "shell:files", icons.Folder, m.Sftp(), m.OpenFilesHere(), false) {
+			files := a.tabPane(t, layout.Files)
+			on, name := files != nil && files.host.ID == cn.host.ID, m.OpenFilesHere()
+			if on {
+				name = m.Sftp()
+			}
+			if kit.LabelButtonAs(c, tok, "shell:files", icons.Folder, m.Sftp(), name, on) {
 				t.Focus = n.ID
-				a.OpenFiles(cn.host.ID, openAt{pane: n.ID, edge: a.filesEdge()})
+				if files != nil && !on {
+					a.OpenFiles(cn.host.ID, openAt{pane: n.ID, edge: a.filesEdge()})
+				} else {
+					a.ToggleFiles()
+				}
 			}
 			reserve += 90
 		}

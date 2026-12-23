@@ -378,7 +378,7 @@ func (a *App) paneView(c *ui.Context, t *layout.Tab, n *layout.Node, tok theme.T
 		// color, wider than the focus hairline, until the question is gone.
 		if a.clipAsk != nil && a.clipAsk.open && a.clipAsk.pane == cn.id {
 			pane.Border(2, tok.Accent)
-		} else if main, _ := a.mainPane(t); multi && focused && main == nil {
+		} else if main, _ := a.mainPane(t); multi && focused && (main == nil || a.tabPane(t, layout.Files) != nil) {
 			pane.Border(1, tok.Accent.Alpha(0.7))
 		} else {
 			pane.Border(1, tok.Line)
@@ -467,8 +467,8 @@ func (a *App) paneView(c *ui.Context, t *layout.Tab, n *layout.Node, tok theme.T
 
 // paneActions are the actions of a session pane's header, as many as fit
 // shown and the others in its More menu: a terminal finds and opens its
-// host's files, a files pane shows this computer's, its transfers, follows
-// the terminal and opens one; both split.
+// host's files and the assistant, a files pane shows this computer's, its
+// transfers, follows the terminal and opens one; both split.
 func (a *App) paneActions(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, focused bool, m locales.Messages) []kit.BarAction {
 	// Its action works on the pane it is in.
 	on := func(do func()) func() {
@@ -488,7 +488,9 @@ func (a *App) paneActions(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn
 			kit.BarAction{Key: "find", Button: kit.IconButton{Icon: icons.Search, Label: m.Find(), Size: kit.Tiny, Active: finding},
 				Do: on(func() { a.finding = !finding })},
 			kit.BarAction{Key: "files", Button: kit.IconButton{Icon: icons.Folder, Label: m.OpenFilesHere(), Size: kit.Tiny, Disabled: !remoteOnly(cn)},
-				Do: on(func() { a.OpenFiles(cn.host.ID, openAt{pane: n.ID, edge: a.filesEdge()}) })})
+				Do: on(func() { a.OpenFiles(cn.host.ID, openAt{pane: n.ID, edge: a.filesEdge()}) })},
+			kit.BarAction{Key: "ai", Button: kit.IconButton{Icon: icons.Sparkle, Label: m.AiAssistant(), Size: kit.Tiny, Active: a.tabPane(t, layout.AI) != nil, Disabled: !canAI(cn)},
+				Do: func() { a.post(func() { a.toggleSideAI(t, n) }) }})
 	} else {
 		acts = append(acts,
 			kit.BarAction{Key: "dual", Button: kit.IconButton{Icon: icons.LocalDisk, On: icons.LocalDiskOn, Label: m.ShowLocalFiles(), Toggle: true, Active: a.settings.FilesDual, Size: kit.Tiny},

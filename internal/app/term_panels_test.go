@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -197,4 +198,76 @@ func TestHostToolPanes(t *testing.T) {
 	if a.toolPane(layout.Tmux) != nil {
 		t.Fatal("the pane did not close")
 	}
+}
+
+// TestAssistantStaysBesideFiles: with the files open beside a terminal the
+// header over them keeps its assistant button, which opens the assistant
+// past the files where there is room for both, and in their place where
+// there is not. A split into two terminals has the button in each header.
+func TestAssistantStaysBesideFiles(t *testing.T) {
+	ex := &frameExec{frames: linuxFrames(true)}
+	srv := startMetricSrv(t, ex.run)
+	a, tt := newTestApp(t)
+	tt.SetSize(1600, 900)
+	cn := connected(t, a, tt, srv)
+	tab := a.ws.ActiveTab()
+	kinds := func() (out []layout.Kind) {
+		for _, p := range tab.Panes() {
+			out = append(out, p.Item.Kind)
+		}
+		return out
+	}
+	want := func(when string, ks ...layout.Kind) {
+		t.Helper()
+		tt.Frame()
+		tt.Frame()
+		if !slices.Equal(kinds(), ks) {
+			t.Fatalf("%s: panes %v, want %v", when, kinds(), ks)
+		}
+	}
+
+	mustClick(t, tt, "Open Files for This Host")
+	want("files opened", layout.Terminal, layout.Files)
+	if main, _ := a.mainPane(tab); main == nil || main.Item.ID != cn.id {
+		t.Fatalf("the header is about %v, not the terminal", main)
+	}
+	mustClick(t, tt, "AI Assistant")
+	want("assistant opened", layout.Terminal, layout.Files, layout.AI)
+	for _, p := range tab.Panes() {
+		if w := a.paneBounds[p.Item.ID].W; w < columnMin-paneGap {
+			t.Errorf("the %v pane is %v wide", p.Item.Kind, w)
+		}
+	}
+	mustClick(t, tt, "AI Assistant")
+	want("assistant closed", layout.Terminal, layout.Files)
+	var files ui.Rect
+	for _, x := range tt.AccessAll() {
+		if x.Role == ui.RoleButton && x.Name == "Files" {
+			files = x.Bounds
+		}
+	}
+	tt.ClickAt(files.X+files.W/2, files.Y+files.H/2)
+	want("files closed", layout.Terminal)
+
+	mustClick(t, tt, "AI Assistant")
+	want("assistant alone", layout.Terminal, layout.AI)
+	mustClick(t, tt, "Open Files for This Host")
+	want("files after it", layout.Terminal, layout.Files, layout.AI)
+
+	mustClick(t, tt, "AI Assistant")
+	tt.Frame()
+	tt.SetSize(760, 900)
+	tt.Frame()
+	mustClick(t, tt, "AI Assistant")
+	want("no room for both", layout.Terminal, layout.AI)
+
+	a.ToggleAI()
+	tt.SetSize(1600, 900)
+	tt.Frame()
+	a.focusReq = cn.id
+	tt.Frame()
+	a.SplitFocused(layout.Right)
+	want("split", layout.Terminal, layout.Terminal)
+	mustClick(t, tt, "AI Assistant")
+	want("assistant in a split", layout.Terminal, layout.AI, layout.Terminal)
 }

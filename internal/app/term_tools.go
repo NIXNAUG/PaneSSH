@@ -18,7 +18,8 @@ import (
 //
 // The files and the assistant opened from a terminal stand beside it as the
 // tool panes do; together they are the side panes, of which a tab shows one
-// at a time: opening one takes the place of the one there.
+// at a time: opening one takes the place of the one there. The files and the
+// assistant stay open together where there is room for both.
 
 // isTool reports a tool pane's kind.
 func isTool(k layout.Kind) bool {
@@ -154,19 +155,22 @@ func sidePane(k layout.Kind) bool { return isTool(k) || single(k) }
 
 // sideOld is the side pane of tab t that opening one of kind k replaces: of
 // another kind, opened last, and not busy. There is none while the tab has
-// side panes alone, one of which is what it is for.
+// side panes alone, one of which is what it is for. The files and the
+// assistant do not replace each other where both fit.
 func (a *App) sideOld(t *layout.Tab, k layout.Kind) *conn {
 	if t == nil {
 		return nil
 	}
 	var last *conn
 	session := false
+	both := single(k) && a.roomBeside(t, k)
 	for _, it := range t.Items() {
 		c := a.conns[it.ID]
 		switch {
 		case c == nil:
 		case !sidePane(c.kind):
 			session = true
+		case both && single(c.kind):
 		case c.kind != k && !paneBusy(c) && (c.fs == nil || len(c.fs.extUnsynced()) == 0) && (last == nil || c.id > last.id):
 			last = c
 		}
@@ -175,6 +179,36 @@ func (a *App) sideOld(t *layout.Tab, k layout.Kind) *conn {
 		return nil
 	}
 	return last
+}
+
+// roomBeside reports whether a pane of kind k, the files or the assistant,
+// opens in tab t without making a column of the row of the session narrower
+// than columnMin, as wide as the row was last frame.
+func (a *App) roomBeside(t *layout.Tab, k layout.Kind) bool {
+	if k == layout.Files && a.filesEdge() == layout.Bottom {
+		return true
+	}
+	p := a.sideAnchor(t)
+	if p == nil {
+		return false
+	}
+	row := rowOf(t, p)
+	return a.rowWidth(row, 0) >= float32(len(rowColumns(row))+1)*(columnMin+paneGap)
+}
+
+// aiBeside is the pane the assistant of session pane p of tab t opens at the
+// right of: the files there, so that it is the last of the row, else p.
+func (a *App) aiBeside(t *layout.Tab, p *layout.Node) *layout.Node {
+	files, seen := a.tabPane(t, layout.Files), false
+	for _, col := range rowColumns(rowOf(t, p)) {
+		switch {
+		case col.n == p:
+			seen = true
+		case seen && files != nil && col.n.Leaf() && col.n.Item.ID == files.id:
+			return col.n
+		}
+	}
+	return p
 }
 
 // replaceSide puts c, just opened beside, in old's place, and closes old.

@@ -292,7 +292,8 @@ func (a *App) OpenAIFor(hostID string) {
 	a.OpenAI(hostID, openAt{}, 0)
 }
 
-// OpenAIBeside splits an assistant next to the focused pane, on its host.
+// OpenAIBeside splits an assistant next to the focused pane, on its host,
+// past the files open at its right.
 // The link is that pane when it is a terminal.
 func (a *App) OpenAIBeside() {
 	t := a.ws.ActiveTab()
@@ -304,7 +305,7 @@ func (a *App) OpenAIBeside() {
 	if cn.kind == layout.Terminal {
 		link = cn.id
 	}
-	a.OpenAI(cn.host.ID, openAt{pane: t.Focus, edge: layout.Right}, link)
+	a.OpenAI(cn.host.ID, openAt{pane: a.aiBeside(t, t.Pane(t.Focus)).ID, edge: layout.Right}, link)
 }
 
 // OpenAIBelow splits an assistant under the focused pane.
