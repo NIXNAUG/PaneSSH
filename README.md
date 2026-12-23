@@ -10,7 +10,8 @@
 
 [![Release](https://img.shields.io/github/v/release/NIXNAUG/PaneSSH?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC)](https://github.com/NIXNAUG/PaneSSH/releases/latest)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-![Platform](https://img.shields.io/badge/Windows-x64-0078D4)
+![Windows](https://img.shields.io/badge/Windows-x64-0078D4)
+![macOS](https://img.shields.io/badge/macOS-Apple%20%E8%8A%AF%E7%89%87%EF%BC%88%E6%B5%8B%E8%AF%95%E7%89%88%EF%BC%89-555555)
 
 [**下载**](https://github.com/NIXNAUG/PaneSSH/releases/latest) · [使用说明](使用说明.md) · [反馈问题](https://github.com/NIXNAUG/PaneSSH/issues)
 
@@ -46,6 +47,14 @@ PaneSSH 把这些直接放在界面上：**每台服务器有哪些 tmux 会话�
 | ![终端和 AI](docs/images/terminal-ai.png) | ![文件页](docs/images/files.png) |
 
 <sub>截图使用演示数据。</sub>
+
+### Mac 版
+
+| 服务器和 tmux 会话 | 指标 |
+| --- | --- |
+| ![Mac 版服务器页面](docs/images/mac-server.png) | ![Mac 版指标页](docs/images/mac-metrics.png) |
+
+<sub>Mac 版跟随系统使用深色外观。截图来自真实服务器，服务器地址和用户名已替换。</sub>
 
 ## 下载和安装
 
