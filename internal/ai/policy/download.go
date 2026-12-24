@@ -137,8 +137,14 @@ func urlHost(raw string) (host string, ok bool) {
 	} else if s := strings.ToLower(scheme); s != "http" && s != "https" {
 		return "", false
 	}
-	if i := strings.IndexAny(rest, "/?#\\"); i >= 0 {
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
 		rest = rest[:i]
+	}
+	// curl keeps a backslash in the authority, so in pypi.org\@other the
+	// host is other. Browsers end the host at the backslash. Name no host
+	// when the two can disagree.
+	if strings.ContainsAny(rest, "\\\t\r\n") {
+		return "", false
 	}
 	if i := strings.LastIndexByte(rest, '@'); i >= 0 {
 		rest = rest[i+1:]
