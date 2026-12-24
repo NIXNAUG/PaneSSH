@@ -36,8 +36,8 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/images/terminals.png" alt="终端页：所有服务器上的活跃会话" width="100%"><br>
-      所有服务器的活跃会话
+      <img src="docs/images/terminals.png" alt="终端页：所有服务器上的会话" width="100%"><br>
+      所有服务器的会话
     </td>
     <td width="50%" align="center">
       <img src="docs/images/terminal-ai.png" alt="左侧是终端，右侧是 AI 助手" width="100%"><br>
@@ -46,8 +46,8 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/images/files.png" alt="文件页：浏览服务器上的目录" width="100%"><br>
-      文件管理
+      <img src="docs/images/files.png" alt="分屏：两个 tmux 会话和两个文件目录在同一个界面" width="100%"><br>
+      分屏：终端与文件
     </td>
     <td width="50%" align="center">
       <img src="docs/images/mac-server.png" alt="macOS 深色外观下的服务器页面" width="100%"><br>
@@ -70,7 +70,8 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
   - 登录信息已保存的服务器在启动后自动连接，可关闭
 
 - **终端**
-  - 多标签、分屏、终端搜索和断线自动重连
+  - 分屏：在同一个界面中显示多个终端、文件和 tmux 会话，可来自不同服务器，自动排列
+  - 多标签、多窗口、终端搜索和断线自动重连
   - 根据服务器的命令历史提示命令，并支持路径补全
   - 深色、浅色各 4 套配色，可导入 iTerm2（`.itermcolors`）和 Xshell（`.scs`）配色
   - 关键字高亮、输出编码、字体和光标均可设置，快捷键可自定义
@@ -96,6 +97,9 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
   - 浅色与深色主题，支持背景图片和界面缩放
   - 简体中文、繁体中文、英文、日文和韩文
 
+- **更新**
+  - 自动检查新版本，可选择提醒、自动更新或关闭；更新文件经过签名校验
+
 ## 安装
 
 从 [Releases](https://github.com/NIXNAUG/PaneSSH/releases/latest) 下载对应系统的文件：
@@ -104,8 +108,8 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 | --- | --- | --- |
 | Windows 10 / 11（x64） | `panessh-setup-<版本>-amd64.exe` | 安装版 |
 | Windows 10 / 11（x64） | `PaneSSH-<版本>-windows-x64.zip` | 免安装版，解压后运行 `PaneSSH.exe` |
-| macOS（Apple 芯片） | `PaneSSH-<版本>-arm64.dmg` | 测试版，需要 macOS 13 或更高版本 |
-| macOS（Intel 芯片） | `PaneSSH-<版本>-intel.dmg` | 测试版，需要 macOS 13 或更高版本 |
+| macOS（Apple 芯片） | `PaneSSH-<版本>-arm64.dmg` | 需要 macOS 13 或更高版本 |
+| macOS（Intel 芯片） | `PaneSSH-<版本>-intel.dmg` | 需要 macOS 13 或更高版本 |
 
 安装包未购买代码签名证书，首次运行时系统会拦截：
 
@@ -125,6 +129,7 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 ## 数据与隐私
 
 - 不需要注册账号，不收集使用数据
+- 每天向 GitHub 查询一次新版本，可在「更多 → 关于」中关闭
 - 密码、私钥和 API 密钥加密保存在本机，主密钥由系统钥匙串保管
 - 使用 AI 助手时，提问内容和助手读取到的服务器输出会发送给所选的 AI 服务商
 
