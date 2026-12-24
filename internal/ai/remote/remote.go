@@ -36,6 +36,9 @@ const (
 	DefaultTurnTimeout = 10 * time.Minute
 	// KillGrace is how long a cancel waits after SIGTERM before SIGKILL.
 	KillGrace = 5 * time.Second
+	// KillWait is how long a cancel waits after SIGKILL for the processes
+	// to be gone before it reports them as still running.
+	KillWait = 2 * time.Second
 )
 
 // ErrInvalidCommand means the command or directory cannot be a shell argument.
@@ -307,7 +310,7 @@ func (r *Runner) stop(sess *ssh.Session, id mark) error {
 	if id.id <= 1 {
 		return errors.New("remote: no remote process")
 	}
-	kctx, cancel := context.WithTimeout(context.Background(), KillGrace+4*time.Second)
+	kctx, cancel := context.WithTimeout(context.Background(), KillGrace+KillWait+4*time.Second)
 	defer cancel()
 	var buf bytes.Buffer
 	err := session.ExecScriptStarted(kctx, r.client, killScript(id), &buf, io.Discard, nil)
@@ -336,10 +339,17 @@ type mark struct {
 const pidTreeAwk = `{if ($1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/) c[$2]=c[$2]" "$1} END{s=r; n=split(s,q," "); for(i=1;i<=n;i++){m=split(c[q[i]],a," "); for(j=1;j<=m;j++) if(a[j] ~ /^[0-9]+$/){n++; q[n]=a[j]; s=s" "a[j]}} print s}`
 
 func killScript(id mark) string {
-	steps := int(KillGrace / (100 * time.Millisecond))
+	grace := int(KillGrace / (100 * time.Millisecond))
+	wait := int(KillWait / (100 * time.Millisecond))
+	// alive must not count zombies. A child whose parent died in the same
+	// SIGKILL is reparented to init, and some inits (containers, minimal
+	// VMs) never reap it, so kill -0 would succeed forever. zs is 1 when ps
+	// and awk can read process states; without them kill -0 is all we have.
 	var body string
 	if id.group {
-		body = fmt.Sprintf(`kill -TERM -%d 2>/dev/null || true; i=0; while kill -0 -%d 2>/dev/null; do if [ "$i" -ge %d ]; then break; fi; i=$((i+1)); sleep 0.1; done; if kill -0 -%d 2>/dev/null; then kill -KILL -%d 2>/dev/null || true; sleep 0.2; fi; if kill -0 -%d 2>/dev/null; then echo STILL_ALIVE; exit 1; fi; exit 0`, id.id, id.id, steps, id.id, id.id, id.id)
+		body = fmt.Sprintf(`g=%d; zs=0; if command -v awk >/dev/null 2>&1 && ps -A -o pgid=,stat= >/dev/null 2>&1; then zs=1; fi; `+
+			`alive() { kill -0 -"$g" 2>/dev/null || return 1; [ "$zs" = 1 ] || return 0; ps -A -o pgid=,stat= 2>/dev/null | awk -v g="$g" '$1 == g && $2 !~ /^Z/ {f=1} END {exit !f}'; }; `+
+			`kill -TERM -"$g" 2>/dev/null || true; `, id.id)
 	} else {
 		// Snapshot the tree first: after the parent dies, children reparent
 		// and a later scan would miss them. Do not signal the group. The
@@ -348,8 +358,18 @@ func killScript(id mark) string {
 		// pid=,ppid= drops the header on both; awk also skips a header line.
 		// shortcut: needs ps and awk. Without them only the reported pid is
 		// killed; children can survive.
-		body = fmt.Sprintf(`ids=%d; found=$(ps -A -o pid=,ppid= | awk -v r=%d '%s'); if [ -n "$found" ]; then ids=$found; fi; for p in $ids; do kill -TERM "$p" 2>/dev/null || true; done; i=0; alive=0; while :; do alive=0; for p in $ids; do if kill -0 "$p" 2>/dev/null; then alive=1; fi; done; if [ "$alive" -eq 0 ]; then break; fi; if [ "$i" -ge %d ]; then break; fi; i=$((i+1)); sleep 0.1; done; if [ "$alive" -eq 1 ]; then for p in $ids; do kill -KILL "$p" 2>/dev/null || true; done; sleep 0.2; fi; for p in $ids; do if kill -0 "$p" 2>/dev/null; then echo STILL_ALIVE; exit 1; fi; done; exit 0`, id.id, id.id, pidTreeAwk, steps)
+		body = fmt.Sprintf(`ids=%d; found=$(ps -A -o pid=,ppid= | awk -v r=%d '%s'); if [ -n "$found" ]; then ids=$found; fi; zs=0; if command -v awk >/dev/null 2>&1 && ps -o stat= -p $$ >/dev/null 2>&1; then zs=1; fi; `+
+			`alive() { for p in $ids; do if kill -0 "$p" 2>/dev/null; then [ "$zs" = 1 ] || return 0; ps -o stat= -p "$p" 2>/dev/null | awk '$1 !~ /^Z/ {f=1} END {exit !f}' && return 0; fi; done; return 1; }; `+
+			`for p in $ids; do kill -TERM "$p" 2>/dev/null || true; done; `, id.id, id.id, pidTreeAwk)
 	}
+	kill := `kill -KILL -"$g" 2>/dev/null || true`
+	if !id.group {
+		kill = `for p in $ids; do kill -KILL "$p" 2>/dev/null || true; done`
+	}
+	// TERM, wait up to KillGrace, then KILL and wait up to KillWait for the
+	// processes to be gone before reporting them as still running.
+	body += fmt.Sprintf(`i=0; while alive; do if [ "$i" -ge %d ]; then break; fi; i=$((i+1)); sleep 0.1; done; `+
+		`if alive; then %s; i=0; while alive; do if [ "$i" -ge %d ]; then echo STILL_ALIVE; exit 1; fi; i=$((i+1)); sleep 0.1; done; fi; exit 0`, grace, kill, wait)
 	return body + "\n"
 }
 

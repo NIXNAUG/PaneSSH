@@ -677,18 +677,48 @@ func waitDead(t *testing.T, id int, group bool) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		var err error
-		if group {
-			err = syscall.Kill(-id, 0)
-		} else {
-			err = syscall.Kill(id, 0)
-		}
-		if err != nil {
+		if !liveProcess(id, group) {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("process %d still running", id)
+}
+
+// liveProcess reports whether id (a pid, or a process group when group is
+// true) has a process that is not a zombie. Orphans killed together with
+// their parent can stay zombies when init does not reap them.
+func liveProcess(id int, group bool) bool {
+	target := id
+	if group {
+		target = -id
+	}
+	if syscall.Kill(target, 0) != nil {
+		return false
+	}
+	var out []byte
+	var err error
+	if group {
+		out, err = exec.Command("ps", "-A", "-o", "pgid=,stat=").Output()
+	} else {
+		out, err = exec.Command("ps", "-o", "stat=", "-p", strconv.Itoa(id)).Output()
+	}
+	var ee *exec.ExitError
+	if err != nil && !errors.As(err, &ee) {
+		// No ps: kill -0 is all there is.
+		return true
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		f := strings.Fields(line)
+		if group {
+			if len(f) == 2 && f[0] == strconv.Itoa(id) && !strings.HasPrefix(f[1], "Z") {
+				return true
+			}
+		} else if len(f) == 1 && !strings.HasPrefix(f[0], "Z") {
+			return true
+		}
+	}
+	return false
 }
 
 func TestRunWithTimeoutUsesCallLimitAndPreservesTurn(t *testing.T) {
