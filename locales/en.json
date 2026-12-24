@@ -2590,6 +2590,7 @@
   "fileEditorBuiltin": "Built-in",
   "fileEditorSystem": "Default App",
   "fileEditorExternal": "External Editor",
+  "editorCompletion": "Complete code as you type",
   "externalEditors": "External editors",
   "externalEditorsNone": "None",
   "externalUpload": "After saving",

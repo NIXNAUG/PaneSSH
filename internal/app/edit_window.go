@@ -54,6 +54,8 @@ type edWin struct {
 	shutOpen bool
 	// toasts show in the window at its next frame.
 	toasts []func(m locales.Messages) ui.Toast
+	// pythons complete the Python code of its files.
+	pythons pythons
 }
 
 // editState is a file open in a tab of an editor window: where it is, its
@@ -80,6 +82,8 @@ type editState struct {
 	closeSaved bool
 	// focused is set once the text took the focus since the tab showed.
 	focused bool
+	// complete is what completes the text.
+	complete editComplete
 }
 
 // changesLimit is the size of a text up to which its unsaved changes are
@@ -381,6 +385,7 @@ func (a *App) closeEditorWindow(cn *conn) {
 			ed.img.cancel()
 		}
 	}
+	go cn.ed.pythons.close()
 	if w := cn.ed.win; w != nil {
 		cn.ed.win = nil
 		go w.Close()

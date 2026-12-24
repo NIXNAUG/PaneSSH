@@ -202,6 +202,9 @@ type Settings struct {
 	OpenConfirmMB int `json:"openConfirmMB"`
 	// FileEditor chooses how a text file is opened from the files pane.
 	FileEditor string `json:"fileEditor,omitempty"`
+	// EditorCompletion offers what may complete the code typed in the
+	// built-in editor.
+	EditorCompletion bool `json:"editorCompletion"`
 	// ExternalEditors holds the rules in their matching order.
 	ExternalEditors []ExternalEditor `json:"externalEditors,omitempty"`
 	// ExternalUpload chooses whether saves go back automatically or ask first.
@@ -1077,7 +1080,7 @@ const (
 // Default returns the defaults.
 func Default() Settings {
 	return Settings{Background: DefaultBackground(), Theme: theme.Auto, CloseBehavior: CloseToTray, TrayIcon: TrayIconColor, TerminalFontSize: 16, TerminalLineHeight: 100, TerminalCharWidth: 100, TerminalCursorStyle: CursorBlock, TerminalCursorBlink: true, TerminalScrollOnKey: true, CommandDoneNotify: true, CommandDoneMinSeconds: CommandDoneMinDefault, TerminalCompletion: CompletionInline, KeepAliveSeconds: 30, AntiIdleSeconds: AntiIdleDefault, AutoReconnect: true, ReturnToFolder: true, ChromeMaterial: MaterialTranslucent, ContentMaterial: MaterialOpaque, MonospacedOnly: true, TransferConcurrency: 3, KeepAwake: true, OpenConfirmMB: 10, FilesSplit: 50, FilesEdge: FilesRight, TerminalRightClick: RightClickMenu, EditorTreeWidth: 300, TerminalTransfers: true, TerminalTransfer: TerminalTransfer{DropProtocol: TermDropAsk, RzArgs: DefaultRzArgs, DownloadAsk: TermDownloadAsk}, OSC52Write: OSC52Ask, OSC52MaxBytes: OSC52MaxDefault, OSC52Notify: true, MetricsEnabled: true, MetricsInterval: 2,
-		FileEditor: FileEditorBuiltin, ExternalUpload: ExternalUploadAuto, ExternalNotify: true, UnsafeUploadDir: UnsafeUploadAsk,
+		FileEditor: FileEditorBuiltin, EditorCompletion: true, ExternalUpload: ExternalUploadAuto, ExternalNotify: true, UnsafeUploadDir: UnsafeUploadAsk,
 		AIDefaultAgent: "builtin", AIDefaultMode: "ask", AIReviewStrictness: AIReviewStandard, AIContextLines: 200, AIAuditRetentionDays: 90, AIRequestTimeout: DefaultAIRequestTimeout, AIRedact: true, MCPPort: MCPPortDefault, LocalKeys: true, Highlight: Highlight{On: true}}
 }
 

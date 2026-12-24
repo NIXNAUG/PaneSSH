@@ -1867,6 +1867,7 @@
   "fileEditorBuiltin": "內建編輯器",
   "fileEditorSystem": "系統預設 App",
   "fileEditorExternal": "外部編輯器",
+  "editorCompletion": "輸入時自動完成程式碼",
   "externalEditors": "外部編輯器",
   "externalEditorsNone": "未設定",
   "externalUpload": "儲存後",

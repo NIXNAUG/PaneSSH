@@ -27,6 +27,7 @@ var fileEditors = []string{settings.FileEditorBuiltin, settings.FileEditorSystem
 func (a *App) prefExternal(c *ui.Context, m locales.Messages, tok theme.Tokens, s *settings.Settings, changed *bool) {
 	a.settingsSection(c, tok, m.ExternalEdits(), func(g *settingsGroup) {
 		g.choice("fileeditor", m.FileEditor(), "", fileEditors, []string{m.FileEditorBuiltin(), m.FileEditorSystem(), m.FileEditorExternal()}, &s.FileEditor, changed)
+		g.toggle("editorcompletion", m.EditorCompletion(), "", &s.EditorCompletion, changed)
 		sum := m.ExternalEditorsNone()
 		if len(s.ExternalEditors) > 0 {
 			names := make([]string, len(s.ExternalEditors))

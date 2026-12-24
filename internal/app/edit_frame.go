@@ -234,6 +234,7 @@ func (a *App) editorPane(c *ui.Context, cn *conn, ed *editState, tok theme.Token
 	if clear := a.hasBackground(); ed.st.Theme == nil || ed.dark != tok.Dark || ed.clear != clear {
 		ed.st.Theme, ed.dark, ed.clear = codeTheme(c, tok, clear), tok.Dark, clear
 	}
+	a.readyComplete(cn, ed, tok)
 	v := editor.View(c.Key("ed:"+ed.path), ed.st).Grow(1).FillWidth().MinHeight(0)
 	if !ed.focused {
 		v.Focus()

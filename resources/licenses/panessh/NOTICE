@@ -19,3 +19,8 @@ Third-party artwork and its licenses:
   internal/ai/brands       LobeHub Icons, MIT
   internal/ui/fileicons    Material Icon Theme, MIT and Apache-2.0
                            (resources/licenses/material-icon-theme)
+
+Third-party software put on a server to complete Python code
+(internal/remote/pycomplete, resources/licenses/jedi):
+  Jedi 0.19.2              MIT, with parts of typeshed, Apache-2.0
+  Parso 0.8.5              MIT and PSF

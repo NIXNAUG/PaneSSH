@@ -17005,6 +17005,16 @@ func (msgs Messages) FileEditorExternal() string {
 	return Catalog.Format(msgs.locale, "fileEditorExternal", nil)
 }
 
+// EditorCompletion says "Complete code as you type"
+// in the language the app shows.
+func EditorCompletion() string { return In(i18n.Locale()).EditorCompletion() }
+
+// EditorCompletion says "Complete code as you type"
+// in the language of msgs.
+func (msgs Messages) EditorCompletion() string {
+	return Catalog.Format(msgs.locale, "editorCompletion", nil)
+}
+
 // ExternalEditors says "External editors"
 // in the language the app shows.
 func ExternalEditors() string { return In(i18n.Locale()).ExternalEditors() }

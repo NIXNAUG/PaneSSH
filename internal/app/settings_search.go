@@ -152,6 +152,7 @@ var settingEntries = []settingEntry{
 	{prefFiles, locales.Messages.UnsafeUploadDir, icons.Shield, 0},
 	{prefFiles, locales.Messages.ExternalEdits, nil, 0},
 	{prefFiles, locales.Messages.FileEditor, icons.EditFile, 7},
+	{prefFiles, locales.Messages.EditorCompletion, icons.Braces, 0},
 	{prefFiles, locales.Messages.ExternalEditors, icons.OpenWithApp, 3},
 	{prefFiles, locales.Messages.ExternalUpload, icons.Upload, 2},
 	{prefChat, locales.Messages.AiSystemPrompt, nil, 0},

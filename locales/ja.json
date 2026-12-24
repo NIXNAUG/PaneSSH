@@ -1867,6 +1867,7 @@
   "fileEditorBuiltin": "内蔵エディタ",
   "fileEditorSystem": "デフォルトのアプリ",
   "fileEditorExternal": "外部エディタ",
+  "editorCompletion": "入力中にコードを補完",
   "externalEditors": "外部エディタ",
   "externalEditorsNone": "未設定",
   "externalUpload": "保存後",

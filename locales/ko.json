@@ -2590,6 +2590,7 @@
   "fileEditorBuiltin": "내장 편집기",
   "fileEditorSystem": "기본 앱",
   "fileEditorExternal": "외부 편집기",
+  "editorCompletion": "입력할 때 코드 자동 완성",
   "externalEditors": "외부 편집기",
   "externalEditorsNone": "없음",
   "externalUpload": "저장 후",

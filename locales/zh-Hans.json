@@ -1867,6 +1867,7 @@
   "fileEditorBuiltin": "内置编辑器",
   "fileEditorSystem": "系统默认应用",
   "fileEditorExternal": "外部编辑器",
+  "editorCompletion": "输入时补全代码",
   "externalEditors": "外部编辑器",
   "externalEditorsNone": "未配置",
   "externalUpload": "保存后",
