@@ -50,8 +50,8 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
       分屏：终端与文件
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/mac-server.png" alt="macOS 深色外观下的服务器页面" width="100%"><br>
-      macOS 版（深色外观）
+      <img src="docs/images/editor.png" alt="编辑器：左侧是文件夹，右侧是代码" width="100%"><br>
+      内置编辑器（深色外观）
     </td>
   </tr>
 </table>
@@ -66,19 +66,19 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 
 - **指标监控**
   - 集中显示多台服务器的 CPU、内存、显卡、磁盘、网络和 I/O
-  - 多张显卡逐卡显示占用率、显存和温度，并可查看占用显存的进程
+  - 多张显卡逐卡显示占用率、显存和温度，并可查看占用显存的进程；支持显存与内存共用的机器
   - 登录信息已保存的服务器在启动后自动连接，可关闭
 
 - **终端**
   - 分屏：在同一个界面中显示多个终端、文件和 tmux 会话，可来自不同服务器，自动排列
-  - 多标签、多窗口、终端搜索和断线自动重连
+  - 终端搜索和断线自动重连
   - 根据服务器的命令历史提示命令，并支持路径补全
   - 深色、浅色各 4 套配色，可导入 iTerm2（`.itermcolors`）和 Xshell（`.scs`）配色
   - 关键字高亮、输出编码、字体和光标均可设置，快捷键可自定义
 
 - **文件管理**
   - 上传、下载、拖放和文件夹传输，传输队列支持暂停和继续
-  - 内置编辑器，保存后直接写回服务器
+  - 内置编辑器：文件夹目录、多文件、语法高亮、查找替换和未保存改动标记，保存后直接写回服务器
   - 在两台服务器之间直接复制文件
   - 可通过 sudo 访问文件；服务器没有 SFTP 时自动改用 SCP
 
@@ -108,8 +108,7 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 | --- | --- | --- |
 | Windows 10 / 11（x64） | `panessh-setup-<版本>-amd64.exe` | 安装版 |
 | Windows 10 / 11（x64） | `PaneSSH-<版本>-windows-x64.zip` | 免安装版，解压后运行 `PaneSSH.exe` |
-| macOS（Apple 芯片） | `PaneSSH-<版本>-arm64.dmg` | 需要 macOS 13 或更高版本 |
-| macOS（Intel 芯片） | `PaneSSH-<版本>-intel.dmg` | 需要 macOS 13 或更高版本 |
+| macOS 13 及以上 | [v2.3.2](https://github.com/NIXNAUG/PaneSSH/releases/tag/v2.3.2) 中的 `arm64.dmg`（Apple 芯片）或 `intel.dmg`（Intel 芯片） | macOS 版目前停留在 2.3.2 |
 
 安装包未购买代码签名证书，首次运行时系统会拦截：
 
