@@ -24,6 +24,7 @@ type desktop struct {
 	tray               *mygo.Tray
 	trayErr            error
 	quitting           bool
+	agreed             bool // every window agreed to the quit under way
 	changingVisibility bool
 	mainOnlyHidden     bool
 	fullScreen         fullScreenHide
@@ -287,10 +288,44 @@ func (d *desktop) beforeQuit(e *mygo.QuitEvent) {
 		d.app.SetQuitting(true)
 		return
 	}
-	if !d.app.AllowQuit(mygo.App.Quit) {
+	if !d.agreed && !d.askWindows() {
 		e.PreventDefault()
 		d.show()
 		return
+	}
+	d.agreed = false
+	if install := d.app.UpdateOnQuit(); install != nil {
+		// Installing may wait for the user, for as long as it takes: the
+		// quit stops here, and starts again once it is done.
+		e.PreventDefault()
+		go func() {
+			quit, again := install()
+			if !quit {
+				return
+			}
+			postUI(func() {
+				d.agreed = true
+				if again {
+					relaunch()
+				} else {
+					mygo.App.Quit()
+				}
+			})
+		}()
+		return
+	}
+	d.quitting = true
+	d.app.SetQuitting(true)
+	// A later before/will-quit listener may cancel; reset after this native
+	// quit sequence rather than leaving future window closes in quit mode.
+	postUI(func() { d.quitting = false })
+}
+
+// askWindows reports whether the app may quit: nothing in the workspace is
+// against it, and the editors closed.
+func (d *desktop) askWindows() bool {
+	if !d.app.AllowQuit(mygo.App.Quit) {
+		return false
 	}
 	// Ask editors before MyGo closes the workspace windows.
 	for _, w := range mygo.Windows() {
@@ -300,16 +335,10 @@ func (d *desktop) beforeQuit(e *mygo.QuitEvent) {
 		}
 		w.Close()
 		if !w.IsDestroyed() {
-			e.PreventDefault()
-			d.show()
-			return
+			return false
 		}
 	}
-	d.quitting = true
-	d.app.SetQuitting(true)
-	// A later before/will-quit listener may cancel; reset after this native
-	// quit sequence rather than leaving future window closes in quit mode.
-	postUI(func() { d.quitting = false })
+	return true
 }
 
 func (d *desktop) reportTrayError() {

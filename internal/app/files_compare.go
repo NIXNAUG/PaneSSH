@@ -142,7 +142,7 @@ func (fs *filesState) cancelCompare() {
 
 func (a *App) canCompare(cn *conn) bool {
 	fs := cn.fs
-	return a.settings.FilesDual && fs.compare == nil && fs.planning == nil &&
+	return a.showsLocal(cn) && fs.compare == nil && fs.planning == nil &&
 		fs.conflict == nil && fs.unsafeDst == nil && !fs.local.drivesView &&
 		fs.local.dir != "" && fs.remote.dir != "" && fs.remote.client != nil &&
 		a.filesSessionCurrent(cn, fs.remote.client)
@@ -160,7 +160,7 @@ func (a *App) filesSessionCurrent(cn *conn, client *sftpsvc.Client) bool {
 // while a preview or the unsafe destination question is still open.
 func (a *App) compareCurrent(cn *conn, k *compareAsk) bool {
 	fs := cn.fs
-	return a.filesSessionCurrent(cn, k.client) && a.settings.FilesDual && !fs.local.drivesView &&
+	return a.filesSessionCurrent(cn, k.client) && a.showsLocal(cn) && !fs.local.drivesView &&
 		fs.local.dir == k.local && fs.remote.dir == k.remote && a.settings.UploadFilterOptions() == k.options
 }
 

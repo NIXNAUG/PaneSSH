@@ -513,9 +513,9 @@ func TestFilesTenThousand(t *testing.T) {
 	}
 }
 
-// TestOneFilesPanePerTab: a tab has one files pane. Opening another on
-// its host shows that one, the Files shortcut closes it, and a files pane
-// does not drag into a tab that has one.
+// TestOneFilesPanePerTab: opening files beside a terminal that has them shows
+// those, and the Files shortcut closes them; another pane drags in all the
+// same.
 func TestOneFilesPanePerTab(t *testing.T) {
 	a, tt, fc, _ := filesPane(t)
 	term, err := a.Connect(fc.host.ID, openAt{pane: a.paneNode(fc.id), edge: layout.Right})
@@ -541,22 +541,14 @@ func TestOneFilesPanePerTab(t *testing.T) {
 	tt.Key(appMods, ui.KeyO)
 	tt.Frame()
 
-	// A files pane of another tab does not drop into this one at an edge;
-	// a swap with this tab's own files pane keeps one each.
 	mustClick(t, tt, "Open Files for This Host")
 	here := a.tabPane(tab, layout.Files)
 	other, err := a.OpenFiles(fc.host.ID, openAt{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.fits(other, tab.Pane(a.paneNode(term)), layout.Right) {
-		t.Fatal("a second files pane fits into the tab")
-	}
-	if !a.fits(other, tab.Pane(a.paneNode(here.id)), layout.Center) {
-		t.Fatal("swapping two files panes does not fit")
-	}
-	if a.fits(other, tab.Pane(a.paneNode(term)), layout.Center) {
-		t.Fatal("swapping a terminal for a second files pane fits")
+	if !a.fits(other, tab.Pane(a.paneNode(term)), layout.Right) || !a.fits(other, tab.Pane(a.paneNode(here.id)), layout.Center) {
+		t.Fatal("a second files pane does not fit into the tab")
 	}
 }
 

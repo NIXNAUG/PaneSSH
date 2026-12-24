@@ -70,7 +70,7 @@ func (a *App) hiddenEntry(remote bool, m locales.Messages) kit.MenuEntry {
 // with how many there are; red while one needs a hand.
 func (a *App) extEditsAction(cn *conn, m locales.Messages) kit.BarAction {
 	fs := cn.fs
-	b := kit.IconButton{Icon: icons.ExternalEdit, Label: m.ExternalEdits(), Active: fs.extView.open, Size: kit.Tiny, Badge: strconv.Itoa(len(fs.edits))}
+	b := kit.IconButton{Icon: icons.ExternalEdit, Label: m.ExternalEdits(), Active: fs.extView.open, Size: kit.Small, Badge: strconv.Itoa(len(fs.edits))}
 	for _, ed := range fs.edits {
 		if ed.state == extConflict || ed.state == extFailed {
 			b.BadgeDanger = true

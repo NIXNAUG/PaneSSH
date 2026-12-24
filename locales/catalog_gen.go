@@ -967,6 +967,16 @@ func (msgs Messages) ShellServers() string {
 	return Catalog.Format(msgs.locale, "shellServers", nil)
 }
 
+// ShellAllServers says "All servers"
+// in the language the app shows.
+func ShellAllServers() string { return In(i18n.Locale()).ShellAllServers() }
+
+// ShellAllServers says "All servers"
+// in the language of msgs.
+func (msgs Messages) ShellAllServers() string {
+	return Catalog.Format(msgs.locale, "shellAllServers", nil)
+}
+
 // ShellLocalHint says "Downloads and files on this device"
 // in the language the app shows.
 func ShellLocalHint() string { return In(i18n.Locale()).ShellLocalHint() }
@@ -2141,14 +2151,94 @@ func (msgs Messages) OpenFilesHere() string {
 	return Catalog.Format(msgs.locale, "openFilesHere", nil)
 }
 
-// OpenTerminalBeside says "Open Terminal on the Right"
+// SplitPanes says "Split view"
 // in the language the app shows.
-func OpenTerminalBeside() string { return In(i18n.Locale()).OpenTerminalBeside() }
+func SplitPanes() string { return In(i18n.Locale()).SplitPanes() }
 
-// OpenTerminalBeside says "Open Terminal on the Right"
+// SplitPanes says "Split view"
 // in the language of msgs.
-func (msgs Messages) OpenTerminalBeside() string {
-	return Catalog.Format(msgs.locale, "openTerminalBeside", nil)
+func (msgs Messages) SplitPanes() string {
+	return Catalog.Format(msgs.locale, "splitPanes", nil)
+}
+
+// NewFilesTab says "New files tab"
+// in the language the app shows.
+func NewFilesTab() string { return In(i18n.Locale()).NewFilesTab() }
+
+// NewFilesTab says "New files tab"
+// in the language of msgs.
+func (msgs Messages) NewFilesTab() string {
+	return Catalog.Format(msgs.locale, "newFilesTab", nil)
+}
+
+// AddTerminal says "Add a terminal"
+// in the language the app shows.
+func AddTerminal() string { return In(i18n.Locale()).AddTerminal() }
+
+// AddTerminal says "Add a terminal"
+// in the language of msgs.
+func (msgs Messages) AddTerminal() string {
+	return Catalog.Format(msgs.locale, "addTerminal", nil)
+}
+
+// AddFiles says "Add files"
+// in the language the app shows.
+func AddFiles() string { return In(i18n.Locale()).AddFiles() }
+
+// AddFiles says "Add files"
+// in the language of msgs.
+func (msgs Messages) AddFiles() string {
+	return Catalog.Format(msgs.locale, "addFiles", nil)
+}
+
+// AddTmux says "Add a tmux session"
+// in the language the app shows.
+func AddTmux() string { return In(i18n.Locale()).AddTmux() }
+
+// AddTmux says "Add a tmux session"
+// in the language of msgs.
+func (msgs Messages) AddTmux() string {
+	return Catalog.Format(msgs.locale, "addTmux", nil)
+}
+
+// OtherServers says "Other servers"
+// in the language the app shows.
+func OtherServers() string { return In(i18n.Locale()).OtherServers() }
+
+// OtherServers says "Other servers"
+// in the language of msgs.
+func (msgs Messages) OtherServers() string {
+	return Catalog.Format(msgs.locale, "otherServers", nil)
+}
+
+// TilePanes says "Arrange evenly"
+// in the language the app shows.
+func TilePanes() string { return In(i18n.Locale()).TilePanes() }
+
+// TilePanes says "Arrange evenly"
+// in the language of msgs.
+func (msgs Messages) TilePanes() string {
+	return Catalog.Format(msgs.locale, "tilePanes", nil)
+}
+
+// InNewTab says "New tab"
+// in the language the app shows.
+func InNewTab() string { return In(i18n.Locale()).InNewTab() }
+
+// InNewTab says "New tab"
+// in the language of msgs.
+func (msgs Messages) InNewTab() string {
+	return Catalog.Format(msgs.locale, "inNewTab", nil)
+}
+
+// InNewWindow says "New window"
+// in the language the app shows.
+func InNewWindow() string { return In(i18n.Locale()).InNewWindow() }
+
+// InNewWindow says "New window"
+// in the language of msgs.
+func (msgs Messages) InNewWindow() string {
+	return Catalog.Format(msgs.locale, "inNewWindow", nil)
 }
 
 // FilesPane says "Files · {host}"
@@ -7485,6 +7575,268 @@ func AboutPlatform() string { return In(i18n.Locale()).AboutPlatform() }
 // in the language of msgs.
 func (msgs Messages) AboutPlatform() string {
 	return Catalog.Format(msgs.locale, "aboutPlatform", nil)
+}
+
+// Updates says "Updates"
+// in the language the app shows.
+func Updates() string { return In(i18n.Locale()).Updates() }
+
+// Updates says "Updates"
+// in the language of msgs.
+func (msgs Messages) Updates() string {
+	return Catalog.Format(msgs.locale, "updates", nil)
+}
+
+// UpdateCheck says "Check for updates"
+// in the language the app shows.
+func UpdateCheck() string { return In(i18n.Locale()).UpdateCheck() }
+
+// UpdateCheck says "Check for updates"
+// in the language of msgs.
+func (msgs Messages) UpdateCheck() string {
+	return Catalog.Format(msgs.locale, "updateCheck", nil)
+}
+
+// UpdateCheckNow says "Check now"
+// in the language the app shows.
+func UpdateCheckNow() string { return In(i18n.Locale()).UpdateCheckNow() }
+
+// UpdateCheckNow says "Check now"
+// in the language of msgs.
+func (msgs Messages) UpdateCheckNow() string {
+	return Catalog.Format(msgs.locale, "updateCheckNow", nil)
+}
+
+// UpdateChecking says "Checking…"
+// in the language the app shows.
+func UpdateChecking() string { return In(i18n.Locale()).UpdateChecking() }
+
+// UpdateChecking says "Checking…"
+// in the language of msgs.
+func (msgs Messages) UpdateChecking() string {
+	return Catalog.Format(msgs.locale, "updateChecking", nil)
+}
+
+// UpdateLatest says "PaneSSH is up to date"
+// in the language the app shows.
+func UpdateLatest() string { return In(i18n.Locale()).UpdateLatest() }
+
+// UpdateLatest says "PaneSSH is up to date"
+// in the language of msgs.
+func (msgs Messages) UpdateLatest() string {
+	return Catalog.Format(msgs.locale, "updateLatest", nil)
+}
+
+// UpdateAvailable says "PaneSSH {version} is available"
+// in the language the app shows.
+func UpdateAvailable(version string) string { return In(i18n.Locale()).UpdateAvailable(version) }
+
+// UpdateAvailable says "PaneSSH {version} is available"
+// in the language of msgs.
+func (msgs Messages) UpdateAvailable(version string) string {
+	return Catalog.Format(msgs.locale, "updateAvailable", map[string]any{"version": version})
+}
+
+// UpdateHow says "When there is a new version"
+// in the language the app shows.
+func UpdateHow() string { return In(i18n.Locale()).UpdateHow() }
+
+// UpdateHow says "When there is a new version"
+// in the language of msgs.
+func (msgs Messages) UpdateHow() string {
+	return Catalog.Format(msgs.locale, "updateHow", nil)
+}
+
+// UpdateNotify says "Remind me"
+// in the language the app shows.
+func UpdateNotify() string { return In(i18n.Locale()).UpdateNotify() }
+
+// UpdateNotify says "Remind me"
+// in the language of msgs.
+func (msgs Messages) UpdateNotify() string {
+	return Catalog.Format(msgs.locale, "updateNotify", nil)
+}
+
+// UpdateAuto says "Update automatically"
+// in the language the app shows.
+func UpdateAuto() string { return In(i18n.Locale()).UpdateAuto() }
+
+// UpdateAuto says "Update automatically"
+// in the language of msgs.
+func (msgs Messages) UpdateAuto() string {
+	return Catalog.Format(msgs.locale, "updateAuto", nil)
+}
+
+// UpdateOff says "Do not check"
+// in the language the app shows.
+func UpdateOff() string { return In(i18n.Locale()).UpdateOff() }
+
+// UpdateOff says "Do not check"
+// in the language of msgs.
+func (msgs Messages) UpdateOff() string {
+	return Catalog.Format(msgs.locale, "updateOff", nil)
+}
+
+// UpdateView says "View"
+// in the language the app shows.
+func UpdateView() string { return In(i18n.Locale()).UpdateView() }
+
+// UpdateView says "View"
+// in the language of msgs.
+func (msgs Messages) UpdateView() string {
+	return Catalog.Format(msgs.locale, "updateView", nil)
+}
+
+// UpdateFrom says "Installed: {current}"
+// in the language the app shows.
+func UpdateFrom(current string) string { return In(i18n.Locale()).UpdateFrom(current) }
+
+// UpdateFrom says "Installed: {current}"
+// in the language of msgs.
+func (msgs Messages) UpdateFrom(current string) string {
+	return Catalog.Format(msgs.locale, "updateFrom", map[string]any{"current": current})
+}
+
+// UpdateFromSize says "Installed: {current} · Download: {size}"
+// in the language the app shows.
+func UpdateFromSize(current string, size string) string {
+	return In(i18n.Locale()).UpdateFromSize(current, size)
+}
+
+// UpdateFromSize says "Installed: {current} · Download: {size}"
+// in the language of msgs.
+func (msgs Messages) UpdateFromSize(current string, size string) string {
+	return Catalog.Format(msgs.locale, "updateFromSize", map[string]any{"current": current, "size": size})
+}
+
+// UpdateInstall says "Update and restart"
+// in the language the app shows.
+func UpdateInstall() string { return In(i18n.Locale()).UpdateInstall() }
+
+// UpdateInstall says "Update and restart"
+// in the language of msgs.
+func (msgs Messages) UpdateInstall() string {
+	return Catalog.Format(msgs.locale, "updateInstall", nil)
+}
+
+// UpdatePage says "Open download page"
+// in the language the app shows.
+func UpdatePage() string { return In(i18n.Locale()).UpdatePage() }
+
+// UpdatePage says "Open download page"
+// in the language of msgs.
+func (msgs Messages) UpdatePage() string {
+	return Catalog.Format(msgs.locale, "updatePage", nil)
+}
+
+// UpdateLater says "Later"
+// in the language the app shows.
+func UpdateLater() string { return In(i18n.Locale()).UpdateLater() }
+
+// UpdateLater says "Later"
+// in the language of msgs.
+func (msgs Messages) UpdateLater() string {
+	return Catalog.Format(msgs.locale, "updateLater", nil)
+}
+
+// UpdateSkip says "Skip this version"
+// in the language the app shows.
+func UpdateSkip() string { return In(i18n.Locale()).UpdateSkip() }
+
+// UpdateSkip says "Skip this version"
+// in the language of msgs.
+func (msgs Messages) UpdateSkip() string {
+	return Catalog.Format(msgs.locale, "updateSkip", nil)
+}
+
+// UpdateDownloading says "Downloading… {percent}%"
+// in the language the app shows.
+func UpdateDownloading(percent string) string { return In(i18n.Locale()).UpdateDownloading(percent) }
+
+// UpdateDownloading says "Downloading… {percent}%"
+// in the language of msgs.
+func (msgs Messages) UpdateDownloading(percent string) string {
+	return Catalog.Format(msgs.locale, "updateDownloading", map[string]any{"percent": percent})
+}
+
+// UpdateInstalling says "Installing…"
+// in the language the app shows.
+func UpdateInstalling() string { return In(i18n.Locale()).UpdateInstalling() }
+
+// UpdateInstalling says "Installing…"
+// in the language of msgs.
+func (msgs Messages) UpdateInstalling() string {
+	return Catalog.Format(msgs.locale, "updateInstalling", nil)
+}
+
+// UpdateCloses says "Updating closes the open connections. Jobs in tmux keep running."
+// in the language the app shows.
+func UpdateCloses() string { return In(i18n.Locale()).UpdateCloses() }
+
+// UpdateCloses says "Updating closes the open connections. Jobs in tmux keep running."
+// in the language of msgs.
+func (msgs Messages) UpdateCloses() string {
+	return Catalog.Format(msgs.locale, "updateCloses", nil)
+}
+
+// UpdateAdmin says "Windows will ask whether to allow the installer."
+// in the language the app shows.
+func UpdateAdmin() string { return In(i18n.Locale()).UpdateAdmin() }
+
+// UpdateAdmin says "Windows will ask whether to allow the installer."
+// in the language of msgs.
+func (msgs Messages) UpdateAdmin() string {
+	return Catalog.Format(msgs.locale, "updateAdmin", nil)
+}
+
+// UpdateReady says "PaneSSH {version} is downloaded and installs when you quit"
+// in the language the app shows.
+func UpdateReady(version string) string { return In(i18n.Locale()).UpdateReady(version) }
+
+// UpdateReady says "PaneSSH {version} is downloaded and installs when you quit"
+// in the language of msgs.
+func (msgs Messages) UpdateReady(version string) string {
+	return Catalog.Format(msgs.locale, "updateReady", map[string]any{"version": version})
+}
+
+// UpdateErrNetwork says "Could not reach GitHub. Try again later."
+// in the language the app shows.
+func UpdateErrNetwork() string { return In(i18n.Locale()).UpdateErrNetwork() }
+
+// UpdateErrNetwork says "Could not reach GitHub. Try again later."
+// in the language of msgs.
+func (msgs Messages) UpdateErrNetwork() string {
+	return Catalog.Format(msgs.locale, "updateErrNetwork", nil)
+}
+
+// UpdateErrSignature says "The update failed its signature check and was not installed."
+// in the language the app shows.
+func UpdateErrSignature() string { return In(i18n.Locale()).UpdateErrSignature() }
+
+// UpdateErrSignature says "The update failed its signature check and was not installed."
+// in the language of msgs.
+func (msgs Messages) UpdateErrSignature() string {
+	return Catalog.Format(msgs.locale, "updateErrSignature", nil)
+}
+
+// UpdateErrDeclined says "The installer was not allowed to run. PaneSSH was not updated."
+// in the language the app shows.
+func UpdateErrDeclined() string { return In(i18n.Locale()).UpdateErrDeclined() }
+
+// UpdateErrDeclined says "The installer was not allowed to run. PaneSSH was not updated."
+// in the language of msgs.
+func (msgs Messages) UpdateErrDeclined() string {
+	return Catalog.Format(msgs.locale, "updateErrDeclined", nil)
+}
+
+// UpdateErrInstall says "Could not install the update: {detail}"
+// in the language the app shows.
+func UpdateErrInstall(detail string) string { return In(i18n.Locale()).UpdateErrInstall(detail) }
+
+// UpdateErrInstall says "Could not install the update: {detail}"
+// in the language of msgs.
+func (msgs Messages) UpdateErrInstall(detail string) string {
+	return Catalog.Format(msgs.locale, "updateErrInstall", map[string]any{"detail": detail})
 }
 
 // AboutDataFolder says "Data folder"

@@ -284,13 +284,13 @@ func (a *App) followAction(c *ui.Context, t *layout.Tab, n *layout.Node, cn *con
 		return kit.BarAction{}, false
 	}
 	if why := a.noReport(c, t, cn, m); why != "" {
-		return kit.BarAction{Key: "follow", Button: kit.IconButton{Icon: icons.Follow, Label: why, Size: kit.Tiny}, Do: func() {
+		return kit.BarAction{Key: "follow", Button: kit.IconButton{Icon: icons.Follow, Label: why, Size: kit.Small}, Do: func() {
 			t.Focus = n.ID
 			cn.fs.snippetOpen = true
 		}}, true
 	}
 	on := !cn.fs.noFollow
-	return kit.BarAction{Key: "follow", Button: kit.IconButton{Icon: icons.Follow, On: icons.FollowOn, Label: m.FollowTerminal(), Active: on, Toggle: true, Size: kit.Tiny}, Do: func() {
+	return kit.BarAction{Key: "follow", Button: kit.IconButton{Icon: icons.Follow, On: icons.FollowOn, Label: m.FollowTerminal(), Active: on, Toggle: true, Size: kit.Small}, Do: func() {
 		t.Focus = n.ID
 		cn.fs.noFollow = on
 		cn.fs.followed = ""

@@ -65,22 +65,21 @@ const SpaceUnit float32 = 4
 // Space is n steps of the spacing scale (4, 8, 12, 16, 20, 24 …).
 func Space(n float32) float32 { return n * SpaceUnit }
 
-// DenseUnit is MyGo's spacing step in dense lists, as a files table: its
-// rows and header are 24 DIPs, not 32.
-const DenseUnit float32 = 3
+// DenseUnit is MyGo's spacing step in dense lists, as a files table.
+const DenseUnit float32 = 3.5
 
 // Dense is a copy of base for dense lists, for ui.Themed: MyGo's widgets
-// inside take the DenseUnit step and the Footnote size.
+// inside take the DenseUnit step.
 func Dense(base ui.Theme) *ui.Theme {
 	th := base
-	th.Spacing, th.FontSize = DenseUnit, Footnote
+	th.Spacing, th.FontSize = DenseUnit, Body
 	return &th
 }
 
 // The type scale, in DIPs, after Apple's text styles on the Mac. The
 // custom build raises each step one size for easier reading.
 const (
-	Caption  float32 = 12 // details, counts, secondary lines
+	Caption  float32 = 13 // details, counts, secondary lines
 	Footnote float32 = 14 // pane headers, banners
 	Body     float32 = 15 // everything else
 	Title3   float32 = 17 // the sidebar's app name, page headers

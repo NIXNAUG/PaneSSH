@@ -123,6 +123,12 @@ type Platform struct {
 	// while files transfer (awake.System); nil holds nothing.
 	Awake awake.Backend
 
+	// Updates finds and installs newer versions; nil in a copy that no
+	// release updates, as a build from source.
+	Updates Updater
+	// Quit quits the app, once every window agrees.
+	Quit func()
+
 	// OpenAtLogin reports whether the system starts the app as the user
 	// logs in, and SetOpenAtLogin changes it; both run on the UI thread.
 	// nil SetOpenAtLogin can't.
@@ -252,6 +258,7 @@ type App struct {
 	assistants
 	agentAccess
 	dashboard
+	updateState
 	termShared
 	filesShared
 	layoutKeep
@@ -350,6 +357,7 @@ func (a *App) Start() {
 		return
 	}
 	a.startIndependent()
+	a.startUpdates()
 	a.probeUnlock()
 	a.startJobWatch()
 }

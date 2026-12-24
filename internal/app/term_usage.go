@@ -30,6 +30,7 @@ const (
 
 // usageState is what the usage panel read, of which session.
 type usageState struct {
+	width float32 // the table's, last frame
 	// conn and connects are the session read, and its connection; gen
 	// counts the readings started, so that a late one for another
 	// session is dropped.
@@ -130,6 +131,9 @@ func (a *App) readUsage(c *ui.Context, tc *conn) {
 	}()
 }
 
+// usageDiskMin is how wide the usage table is before its disk column shows.
+const usageDiskMin = 460
+
 // usageCols are the columns of the usage table, by the IDs it sorts by.
 func usageCols(m locales.Messages) []ui.TableColumn {
 	return []ui.TableColumn{
@@ -204,16 +208,20 @@ func (a *App) usagePanel(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	}
 	sortProcs(ps, u.sort)
 	ui.Row(c.Key("usagetools")).Gap(8).FillWidth().AlignItems(ui.Center).Children(func() {
-		ui.Row(c.Key("usageq")).Grow(1).Shrink(1).MinWidth(0).Height(28).Padding(0, 10).Gap(6).AlignItems(ui.Center).
+		ui.Row(c.Key("usageq")).Grow(1).Shrink(1).MinWidth(0).Height(34).Padding(0, 10).Gap(6).AlignItems(ui.Center).
 			Radius(theme.RadiusControl).Background(tok.Fill).Children(func() {
-			ui.Icon(c, icons.Search.SVG).Size(14, 14).Shrink(0).TextColor(tok.TextMuted)
+			ui.Icon(c, icons.Search.SVG).Size(16, 16).Shrink(0).TextColor(tok.TextMuted)
 			ui.TextInputBase(c.Key("q"), &u.filter).Placeholder(m.FilterProcesses()).Label(m.FilterProcesses()).Grow(1).Shrink(1).MinWidth(40)
 		})
 		ui.Text(c, m.ProcessCount(len(ps))).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()
 	})
 	u.list.Sort = &u.sort
 	fam := a.termFamily()
-	ui.Table(c.Key("procs"), &u.list, usageCols(m), len(ps), func(row, col int) {
+	cols := usageCols(m)
+	if u.width > 0 && u.width < usageDiskMin {
+		cols = cols[:len(cols)-1] // the names need the room more
+	}
+	tb := ui.Table(c.Key("procs"), &u.list, cols, len(ps), func(row, col int) {
 		p := ps[row]
 		num := func(s string, ok bool) {
 			t := ui.Text(c, s).FontSize(theme.Footnote).SingleLine().Font(fam)
@@ -246,4 +254,8 @@ func (a *App) usagePanel(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 			}
 		}
 	}).Grow(1).Shrink(1).MinHeight(0).FillWidth()
+	if w := tb.Bounds().W; w != u.width {
+		u.width = w
+		c.Invalidate()
+	}
 }

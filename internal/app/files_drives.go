@@ -382,8 +382,8 @@ func (a *App) driveTable(c *ui.Context, cn *conn, m locales.Messages, tok theme.
 			}
 			switch ids[col] {
 			case colName:
-				cell := ui.Row(c).Gap(6).Grow(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, driveIcon(d.Kind).SVG).Size(14*zoom, 14*zoom).Shrink(0).TextColor(muted)
+				cell := ui.Row(c).Gap(theme.Space(2) * zoom).Grow(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, driveIcon(d.Kind).SVG).Size(rowIcon*zoom, rowIcon*zoom).Shrink(0).TextColor(muted)
 					ui.Text(c, driveTitle(d, m)).SingleLine().Shrink(1)
 				})
 				cb := cell.Bounds()

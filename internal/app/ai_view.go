@@ -622,7 +622,7 @@ func (a *App) aiCodeBlock(c *ui.Context, cn *conn, b *markdown.CodeBlockView) {
 	m := locales.In(c.Locale())
 	code := b.Code()
 	ui.Column(c).Direction(ui.LeftToRight).FillWidth().Radius(theme.RadiusControl).Background(tok.Fill).Border(1, tok.Line).Clip().Children(func() {
-		ui.Row(c).Padding(2, 4, 0, 10).Gap(2).AlignItems(ui.Center).Height(26).Children(func() {
+		ui.Row(c).Padding(2, 4, 0, 10).Gap(2).AlignItems(ui.Center).Height(34).Children(func() {
 			ui.Text(c, b.Language).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine().Shrink(1)
 			ui.Spacer(c)
 			a.codeActions(c, cn, code, shellLangs[b.Language], b.Open, m)

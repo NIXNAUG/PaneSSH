@@ -52,6 +52,7 @@ type windowSnap struct {
 type tabSnap struct {
 	Title string    `json:"title,omitempty"`
 	Color string    `json:"color,omitempty"`
+	Tiled bool      `json:"tiled,omitempty"`
 	Focus int       `json:"focus"`
 	Root  *nodeSnap `json:"root"`
 }
@@ -111,7 +112,7 @@ func (a *App) snapTabs(ws *layout.Workspace) (tabs []tabSnap, active int) {
 		if i == ws.Active {
 			active = len(tabs)
 		}
-		tabs = append(tabs, tabSnap{Title: t.Title, Color: t.Color, Focus: t.Focus, Root: root})
+		tabs = append(tabs, tabSnap{Title: t.Title, Color: t.Color, Tiled: t.Tiled, Focus: t.Focus, Root: root})
 	}
 	return tabs, active
 }

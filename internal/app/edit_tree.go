@@ -230,13 +230,13 @@ func (a *App) treeView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mess
 			acts = append(acts, a.extEditsAction(cn, m))
 		}
 		acts = append(acts,
-			kit.BarAction{Key: "treeup", Button: kit.IconButton{Icon: icons.GoUp, Label: m.EditorUpFolder(), Size: kit.Tiny, Disabled: off || sideDir(remote, t.root) == t.root},
+			kit.BarAction{Key: "treeup", Button: kit.IconButton{Icon: icons.GoUp, Label: m.EditorUpFolder(), Size: kit.Small, Disabled: off || sideDir(remote, t.root) == t.root},
 				Do: func() { a.treeUp(cn) }},
-			kit.BarAction{Key: "treefile", Button: kit.IconButton{Icon: icons.NewFile, Label: m.NewFileItem(), Size: kit.Tiny, Disabled: off},
+			kit.BarAction{Key: "treefile", Button: kit.IconButton{Icon: icons.NewFile, Label: m.NewFileItem(), Size: kit.Small, Disabled: off},
 				Do: func() { fs.ask, fs.askOpen = &nameAsk{kind: askNewFile, remote: remote, dir: t.root}, true }},
-			kit.BarAction{Key: "treedir", Button: kit.IconButton{Icon: icons.NewFolder, Label: m.NewFolderItem(), Size: kit.Tiny, Disabled: off},
+			kit.BarAction{Key: "treedir", Button: kit.IconButton{Icon: icons.NewFolder, Label: m.NewFolderItem(), Size: kit.Small, Disabled: off},
 				Do: func() { fs.ask, fs.askOpen = &nameAsk{kind: askMkdir, remote: remote, dir: t.root}, true }},
-			kit.BarAction{Key: "treerefresh", Button: kit.IconButton{Icon: icons.Refresh, Label: m.Refresh(), Size: kit.Tiny, Disabled: off},
+			kit.BarAction{Key: "treerefresh", Button: kit.IconButton{Icon: icons.Refresh, Label: m.Refresh(), Size: kit.Small, Disabled: off},
 				Do: func() { a.treeReload(cn) }})
 		name := shownName(sideBase(remote, t.root))
 		bar := ui.Row(c.Key("edtreebar")).Height(32).Shrink(0).FillWidth().Padding(0, theme.Space(1), 0, theme.Space(3)).Gap(theme.Space(1)).AlignItems(ui.Center)

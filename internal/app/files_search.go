@@ -276,7 +276,7 @@ func (a *App) matchEntries(cn *conn, remote bool, mt sftpsvc.Match, m locales.Me
 	}
 	if remote {
 		label := m.Download()
-		if !a.settings.FilesDual || fs.local.drivesView {
+		if !a.showsLocal(cn) || fs.local.drivesView {
 			label = m.DownloadTo()
 		}
 		out = append(out, kit.MenuEntry{Icon: icons.Download, Label: label, Disabled: off, Do: func() { a.downloadTo(cn, []string{p}, m) }})
@@ -310,9 +310,9 @@ func (a *App) searchView(c *ui.Context, cn *conn, remote bool, tok theme.Tokens,
 func (a *App) searchBody(c *ui.Context, cn *conn, remote bool, key string, tok theme.Tokens, m locales.Messages) (closing bool) {
 	sr := cn.fs.side(remote).search
 	submit := false
-	ui.Row(c.Key(key+":bar")).Gap(4).MinHeight(26).Shrink(0).FillWidth().MinWidth(0).AlignItems(ui.Center).Padding(0, 2).Children(func() {
+	ui.Row(c.Key(key+":bar")).Gap(4).MinHeight(filesBar).Shrink(0).FillWidth().MinWidth(0).AlignItems(ui.Center).Padding(0, 2).Children(func() {
 		in := kit.TextInput(c.Key("q:"+strconv.Itoa(sr.opens)), &sr.query).AutoFocus().Label(m.FileSearchLabel()).
-			Placeholder(m.FileSearchPlaceholder()).FontSize(theme.Footnote).Grow(1).MinWidth(0)
+			Placeholder(m.FileSearchPlaceholder()).FontSize(theme.Body).Grow(1).MinWidth(0)
 		sr.hold.Apply(c, sr.opens, in)
 		submit = in.Submitted()
 		if (kit.IconButton{Icon: icons.Close, Label: m.FileSearchClose(), Size: kit.Small}).Clicked(c, "close") {
@@ -324,7 +324,7 @@ func (a *App) searchBody(c *ui.Context, cn *conn, remote bool, key string, tok t
 	}
 	a.searchUpdate(c, cn, remote, sr, submit)
 	n := len(sr.results)
-	ui.Row(c.Key(key+":status")).Gap(6).MinHeight(24).Shrink(0).FillWidth().MinWidth(0).AlignItems(ui.Center).Padding(0, 2).Children(func() {
+	ui.Row(c.Key(key+":status")).Gap(6).MinHeight(30).Shrink(0).FillWidth().MinWidth(0).AlignItems(ui.Center).Padding(0, 2).Children(func() {
 		kit.Segmented(c.Key("scope"), &sr.scope, false, m.FileSearchHere(), m.FileSearchWholeDisk()).Label(m.FileSearchScope()).Shrink(0)
 		text, col := "", tok.TextMuted
 		switch {
@@ -365,9 +365,9 @@ func (a *App) searchBody(c *ui.Context, cn *conn, remote bool, key string, tok t
 			if i == sr.sel {
 				muted = tok.AccentText // readable on the choice
 			}
-			row := ui.Row(c).Gap(6).MinHeight(22*zoom).Padding(0, 6).FillWidth().MinWidth(0).AlignItems(ui.Center)
+			row := ui.Row(c).Gap(theme.Space(2)*zoom).MinHeight(28*zoom).Padding(0, 6).FillWidth().MinWidth(0).AlignItems(ui.Center)
 			row.Children(func() {
-				fileImage(c, entryIcon(mt.Entry), 14*zoom)
+				fileImage(c, entryIcon(mt.Entry), rowIcon*zoom)
 				ui.Text(c, mt.Entry.Name).SingleLine().Shrink(1).MinWidth(0)
 				ui.Text(c, searchPlace(remote, sr.root, mt.Dir, whole)).FontSize(theme.Caption * zoom).TextColor(muted).
 					SingleLine().Grow(1).Shrink(1).MinWidth(0)

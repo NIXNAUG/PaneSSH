@@ -99,6 +99,9 @@ type Tab struct {
 	// Color is the name of the tint the user gave the tab (the theme's
 	// tint names), "" for none.
 	Color string
+	// Tiled is that its panes were last laid out as a grid (Tile), which
+	// closing one of them then keeps even.
+	Tiled bool
 }
 
 // Panes lists the tab's panes in reading order.

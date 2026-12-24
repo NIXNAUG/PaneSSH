@@ -82,7 +82,15 @@ func TestGroups(t *testing.T) {
 		a.shellGo(page)
 		tt.Frame()
 		prod, none := mustFind(t, tt, "Prod"), mustFind(t, tt, m.Ungrouped())
-		web, db := mustFind(t, tt, "web"), mustFind(t, tt, "db")
+		row := func(name string) string {
+			for _, x := range tt.Texts() { // the terminals page has the names over the rows too
+				if page == shellTerminalsTab && strings.HasPrefix(x, name+" ") {
+					return x
+				}
+			}
+			return name
+		}
+		web, db := mustFind(t, tt, row("web")), mustFind(t, tt, row("db"))
 		if !(prod.Y < web.Y && web.Y < none.Y && none.Y < db.Y) {
 			t.Fatalf("page %d: Prod %v, web %v, ungrouped %v, db %v", page, prod, web, none, db)
 		}

@@ -8,15 +8,22 @@ import (
 	"panessh/locales"
 )
 
-// A tab has at most one files pane and one AI pane. Opening either on a
-// pane of a tab that has one already shows that one: on the same host it
-// is focused; on another it takes the new host in its place, unless it is
-// busy (transferring, or running a turn), when it is only focused.
+// A tab has at most one AI pane, and the files button one files pane beside
+// a terminal. Opening either on a pane of a tab that has one already shows
+// that one: on the same host it is focused; on another it takes the new host
+// in its place, unless it is busy (transferring, or running a turn), when it
+// is only focused. The split button and dragging add any number of files
+// (term_tile.go), and a tab without a terminal takes them either way.
 
 var errPaneBusy = errors.New("pane busy")
 
-// single reports whether a tab holds at most one pane of kind k.
+// single reports whether opening a pane of kind k beside a terminal shows
+// the one there already.
 func single(k layout.Kind) bool { return k == layout.Files || k == layout.AI }
+
+// manyFiles reports whether opening files beside a pane of tab t adds to
+// those it has.
+func manyFiles(t *layout.Tab) bool { return t.Count(layout.Terminal) == 0 }
 
 // tabPane is the pane of kind k in tab t, nil for none.
 func (a *App) tabPane(t *layout.Tab, k layout.Kind) *conn {
@@ -36,10 +43,14 @@ func (a *App) tabPane(t *layout.Tab, k layout.Kind) *conn {
 // singleAt is the pane of kind k already in the tab at opens on, nil when
 // at is a new tab or the tab has none.
 func (a *App) singleAt(k layout.Kind, at openAt) *conn {
-	if at.pane == 0 || !single(k) {
+	if at.pane == 0 || !single(k) || at.tile && k == layout.Files {
 		return nil
 	}
-	return a.tabPane(a.ws.TabOf(at.pane), k)
+	t := a.ws.TabOf(at.pane)
+	if k == layout.Files && t != nil && manyFiles(t) {
+		return nil
+	}
+	return a.tabPane(t, k)
 }
 
 // paneBusy reports whether c, a files or AI pane, must not be replaced:
@@ -146,8 +157,8 @@ func (a *App) ToggleAI() {
 }
 
 // fits reports whether moving the item id onto pane n at edge leaves
-// every tab with at most one files pane and one AI pane. At the center
-// the two items swap tabs.
+// every tab with no more than one AI pane. At the center the two items swap
+// tabs.
 func (a *App) fits(id int, n *layout.Node, edge layout.Edge) bool {
 	st, sp := a.ws.Locate(id)
 	tt := a.ws.TabOf(n.ID)
@@ -164,7 +175,7 @@ func (a *App) fits(id int, n *layout.Node, edge layout.Edge) bool {
 // fitsIn reports whether tab t takes one more pane of kind k, leaving
 // taken out of it when swap.
 func fitsIn(t *layout.Tab, k layout.Kind, leaving *layout.Node, swap bool) bool {
-	if !single(k) {
+	if k != layout.AI {
 		return true
 	}
 	for _, p := range t.Panes() {

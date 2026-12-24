@@ -44,6 +44,12 @@ type Settings struct {
 	// by default the dashboard connects those it can log in to without
 	// asking, for their metrics and tmux sessions.
 	ConnectOnDemand bool `json:"connectOnDemand,omitempty"`
+	// Updates is what to do about a newer version: "", the default, to
+	// tell the user, UpdateAuto to download it and install it on quitting,
+	// or UpdateOff not to look for one. SkipUpdate is the version the user
+	// does not want to hear of.
+	Updates    string `json:"updates,omitempty"`
+	SkipUpdate string `json:"skipUpdate,omitempty"`
 	// ServerSort orders the dashboard's servers by name: "", the default,
 	// from A to Z, or ServerSortDesc.
 	ServerSort string `json:"serverSort,omitempty"`
@@ -1056,6 +1062,12 @@ func (s Settings) UploadFilterOptions() uploadfilter.Options {
 	return uploadfilter.Options{IgnoreSystemFiles: !s.UploadSystemFiles, UseGitignore: s.UseGitignore}
 }
 
+// The values of Updates besides its default "".
+const (
+	UpdateAuto = "auto"
+	UpdateOff  = "off"
+)
+
 // The values of ServerSort and MetricCard besides their default "".
 const (
 	ServerSortDesc    = "desc"
@@ -1086,6 +1098,9 @@ func ResolveOSC52Write(global, host string) string {
 
 // Normalize replaces invalid values with defaults.
 func (s *Settings) Normalize() {
+	if s.Updates != UpdateAuto && s.Updates != UpdateOff {
+		s.Updates = ""
+	}
 	if s.ServerSort != ServerSortDesc {
 		s.ServerSort = ""
 	}

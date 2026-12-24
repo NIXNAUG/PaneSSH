@@ -504,7 +504,10 @@ func TestFilesPaneFromHost(t *testing.T) {
 		t.Error("find opened on a files pane")
 	}
 	// A terminal opens beside it from the top bar's menu.
-	fromMore(t, tt, "Open Terminal on the Right")
+	mustClick(t, tt, "Split view")
+	tt.Frame()
+	mustClick(t, tt, "Add a terminal")
+	tt.Frame()
 	if tab := a.ws.ActiveTab(); tab.Count(layout.Terminal) != 1 || tab.Count(layout.Files) != 1 {
 		t.Errorf("items %v", tab.Items())
 	}
@@ -698,7 +701,7 @@ func TestOnePromptForSharedFailure(t *testing.T) {
 	}
 }
 
-// TestSearchClear: the search of the servers, in the top bar, filters them;
+// TestSearchClear: the search of the servers, in the top bar, filters the list;
 // Find puts the keys in it and Escape empties it.
 func TestSearchClear(t *testing.T) {
 	a, tt := newTestApp(t)
@@ -710,12 +713,12 @@ func TestSearchClear(t *testing.T) {
 	mustClick(t, tt, "Search servers")
 	tt.Type("web")
 	tt.Frame()
-	if a.shellSearch != "web" || tt.HasText("db-01") || !tt.HasText("web-01") {
+	if a.shellSearch != "web" || tt.HasText("root@db-01.example:22") || !tt.HasText("root@web-01.example:22") {
 		t.Fatalf("search %q, texts %q", a.shellSearch, tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.shellSearch != "" || !tt.HasText("db-01") {
+	if a.shellSearch != "" || !tt.HasText("root@db-01.example:22") {
 		t.Fatalf("Escape left %q", a.shellSearch)
 	}
 	a.shellGo(shellFilesTab)

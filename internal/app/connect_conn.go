@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -176,6 +177,8 @@ func (t sessTarget) Write(p []byte) (int, error) {
 type openAt struct {
 	pane int // 0 for a new tab
 	edge layout.Edge
+	// tile adds it to the grid of pane's tab, wherever there is room
+	tile bool
 }
 
 // Connect opens a terminal to a saved host, in a new tab or on a pane.
@@ -315,8 +318,12 @@ func (a *App) makeConnIn(hostID string, kind layout.Kind, link int, dir string) 
 
 // place shows c in the workspace and starts its session, when it has one.
 func (a *App) place(c *conn, at openAt) {
-	if at.pane == 0 || !a.ws.Place(c.item(), at.pane, at.edge) {
+	if t := a.ws.TabOf(at.pane); at.tile && t != nil {
+		a.addTile(t, c.item())
+	} else if at.pane == 0 || !a.ws.Place(c.item(), at.pane, at.edge) {
 		a.ws.Open(c.item())
+	} else if t, n := a.ws.Locate(c.id); c.kind == layout.Files && manyFiles(t) {
+		a.evenRow(rowOf(t, n)) // files beside files share the room
 	} else if sidePane(c.kind) && (at.edge == layout.Left || at.edge == layout.Right) {
 		a.fitSideWidth(c)
 	}
@@ -407,7 +414,9 @@ func (a *App) finishCloseSession(c *conn) {
 	held := active && t.Focused().ID == id
 	a.ws.Close(id)
 	delete(a.conns, id)
-	if rowWidth > 0 {
+	if t != nil && t.Tiled && slices.Contains(a.ws.Tabs, t) {
+		a.tileTab(t)
+	} else if rowWidth > 0 {
 		a.closedBeside(t, rowWidth)
 	}
 	if c.kind == layout.Files && active && a.ws.ActiveTab() == t {

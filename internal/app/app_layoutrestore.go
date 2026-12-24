@@ -121,7 +121,8 @@ func (a *App) restoreTabs(w *winState, tabs []tabSnap, active int, mapping map[i
 			shown = len(w.ws.Tabs)
 		}
 		w.ws.AddTab(root, focus)
-		w.ws.ActiveTab().Title = t.Title
+		w.ws.ActiveTab().Title, w.ws.ActiveTab().Tiled = t.Title, t.Tiled
+		a.oneFollows(w.ws.ActiveTab())
 		if slices.Contains(theme.TintNames, t.Color) {
 			w.ws.ActiveTab().Color = t.Color
 		}
@@ -247,7 +248,7 @@ func (a *App) restoreLayoutNode(n *nodeSnap, mapping map[int]*layout.Node, links
 		mapping[n.ID] = p
 		return p
 	}
-	if n.Kind == "editor" || isTemp(n.Host) || isLocal(n.Host) && !a.layoutShellExists(n.Host) || (n.Kind == "ai" || n.Kind == "files") && seen[n.Kind] {
+	if n.Kind == "editor" || isTemp(n.Host) || isLocal(n.Host) && !a.layoutShellExists(n.Host) || n.Kind == "ai" && seen["ai"] {
 		*skipped = true
 		return nil
 	}

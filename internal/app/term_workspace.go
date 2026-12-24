@@ -264,8 +264,8 @@ func toolbarTrail(bar ui.TitleBar) float32 {
 // paneHeadHeight is the height of a pane's header: its title's line and
 // room round it; paneHeadIcon the size of its host's tile.
 const (
-	paneHeadHeight = 28
-	paneHeadIcon   = 16
+	paneHeadHeight = 40
+	paneHeadIcon   = 22
 )
 
 func (a *App) terminalPage(c *ui.Context, m locales.Messages, tok theme.Tokens) {
@@ -330,6 +330,9 @@ func (a *App) nodeView(c *ui.Context, t *layout.Tab, n *layout.Node, tok theme.T
 	first := func() { a.nodeView(c, t, n.A, tok, m) }
 	second := func() { a.nodeView(c, t, n.B, tok, m) }
 	kit.GutterSplit(c.Key("split:"+strconv.Itoa(n.ID)), n.Axis != layout.Row, p, first, second).Fill()
+	if d := *p/100 - n.Ratio; d < -0.001 || d > 0.001 {
+		t.Tiled = false // the user has it another way
+	}
 	n.Ratio = *p / 100
 }
 
@@ -432,7 +435,7 @@ func (a *App) paneView(c *ui.Context, t *layout.Tab, n *layout.Node, tok theme.T
 						} else {
 							kit.SoftTile(c, kindIcon(cn.kind, focused), hostTint(tok, a.liveHost(cn.host)), paneHeadIcon)
 						}
-						tt := ui.Text(c, title).FontWeight(600).FontSize(theme.Footnote).SingleLine().Shrink(1).MinWidth(0)
+						tt := ui.Text(c, title).FontWeight(600).FontSize(theme.Body).SingleLine().Shrink(1).MinWidth(0)
 						if !focused && multi {
 							tt.TextColor(tok.TextMuted)
 						}
@@ -487,16 +490,20 @@ func (a *App) paneActions(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn
 	}
 	var acts []kit.BarAction
 	if isTemp(cn.host.ID) {
-		acts = append(acts, kit.BarAction{Key: "saveas", Button: kit.IconButton{Icon: icons.Save, Label: m.SaveAsHost(), Size: kit.Tiny},
+		acts = append(acts, kit.BarAction{Key: "saveas", Button: kit.IconButton{Icon: icons.Save, Label: m.SaveAsHost(), Size: kit.Small},
 			Do: on(func() { a.SaveTempAs(cn.id) })})
 	}
 	if cn.kind != layout.Files {
 		return acts
 	}
-	acts = append(acts,
-		kit.BarAction{Key: "dual", Button: kit.IconButton{Icon: icons.LocalDisk, On: icons.LocalDiskOn, Label: m.ShowLocalFiles(), Toggle: true, Active: a.settings.FilesDual, Size: kit.Tiny},
-			Do: on(a.toggleDual)},
-		a.transfersAction(c, cn, m))
+	if main, _ := a.mainPane(t); main != n && !a.showsLocal(cn) {
+		acts = append(acts, a.remoteActions(c, t, n, cn, m)...)
+	}
+	if t.Count(layout.Files) < 2 {
+		acts = append(acts, kit.BarAction{Key: "dual", Button: kit.IconButton{Icon: icons.LocalDisk, On: icons.LocalDiskOn, Label: m.ShowLocalFiles(), Toggle: true, Active: a.settings.FilesDual, Size: kit.Small},
+			Do: on(a.toggleDual)})
+	}
+	acts = append(acts, a.transfersAction(c, cn, m))
 	if len(cn.fs.edits) > 0 {
 		acts = append(acts, a.extEditsAction(cn, m))
 	}
@@ -882,11 +889,11 @@ func (a *App) banner(c *ui.Context, cn *conn, st session.Status, tok theme.Token
 func (a *App) paneHead(c *ui.Context, cn *conn, m locales.Messages, lead func(), leadMin float32, acts []kit.BarAction, menu func() []kit.MenuEntry) ui.Element {
 	row := ui.Row(c.Key("head")).Height(paneHeadHeight).Shrink(0).Padding(0, 6, 0, 10).Gap(8).AlignItems(ui.Center).
 		Drag(dragSession{ID: cn.id}).Label(m.PaneActions())
-	closeB := kit.IconButton{Icon: icons.Close, Label: m.ClosePane(), Size: kit.Tiny, Danger: true}
+	closeB := kit.IconButton{Icon: icons.Close, Label: m.ClosePane(), Size: kit.Small, Danger: true}
 	reserve := 10 + 6 + leadMin + 8 + 8 + closeB.Width()
 	row.Children(func() {
 		ui.Row(c.Key("lead")).Grow(1).Shrink(1).MinWidth(0).Clip().Gap(8).AlignItems(ui.Center).Children(lead)
-		a.ActionBar(c, "head:"+strconv.Itoa(cn.id), row.Bounds().W, reserve, 8, acts, menu, m)
+		a.ActionBar(c, "head:"+strconv.Itoa(cn.id), row.Bounds().W, reserve, 2, acts, menu, m)
 		if closeB.Clicked(c, "close") {
 			a.closeSoon(cn.id)
 		}

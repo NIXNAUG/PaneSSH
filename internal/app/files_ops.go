@@ -139,7 +139,7 @@ func (a *App) fileEntries(cn *conn, remote bool, m locales.Messages) []kit.MenuE
 		}
 		if remote {
 			label := m.Download()
-			if !a.settings.FilesDual || fs.local.drivesView {
+			if !a.showsLocal(cn) || fs.local.drivesView {
 				label = m.DownloadTo()
 			}
 			out = append(out, kit.MenuEntry{Icon: icons.Download, Label: label, Disabled: off, Do: func() { a.downloadTo(cn, paths, m) }})
@@ -588,7 +588,7 @@ func countTransfers(ts []sftpsvc.Transfer) transferCounts {
 // queue, with how many are still to go on it.
 func (a *App) transfersAction(c *ui.Context, cn *conn, m locales.Messages) kit.BarAction {
 	n := countTransfers(cn.fs.transfers.List())
-	b := kit.IconButton{Icon: icons.Transfers, Label: m.Transfers(), Active: cn.fs.queueOpen, Size: kit.Tiny}
+	b := kit.IconButton{Icon: icons.Transfers, Label: m.Transfers(), Active: cn.fs.queueOpen, Size: kit.Small}
 	if n.active > 0 {
 		b.Badge = strconv.Itoa(n.active)
 	} else if n.failed > 0 {
@@ -666,9 +666,9 @@ func (a *App) transfersSheet(c *ui.Context, cn *conn, tok theme.Tokens, m locale
 					broke := t.State == sftpsvc.Failed
 					row := ui.Row(c.Key("tr:" + strconv.Itoa(t.ID))).Gap(8).AlignItems(ui.Center).FillWidth()
 					if broke {
-						row.MinHeight(26).Padding(4, end, 4, 2)
+						row.MinHeight(38).Padding(4, end, 4, theme.Space(2))
 					} else {
-						row.Height(26).Padding(0, end, 0, 2)
+						row.Height(38).Padding(0, end, 0, theme.Space(2))
 					}
 					row.Children(func() {
 						ic := icons.Upload
@@ -678,7 +678,7 @@ func (a *App) transfersSheet(c *ui.Context, cn *conn, tok theme.Tokens, m locale
 						case sftpsvc.Relay:
 							ic = icons.Relay
 						}
-						ui.Icon(c, ic.SVG).Width(14).Height(14).Shrink(0).TextColor(tok.TextMuted)
+						ui.Icon(c, ic.SVG).Width(18).Height(18).Shrink(0).TextColor(tok.TextMuted)
 						name := ui.Text(c, t.Name).FontSize(theme.Footnote).SingleLine().Width(200).Shrink(0)
 						if tip := a.transferTip(m, t); tip != "" {
 							name.Tooltip(tip)
@@ -693,7 +693,7 @@ func (a *App) transfersSheet(c *ui.Context, cn *conn, tok theme.Tokens, m locale
 							}
 						}
 						id := t.ID
-						ui.Row(c).Gap(2).Width(52).Justify(ui.End).Children(func() {
+						ui.Row(c).Gap(2).Width(66).Justify(ui.End).Children(func() {
 							switch t.State {
 							case sftpsvc.Queued, sftpsvc.Running:
 								if (kit.IconButton{Icon: icons.Pause, Label: m.PauseTransfer(t.Name), Size: kit.Small}).Clicked(c, "pause") {

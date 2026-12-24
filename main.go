@@ -21,6 +21,7 @@ import (
 	"panessh/internal/platform/gtkfix"
 	"panessh/internal/platform/macfix"
 	"panessh/internal/platform/netwatch"
+	"panessh/internal/platform/update"
 	"panessh/internal/secret/keychain"
 	"panessh/internal/ui/theme"
 )
@@ -46,11 +47,9 @@ func platform() app.Platform {
 		CacheDir:       cacheDir,
 		Secrets:        keychain.System{},
 		QuietKeychain:  runtime.GOOS == "windows",
-		// A custom build must not replace itself with an official release:
-		// no update backend is wired in (the app shows updates as disabled).
-		SetTheme:  func(m theme.Mode) { mygo.Theme.SetSource(themeSource(m)) },
-		SetLocale: mygo.App.SetLocale,
-		OpenPath:  mygo.Shell.OpenPath,
+		SetTheme:       func(m theme.Mode) { mygo.Theme.SetSource(themeSource(m)) },
+		SetLocale:      mygo.App.SetLocale,
+		OpenPath:       mygo.Shell.OpenPath,
 		CopySecret: func(text string) error {
 			return mygo.Clipboard.Write(transfer.TextData(text), mygo.ClipboardOptions{Concealed: true})
 		},
@@ -88,7 +87,21 @@ func platform() app.Platform {
 		Awake:          awake.System(),
 		OpenAtLogin:    mygo.App.OpenAtLogin,
 		SetOpenAtLogin: mygo.App.SetOpenAtLogin,
+		Updates:        updates(),
+		Quit:           mygo.App.Quit,
 	}
+}
+
+// updates updates this copy from the releases, nil when it is none of them.
+func updates() app.Updater {
+	dir, err := mygo.App.Path(mygo.PathCache)
+	if err != nil || mygo.IsDev() {
+		return nil
+	}
+	if u := update.New(mygo.App.Version(), filepath.Join(dir, "updates")); u != nil {
+		return u
+	}
+	return nil
 }
 
 // storage is where the data of this copy may move, nil where it cannot;

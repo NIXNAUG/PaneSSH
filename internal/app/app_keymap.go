@@ -101,9 +101,7 @@ func (a *App) selectTabNumber(n int) {
 	if i < 0 {
 		return
 	}
-	a.ws.Active = i
-	a.page = pageWorkspace
-	a.focusReq = a.ws.Tabs[i].Focused().ID
+	a.selectTab(a.ws.Tabs[i])
 }
 
 // actionScope is where an action's shortcut acts.

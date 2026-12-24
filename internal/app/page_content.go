@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strconv"
+
 	"github.com/egoist/mygo/ui"
 	"panessh/internal/data/assets"
 	"panessh/internal/data/layout"
@@ -18,7 +20,7 @@ import (
 // mainPane is the pane the top bar alone is the header of: the only
 // terminal of tab t, whatever of the files, the assistant and the tool
 // panes is beside it, or the files in a tab without one; nil for a tab with
-// more terminals, whose panes have headers of their own.
+// more of them, or of files, whose panes have headers of their own.
 func (a *App) mainPane(t *layout.Tab) (*layout.Node, *conn) {
 	if t == nil {
 		return nil, nil
@@ -28,6 +30,9 @@ func (a *App) mainPane(t *layout.Tab) (*layout.Node, *conn) {
 		switch k := p.Item.Kind; {
 		case k == layout.AI || isTool(k):
 		case k == layout.Files:
+			if files != nil {
+				return nil, nil
+			}
 			files = p
 		case main != nil:
 			return nil, nil
@@ -45,7 +50,7 @@ func (a *App) mainPane(t *layout.Tab) (*layout.Node, *conn) {
 }
 
 // barPane is the pane of tab t the top bar names and works on: its main
-// one, or of several terminals the one used last.
+// one, or of several terminals, or files, the one used last.
 func (a *App) barPane(t *layout.Tab) (*layout.Node, *conn) {
 	if n, cn := a.mainPane(t); cn != nil {
 		return n, cn
@@ -53,7 +58,19 @@ func (a *App) barPane(t *layout.Tab) (*layout.Node, *conn) {
 	if n := a.sideAnchor(t); n != nil {
 		return n, a.conns[n.Item.ID]
 	}
-	return nil, nil
+	if t == nil {
+		return nil, nil
+	}
+	var files *layout.Node
+	for _, p := range t.Panes() {
+		if p.Item.Kind == layout.Files && (files == nil || p.ID == t.Focus) {
+			files = p
+		}
+	}
+	if files == nil {
+		return nil, nil
+	}
+	return files, a.conns[files.Item.ID]
 }
 
 // shellContentView is the workspace content opened from the dashboard: the
@@ -63,11 +80,21 @@ func (a *App) shellContentView(c *ui.Context, m locales.Messages, tok theme.Toke
 	if t == nil {
 		return
 	}
+	a.tabStrip(c, m, tok)
 	if cn := a.chatConn(); cn != nil {
 		a.chatPage(c, m, tok, t, cn)
 		return
 	}
 	a.terminalPage(c, m, tok)
+}
+
+// numbered is label, the name of terminal cn's server, with the terminal's
+// number from the second one there on.
+func (cn *conn) numbered(label string) string {
+	if cn.kind == layout.Terminal && cn.termNo > 1 {
+		label += " " + strconv.Itoa(cn.termNo)
+	}
+	return label
 }
 
 // paneTitle names pane cn of server h: by the tmux session a terminal is
@@ -77,6 +104,8 @@ func (a *App) paneTitle(cn *conn, h assets.Host) (title, sub string, tmux bool) 
 	mark := cn.tmuxMark()
 	if mark != nil && mark.name != "" {
 		title, sub = a.pv(mark.name), title+" · "+sub
+	} else {
+		title = cn.numbered(title)
 	}
 	return title, sub, mark != nil
 }
@@ -128,9 +157,12 @@ func (a *App) contentBarTrail(c *ui.Context, m locales.Messages, tok theme.Token
 		}
 		return kit.LabelButtonEl(c, tok, key, ic, label, name, on)
 	}
+	main, _ := a.mainPane(t)
 	if cn.kind == layout.Files {
-		a.uploadButton(c, m, cn, button)
-	} else if remoteOnly(cn) {
+		if main != nil { // of several, each has its own
+			a.uploadButton(c, m, cn, button)
+		}
+	} else if remoteOnly(cn) && t.Count(layout.Files) < 2 {
 		files := a.tabPane(t, layout.Files)
 		on, name := files != nil && files.host.ID == cn.host.ID, m.OpenFilesHere()
 		if on {
@@ -149,8 +181,10 @@ func (a *App) contentBarTrail(c *ui.Context, m locales.Messages, tok theme.Token
 		t.Focus = n.ID
 		a.ToggleAI()
 	}
-	acts := a.paneActions(c, t, n, cn, m)
+	a.DropDown(c, "shell:split", button("shell:split", icons.SplitRight, m.SplitPanes(), m.SplitPanes(), len(t.Panes()) > 1 && t.Tiled), false, func() []kit.MenuEntry { return a.splitEntries(t, n, cn, m) })
+	var acts []kit.BarAction // the files have theirs over the rows
 	if cn.kind == layout.Terminal {
+		acts = a.paneActions(c, t, n, cn, m)
 		finding := a.finding && t.Focus == n.ID
 		acts = append(acts, kit.BarAction{Key: "find", Button: kit.IconButton{Icon: icons.Search, Label: m.Find(), Active: finding}, Do: func() {
 			t.Focus = n.ID
@@ -170,12 +204,15 @@ func (a *App) contentBarTrail(c *ui.Context, m locales.Messages, tok theme.Token
 // the folder it shows.
 func (a *App) uploadButton(c *ui.Context, m locales.Messages, cn *conn, button func(key string, ic *icons.Icon, label, name string, on bool) ui.Element) {
 	off := cn.fs.remote.client == nil
-	a.DropDown(c, "shell:upload", button("shell:upload", icons.Upload, m.Upload(), m.Upload(), true), off, func() []kit.MenuEntry {
-		return []kit.MenuEntry{
-			{Icon: icons.Upload, Label: m.UploadFiles(), Disabled: a.p.PickFiles == nil, Do: func() { a.pickUpload(cn, cn.fs.remote.dir, false, m) }},
-			{Icon: icons.UploadFolder, Label: m.UploadFolder(), Disabled: a.p.PickFolder == nil, Do: func() { a.pickUpload(cn, cn.fs.remote.dir, true, m) }},
-		}
-	})
+	a.DropDown(c, "shell:upload", button("shell:upload", icons.Upload, m.Upload(), m.Upload(), true), off, func() []kit.MenuEntry { return a.uploadEntries(cn, m) })
+}
+
+// uploadEntries are what uploads to the folder files pane cn shows.
+func (a *App) uploadEntries(cn *conn, m locales.Messages) []kit.MenuEntry {
+	return []kit.MenuEntry{
+		{Icon: icons.Upload, Label: m.UploadFiles(), Disabled: a.p.PickFiles == nil, Do: func() { a.pickUpload(cn, cn.fs.remote.dir, false, m) }},
+		{Icon: icons.UploadFolder, Label: m.UploadFolder(), Disabled: a.p.PickFolder == nil, Do: func() { a.pickUpload(cn, cn.fs.remote.dir, true, m) }},
+	}
 }
 
 // contentEntries are the menu at the end of the top bar over pane n.
@@ -193,15 +230,9 @@ func (a *App) contentEntries(t *layout.Tab, n *layout.Node, cn *conn, m locales.
 		})
 	}
 	noSSH := isLocal(cn.host.ID)
-	out := []kit.MenuEntry{{Icon: icons.Terminal, Label: m.OpenInNewTab(), Do: func() { a.Connect(cn.host.ID, openAt{}) }}}
-	if cn.kind == layout.Files {
-		out = append(out, kit.MenuEntry{Icon: icons.SplitRight, Label: m.OpenTerminalBeside(), Do: func() { a.Connect(cn.host.ID, openAt{pane: n.ID, edge: layout.Right}) }})
-	} else {
-		out = append(out,
-			a.bound(actSplitRight, kit.MenuEntry{Icon: icons.SplitRight, Label: m.SplitRight(), Do: focus(func() { a.SplitFocused(layout.Right) })}),
-			a.bound(actSplitDown, kit.MenuEntry{Icon: icons.SplitDown, Label: m.SplitDown(), Do: focus(func() { a.SplitFocused(layout.Bottom) })}),
-			kit.MenuSep,
-			kit.MenuEntry{Icon: icons.Tmux, Label: m.TmuxManager(), Disabled: noSSH, Do: tool(layout.Tmux)})
+	var out []kit.MenuEntry
+	if cn.kind == layout.Terminal {
+		out = append(out, kit.MenuEntry{Icon: icons.Tmux, Label: m.TmuxManager(), Disabled: noSSH, Do: tool(layout.Tmux)})
 	}
 	return append(out,
 		kit.MenuEntry{Icon: icons.Monitor, Label: m.SystemMonitor(), Disabled: noSSH, Do: tool(layout.Monitor)},

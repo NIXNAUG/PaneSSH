@@ -35,8 +35,8 @@ type IconButton struct {
 	Danger bool
 	// Prominent keeps the accent (or danger tint) visible at rest.
 	Prominent bool
-	// Size is the icon's size; 0 is 20. Small is 18, for dense rows, Tiny
-	// 16, for pane headers and the files toolbar.
+	// Size is the icon's size; 0 is 22. Small is 20, for pane headers, the
+	// files toolbar and rows, Tiny 18, for a field or a tab.
 	Size float32
 	// Badge is a count shown on the button's corner, as transfers to go;
 	// "" shows none. BadgeDanger draws it red, for failures.
@@ -46,18 +46,14 @@ type IconButton struct {
 	Dot bool
 }
 
-// metrics are the size of b's icon and the padding round it: 28 DIPs
-// round for the 16 icon, 24 for the small one, 20 for the tiny one, a
-// circle.
+// metrics are the size of b's icon and the padding round it: a circle 34
+// DIPs wide, 32 for the small one, 28 for the tiny one.
 func (b IconButton) metrics() (size, pad float32) {
 	size = b.Size
 	if size == 0 {
-		size = 20
+		size = 22
 	}
-	switch {
-	case size <= Tiny:
-		return size, 4
-	case size <= Small:
+	if size <= Tiny {
 		return size, 5
 	}
 	return size, 6
@@ -143,11 +139,11 @@ func (b IconButton) Clicked(c *ui.Context, key string) bool {
 	return el.Clicked() && !b.Disabled
 }
 
-// Small is the icon size of IconButtons in dense rows (tabs, sidebar
-// rows), Tiny in the slimmest (pane headers, the files toolbar).
+// Small is the icon size of IconButtons in pane headers, the files toolbar
+// and rows, Tiny in what is slimmer still (a field, a tab).
 const (
-	Small = 18
-	Tiny  = 16
+	Small = 20
+	Tiny  = 18
 )
 
 // ClickIcon is the common case: an icon and its label.

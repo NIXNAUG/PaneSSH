@@ -1125,8 +1125,8 @@ func (a *App) fileTable(c *ui.Context, cn *conn, remote bool, m locales.Messages
 	es, list := sd.entries, &sd.list
 	list.Key = func(i int) any { return es[i].Name }
 	list.Label = func(i int) string { return es[i].Name }
-	// The rows are dense, in the Footnote size, so that a pane shows many,
-	// both as large as the files zoom says, and the columns as wide.
+	// The rows are dense, so that a pane shows many, and as large as the
+	// files zoom says, and the columns as wide.
 	zoom := a.settings.FilesScale()
 	ids := tableColumns(sd.width, zoom, list.Columns.Widths, sd.cols, remote)
 	sd.cols = ids
@@ -1181,8 +1181,8 @@ func (a *App) fileTable(c *ui.Context, cn *conn, remote bool, m locales.Messages
 			switch ids[col] {
 			case colName:
 				ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-					name := ui.Row(c).Gap(6).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-						fileImage(c, entryIcon(e), 14*zoom)
+					name := ui.Row(c).Gap(theme.Space(2) * zoom).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
+						fileImage(c, entryIcon(e), rowIcon*zoom)
 						ui.Text(c, e.Name).SingleLine().Shrink(1)
 					})
 					nb := name.Bounds()
@@ -1282,15 +1282,18 @@ const (
 	colPerm     = "perm"
 )
 
+// rowIcon is the size of a file's icon in its row, at 100% zoom.
+const rowIcon = 18
+
 // columnWidths are the widths of a side's columns at 100% zoom, but for
 // the name's, which takes the room they leave: the permissions' fits
 // "rwx (755/ubuntu)", a longer owner's name going into its tooltip.
-var columnWidths = map[string]float32{colSize: 80, colModified: 130, colPerm: 130}
+var columnWidths = map[string]float32{colSize: 84, colModified: 138, colPerm: 148}
 
 const (
 	// nameLeast is how wide the names stay, at 100% zoom, before
 	// another column shows beside them.
-	nameLeast float32 = 120
+	nameLeast float32 = 130
 	// columnSlack is how much of nameLeast a column shown takes before it
 	// goes, so that a width at the edge does not show and hide it in turn.
 	columnSlack float32 = 8
@@ -1470,26 +1473,79 @@ func (a *App) fileKeys(c *ui.Context, cn *conn, remote bool, tb ui.Element, entr
 // icon, the side's name and its actions, as many as fit (actionBar). The
 // folder shows in the breadcrumbs below.
 func (a *App) sideHeader(c *ui.Context, key string, tok theme.Tokens, ic *icons.Icon, title string, acts []kit.BarAction, m locales.Messages) {
-	row := ui.Row(c.Key(key)).Gap(6).Height(24).Padding(0, 2, 0, 4).AlignItems(ui.Center)
-	reserve := 4 + 2 + 18 + 6 + kit.TitleRoom(c, title) + 6
+	row := ui.Row(c.Key(key)).Gap(6).Height(filesBar).Shrink(0).Padding(0, 2, 0, 4).AlignItems(ui.Center)
+	reserve := 4 + 2 + 22 + 6 + kit.TitleRoom(c, title) + 6
 	row.Children(func() {
-		kit.SoftTile(c, ic, tok.Accent, 18)
-		ui.Text(c, title).FontWeight(600).FontSize(theme.Footnote).SingleLine().Shrink(1).MinWidth(0)
+		kit.SoftTile(c, ic, tok.Accent, 22)
+		ui.Text(c, title).FontWeight(600).FontSize(theme.Body).SingleLine().Shrink(1).MinWidth(0)
 		ui.Spacer(c)
 		a.ActionBar(c, key, row.Bounds().W, reserve, 6, acts, nil, m)
 	})
 }
 
-// filesCrumbsMin is the room a files pane's breadcrumbs keep beside the
-// remote side's actions.
-const filesCrumbsMin = 196
+// filesBar is the height of the bars of a files pane, filesPath that of the
+// path in one, and filesCrumbsMin the room the path keeps, with the buttons
+// before it, beside the remote side's actions.
+const (
+	filesBar       = 38
+	filesPath      = 32
+	filesCrumbsMin = 300
+)
+
+// showsLocal reports whether files pane cn shows this computer's files beside
+// the server's: as the settings say, but not where files are beside files.
+func (a *App) showsLocal(cn *conn) bool {
+	if !a.settings.FilesDual {
+		return false
+	}
+	for _, t := range a.allTabs() {
+		if slices.Contains(t.Items(), cn.item()) {
+			return t.Count(layout.Files) < 2
+		}
+	}
+	return true
+}
+
+// remoteActions are the actions on the server's folder: in the header of its
+// side beside this computer's, else in the pane's header, or, without one, in
+// one row with the path.
+func (a *App) remoteActions(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, m locales.Messages) []kit.BarAction {
+	fs := cn.fs
+	l, s := &fs.local, &fs.remote
+	dual := a.showsLocal(cn)
+	var acts []kit.BarAction
+	if s.opening {
+		acts = append(acts, kit.BarAction{Key: "ropening", Show: func() ui.Element { return ui.Spinner(c) }})
+	}
+	picked := s.picked()
+	off := s.client == nil
+	if main, _ := a.mainPane(t); !dual && main != n {
+		// Alone in the shell, the top bar has it with its name.
+		acts = append(acts, kit.BarAction{Key: "rupload", Show: func() ui.Element {
+			return a.MenuButton(c, "rupload:"+strconv.Itoa(cn.id), kit.IconButton{Icon: icons.Upload, Label: m.Upload(), Disabled: off, Size: kit.Small},
+				func() []kit.MenuEntry { return a.uploadEntries(cn, m) })
+		}})
+	}
+	label := m.DownloadSelected()
+	if !dual || l.drivesView {
+		label = m.DownloadTo()
+	}
+	return append(acts,
+		kit.BarAction{Key: "download", Button: kit.IconButton{Icon: icons.Download, Label: label, Disabled: off || len(picked) == 0, Size: kit.Small},
+			Do: func() { a.downloadTo(cn, s.paths(true, picked), m) }},
+		kit.BarAction{Key: "rmkdir", Button: kit.IconButton{Icon: icons.NewFolder, Label: m.RemoteNewFolder(), Disabled: off, Size: kit.Small},
+			Do: func() { fs.ask, fs.askOpen = &nameAsk{kind: askMkdir, remote: true}, true }},
+		kit.BarAction{Key: "rsearch", Button: kit.IconButton{Icon: icons.Search, Label: m.SearchRemoteFiles(), Active: s.search != nil, Toggle: true, Disabled: off, Size: kit.Small},
+			Do: s.toggleSearch},
+		a.hiddenAction("rhidden", true, m))
+}
 
 // filesBody is a files pane below its header: the server's files, with
 // this computer's beside them (stacked when the pane is narrow) while the
 // pane shows both (Settings.FilesDual), then the pane's transfers.
 func (a *App) filesBody(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, width float32, tok theme.Tokens, m locales.Messages) {
 	fs := cn.fs
-	dual := a.settings.FilesDual
+	dual := a.showsLocal(cn)
 	if dual && !fs.local.loaded {
 		a.listLocalFirst(cn)
 	}
@@ -1533,33 +1589,29 @@ func (a *App) filesBody(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, 
 				local.Children(func() {
 					picked := l.picked()
 					a.sideHeader(c, "lhead:"+strconv.Itoa(cn.id), tok, icons.LocalDisk, m.Local(), []kit.BarAction{
-						{Key: "lup", Button: kit.IconButton{Icon: icons.GoUp, Label: m.LocalUp(), Disabled: l.drivesView, Size: kit.Tiny},
-							Do: func() { a.localUp(l) }},
-						{Key: "lrefresh", Button: kit.IconButton{Icon: icons.Refresh, Label: m.LocalRefresh(), Size: kit.Tiny},
-							Do: func() { a.refreshLocal(l) }},
-						{Key: "lsearch", Button: kit.IconButton{Icon: icons.Search, Label: m.SearchLocalFiles(), Active: !l.drivesView && l.search != nil, Toggle: true, Disabled: l.drivesView, Size: kit.Tiny},
+						{Key: "lsearch", Button: kit.IconButton{Icon: icons.Search, Label: m.SearchLocalFiles(), Active: !l.drivesView && l.search != nil, Toggle: true, Disabled: l.drivesView, Size: kit.Small},
 							Do: func() {
 								if !l.drivesView {
 									l.toggleSearch()
 								}
 							}},
 						a.hiddenAction("lhidden", false, m),
-						{Key: "compare", Button: kit.IconButton{Icon: icons.Forward, Label: m.CompareDirs(), Disabled: !a.canCompare(cn), Size: kit.Tiny},
+						{Key: "compare", Button: kit.IconButton{Icon: icons.Forward, Label: m.CompareDirs(), Disabled: !a.canCompare(cn), Size: kit.Small},
 							Do: func() { a.compareDirs(cn) }},
-						{Key: "lmkdir", Button: kit.IconButton{Icon: icons.NewFolder, Label: m.LocalNewFolder(), Disabled: l.drivesView, Size: kit.Tiny},
+						{Key: "lmkdir", Button: kit.IconButton{Icon: icons.NewFolder, Label: m.LocalNewFolder(), Disabled: l.drivesView, Size: kit.Small},
 							Do: func() {
 								if !l.drivesView {
 									fs.ask, fs.askOpen = &nameAsk{kind: askMkdir}, true
 								}
 							}},
-						{Key: "upload", Button: kit.IconButton{Icon: icons.Upload, Label: m.UploadSelected(), Disabled: s.client == nil || l.drivesView || len(picked) == 0, Size: kit.Tiny},
+						{Key: "upload", Button: kit.IconButton{Icon: icons.Upload, Label: m.UploadSelected(), Disabled: s.client == nil || l.drivesView || len(picked) == 0, Size: kit.Small},
 							Do: func() {
 								if !l.drivesView {
 									a.Upload(cn, l.paths(false, picked), s.dir)
 								}
 							}},
 					}, m)
-					a.crumbsBar(c, cn, false, tok, m)
+					ui.Row(c.Key("lbar")).FillWidth().Shrink(0).Children(func() { a.pathBar(c, cn, false, tok, m) })
 					switch {
 					case l.drivesView:
 						a.driveTable(c, cn, m, tok)
@@ -1588,61 +1640,27 @@ func (a *App) filesBody(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, 
 				}
 			})
 		}
-		// remoteActions are the remote side's actions: in its header
-		// beside the local side, else in one row with its breadcrumbs.
-		remoteActions := func() []kit.BarAction {
-			var acts []kit.BarAction
-			if s.opening {
-				acts = append(acts, kit.BarAction{Key: "ropening", Show: func() ui.Element { return ui.Spinner(c) }})
-			}
-			picked := s.picked()
-			off := s.client == nil
-			acts = append(acts,
-				kit.BarAction{Key: "rup", Button: kit.IconButton{Icon: icons.GoUp, Label: m.RemoteUp(), Disabled: off, Size: kit.Tiny}, Do: func() {
-					if s.dir != "" {
-						a.listRemote(s, sftpsvc.RemoteParent(s.dir))
-					}
-				}},
-				kit.BarAction{Key: "rrefresh", Button: kit.IconButton{Icon: icons.Refresh, Label: m.RemoteRefresh(), Disabled: off, Size: kit.Tiny},
-					Do: func() { a.listAgain(cn, true) }},
-				kit.BarAction{Key: "rsearch", Button: kit.IconButton{Icon: icons.Search, Label: m.SearchRemoteFiles(), Active: s.search != nil, Toggle: true, Disabled: off, Size: kit.Tiny},
-					Do: s.toggleSearch},
-				a.hiddenAction("rhidden", true, m),
-				kit.BarAction{Key: "rmkdir", Button: kit.IconButton{Icon: icons.NewFolder, Label: m.RemoteNewFolder(), Disabled: off, Size: kit.Tiny},
-					Do: func() { fs.ask, fs.askOpen = &nameAsk{kind: askMkdir, remote: true}, true }})
-			if main, _ := a.mainPane(t); !dual && main != n {
-				// Alone in the shell, its header has them with their names.
-				acts = append(acts,
-					kit.BarAction{Key: "rupfiles", Button: kit.IconButton{Icon: icons.Upload, Label: m.UploadFiles(), Disabled: off || a.p.PickFiles == nil, Size: kit.Tiny},
-						Do: func() { a.pickUpload(cn, s.dir, false, m) }},
-					kit.BarAction{Key: "rupfolder", Button: kit.IconButton{Icon: icons.UploadFolder, Label: m.UploadFolder(), Disabled: off || a.p.PickFolder == nil, Size: kit.Tiny},
-						Do: func() { a.pickUpload(cn, s.dir, true, m) }})
-			}
-			label := m.DownloadSelected()
-			if !dual || l.drivesView {
-				label = m.DownloadTo()
-			}
-			return append(acts, kit.BarAction{Key: "download", Button: kit.IconButton{Icon: icons.Download, Label: label, Disabled: off || len(picked) == 0, Size: kit.Tiny},
-				Do: func() { a.downloadTo(cn, s.paths(true, picked), m) }})
-		}
 		remotePane := func() {
 			ui.Box(c.Key("rpad")).Fill().Padding(gap(false)).Children(func() {
 				remote := sideCard("remote").ObserveInput(func(ui.InputEvent) { fs.localActive = false })
 				remote.Children(func() {
+					// Without a header of its own, the pane has here what one holds.
+					acts := a.remoteActions(c, t, n, cn, m)
+					main, _ := a.mainPane(t)
+					if main == n {
+						acts = append(acts, a.paneActions(c, t, n, cn, m)...)
+					}
 					if dual {
-						a.sideHeader(c, "rhead:"+strconv.Itoa(cn.id), tok, icons.Host, m.Remote(), remoteActions(), m)
+						a.sideHeader(c, "rhead:"+strconv.Itoa(cn.id), tok, icons.Host, m.Remote(), acts, m)
 					} else {
-						// The breadcrumbs keep room for a few folders.
-						bar := ui.Row(c.Key("rbar")).Gap(2).MinHeight(24).Shrink(0).FillWidth().AlignItems(ui.Center)
+						// Its header, when it has one, holds the actions, and the
+						// path the row; the path keeps room for a few folders.
+						bar := ui.Row(c.Key("rbar")).Gap(theme.Space(1)).MinHeight(filesBar).Shrink(0).FillWidth().AlignItems(ui.Center)
 						bar.Children(func() {
-							ui.Row(c.Key("rcrumbsbox")).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-								if s.client != nil {
-									a.crumbsBar(c, cn, true, tok, m)
-								}
-							})
-							reserve := float32(filesCrumbsMin + 2)
-
-							a.ActionBar(c, "rbar:"+strconv.Itoa(cn.id), bar.Bounds().W, reserve, 2, remoteActions(), nil, m)
+							a.pathBar(c, cn, true, tok, m)
+							if main == n {
+								a.ActionBar(c, "rbar:"+strconv.Itoa(cn.id), bar.Bounds().W, filesCrumbsMin+theme.Space(1), theme.Space(0.5), acts, nil, m)
+							}
 						})
 					}
 					if s.client == nil {
@@ -1668,7 +1686,7 @@ func (a *App) filesBody(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, 
 						return
 					}
 					if dual {
-						a.crumbsBar(c, cn, true, tok, m)
+						ui.Row(c.Key("rbar")).FillWidth().Shrink(0).Children(func() { a.pathBar(c, cn, true, tok, m) })
 					}
 					if s.search != nil {
 						a.searchView(c, cn, true, tok, m)
@@ -1802,7 +1820,7 @@ func (a *App) toggleHiddenHere() {
 	if a.page != pageWorkspace || cn == nil || cn.kind != layout.Files || cn.fs == nil {
 		return
 	}
-	remote := !(a.settings.FilesDual && cn.fs.localActive)
+	remote := !(a.showsLocal(cn) && cn.fs.localActive)
 	a.toggleHidden(remote)
 	shown := a.showsHidden(remote)
 	a.toast(func(m locales.Messages) ui.Toast {
@@ -1830,7 +1848,7 @@ func hiddenLabel(m locales.Messages, remote bool) string {
 // hiddenAction is the button of a files pane's remote, or local, side for
 // its hidden files (toggleHidden).
 func (a *App) hiddenAction(key string, remote bool, m locales.Messages) kit.BarAction {
-	return kit.BarAction{Key: key, Button: kit.IconButton{Icon: icons.ShowHidden, Label: hiddenLabel(m, remote), Active: a.showsHidden(remote), Toggle: true, Size: kit.Tiny},
+	return kit.BarAction{Key: key, Button: kit.IconButton{Icon: icons.ShowHidden, Label: hiddenLabel(m, remote), Active: a.showsHidden(remote), Toggle: true, Size: kit.Small},
 		Do: func() { a.toggleHidden(remote) }}
 }
 
@@ -1873,7 +1891,7 @@ func (a *App) downloadTo(cn *conn, paths []string, m locales.Messages) {
 	if len(paths) == 0 {
 		return
 	}
-	if a.settings.FilesDual && !cn.fs.local.drivesView && cn.fs.local.dir != "" {
+	if a.showsLocal(cn) && !cn.fs.local.drivesView && cn.fs.local.dir != "" {
 		a.Download(cn, paths, cn.fs.local.dir)
 		return
 	}

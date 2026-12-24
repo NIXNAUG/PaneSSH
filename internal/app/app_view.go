@@ -131,4 +131,5 @@ func (a *App) frameView(c *ui.Context, w *winState) {
 	a.costView(c, m)
 	a.unlockModal(c, m, tok)
 	a.masterPasswordView(c, m)
+	a.updateSheet(c, m)
 }

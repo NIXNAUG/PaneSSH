@@ -259,6 +259,8 @@ func (a *App) settleSide(c, old *conn) {
 	case c == nil:
 	case old != nil:
 		a.replaceSide(c, old)
+	case a.tiledTab(c) != nil:
+		a.tileTab(a.tiledTab(c))
 	default:
 		a.fitRow(c)
 	}
@@ -549,7 +551,7 @@ func (a *App) toolPaneView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.
 	title := a.connLabel(cn)
 	a.paneHead(c, cn, m, func() {
 		kit.SoftTile(c, kindIcon(cn.kind, true), tok.Accent, paneHeadIcon)
-		ui.Text(c, title).FontWeight(600).FontSize(theme.Footnote).SingleLine().Shrink(1).MinWidth(0)
+		ui.Text(c, title).FontWeight(600).FontSize(theme.Body).SingleLine().Shrink(1).MinWidth(0)
 	}, paneHeadIcon+8+kit.TitleRoom(c, title), nil, nil)
 	ui.Box(c).Height(1).Shrink(0).FillWidth().Background(tok.Line)
 	ui.Column(c.Key("body")).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {

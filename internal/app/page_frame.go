@@ -27,9 +27,10 @@ import (
 //
 //	page_frame.go            the frame, the top bar, navigation
 //	page_content.go       the workspace content and its part of the top bar
+//	page_tabs.go       the tabs, and opening several terminals or files
 //	page_parts.go         what the pages are built of: groups, rows, rings, badges
 //	page_metrics.go    the metrics page and its cards
-//	page_terminals.go  the active sessions and the servers
+//	page_terminals.go  the sessions of all the servers, and choosing one
 //	page_server.go     a server's page: its tmux sessions, live
 //	page_files.go      the files page and this computer's files
 //	page_more.go       the More page, and the servers to edit
@@ -87,6 +88,10 @@ const (
 	shellViewLocal                    // this computer's files
 )
 
+// barTrailMin is the least width of the end of the top bar over a list: a
+// round button, its search and the window's buttons.
+const barTrailMin = 290
+
 // shellBarHeight is the height of the shell's top bar, shellIcon the size
 // of its buttons' icons.
 const (
@@ -102,7 +107,7 @@ func (a *App) shellGo(tab int) {
 		a.focusReq = 0
 	}
 	a.prefSearch.query = ""
-	w.shellTab, w.shellView, w.shellHost, w.shellSearch = tab, shellViewPage, "", ""
+	w.shellTab, w.shellView, w.shellHost, w.shellSearch, w.fromMetrics = tab, shellViewPage, "", "", false
 	if w == a.main && !a.settings.ForgetPage && a.settings.LastPage != tab {
 		s := a.settings
 		s.LastPage = tab
@@ -131,6 +136,12 @@ func (a *App) shellBack() {
 			return
 		}
 	}
+	if w.shellView == shellViewServer {
+		w.lastServer = ""
+		if w.fromMetrics {
+			w.shellTab, w.fromMetrics = shellMetricsTab, false
+		}
+	}
 	w.shellView, w.shellHost = shellViewPage, ""
 }
 
@@ -145,7 +156,7 @@ func (a *App) shellOpenServer(id string) {
 		return
 	}
 	w := a.winState
-	w.shellTab, w.shellView, w.shellHost = shellTerminalsTab, shellViewServer, id
+	w.shellTab, w.shellView, w.shellHost, w.lastServer = shellTerminalsTab, shellViewServer, id, id
 	a.openWatch(id)
 }
 
@@ -227,13 +238,35 @@ func (a *App) shellTitleBar(c *ui.Context, m locales.Messages, tok theme.Tokens,
 	row.Children(func() {
 		// The two sides share the room left evenly, which keeps the pages in
 		// the middle while there is some.
-		ui.Row(c.Key("shellbarlead")).Grow(1).Shrink(1).Basis(0).MinWidth(0).AlignItems(ui.Center).Gap(theme.Space(2)).Children(func() {
+		lead := ui.Row(c.Key("shellbarlead")).Grow(1).Shrink(1).Basis(0).MinWidth(0).AlignItems(ui.Center).Gap(theme.Space(2))
+		lead.Children(func() {
 			a.shellBarLead(c, m, tok)
+			w := a.winState
+			if a.shellFormOpen() || w.shellView == shellViewContent && !a.inSettings() {
+				return // no room
+			}
+			servers := !a.inSettings() && w.shellTab == shellTerminalsTab && a.manyServers()
+			if servers {
+				lead.MinWidth(serverTabsMin) // the search gives way
+				a.serverTabs(c, m, tok, w.shellHost)
+			}
+			a.updatePill(c, m, tok, servers)
 		})
 		a.shellNav(c, m, tok)
-		ui.Row(c.Key("shellbartrail")).Grow(1).Shrink(1).Basis(0).AlignItems(ui.Center).Justify(ui.End).Gap(theme.Space(2)).Children(func() {
-			a.shellBarTrail(c, m, tok, row.Bounds().W)
-			a.windowButtons(c, m, tok)
+		// The end keeps what its buttons need, for the window's own to stay
+		// in the window; the pages give way to them.
+		trail := ui.Row(c.Key("shellbartrail")).Grow(1).Shrink(1).Basis(0).AlignItems(ui.Center).Justify(ui.End)
+		trail.Children(func() {
+			in := ui.Row(c.Key("in")).Shrink(1).MinWidth(0).AlignItems(ui.Center).Gap(theme.Space(2)).Children(func() {
+				a.shellBarTrail(c, m, tok, row.Bounds().W)
+				a.windowButtons(c, m, tok)
+			})
+			if a.winState.shellView == shellViewContent && !a.inSettings() && !a.shellFormOpen() {
+				in.Shrink(0)
+				trail.MinWidth(in.Bounds().W)
+			} else {
+				trail.MinWidth(barTrailMin) // the search shrinks to it
+			}
 		})
 	})
 }
@@ -255,7 +288,7 @@ func (a *App) shellBarLead(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 		}
 		return
 	}
-	if w.shellView != shellViewPage {
+	if w.shellView != shellViewPage && (w.shellView != shellViewServer || w.fromMetrics || a.manyServers()) {
 		if kit.RoundButton(c, tok, "shell:back", icons.Previous, m.ShellBack(), false) {
 			a.shellBack()
 			c.Invalidate()
@@ -320,6 +353,9 @@ func (a *App) shellBarTrail(c *ui.Context, m locales.Messages, tok theme.Tokens,
 		}
 		return
 	case w.shellView == shellViewServer:
+		if kit.RoundButton(c, tok, "shell:termsettings", icons.Settings, m.ShellTerminalSettings(), true) {
+			a.openSettings(prefTerminal)
+		}
 		return
 	case w.shellView == shellViewLocal:
 		a.shellSearchField(c, m, tok, m.SearchLocalFiles())
@@ -365,7 +401,7 @@ func (a *App) shellNav(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 				if a.shellFormOpen() {
 					a.editing = false
 				}
-				a.shellGo(i)
+				a.shellNavGo(i)
 				c.Invalidate()
 			}
 		}
@@ -397,7 +433,7 @@ func (a *App) shellSearchField(c *ui.Context, m locales.Messages, tok theme.Toke
 // it. It returns the field.
 func barSearch(c *ui.Context, m locales.Messages, tok theme.Tokens, key string, q *string, placeholder string) ui.Element {
 	var in ui.Element
-	kit.Glass(ui.Row(c.Key(key)).Width(220).MinWidth(120).Shrink(1).Height(kit.BarButton).Padding(0, theme.Space(1), 0, theme.Space(3)).
+	kit.Glass(ui.Row(c.Key(key)).Width(220).MinWidth(100).Shrink(1).Height(kit.BarButton).Padding(0, theme.Space(1), 0, theme.Space(3)).
 		Gap(theme.Space(2)).AlignItems(ui.Center).Radius(theme.Capsule), tok).Children(func() {
 		ui.Icon(c, icons.Search.SVG).Size(18, 18).Shrink(0).TextColor(tok.Text)
 		in = ui.TextInputBase(c.Key("q"), q).Placeholder(placeholder).Label(placeholder).
@@ -449,7 +485,11 @@ func (a *App) shellHostLabel(h assets.Host) string { return a.pv(h.Label()) }
 // shellHosts are the servers the pages list, those of the search, the
 // favorites first, in the order chosen.
 func (a *App) shellHosts() []assets.Host {
-	q := strings.ToLower(strings.TrimSpace(a.winState.shellSearch))
+	return a.sortedHosts(strings.ToLower(strings.TrimSpace(a.winState.shellSearch)))
+}
+
+// sortedHosts are the servers matching the lowercase query q, all for "".
+func (a *App) sortedHosts(q string) []assets.Host {
 	var out []assets.Host
 	for _, h := range a.store.List() {
 		if q == "" || matchesHost(h, q) {
@@ -507,16 +547,12 @@ func (a *App) shellOpenLocalTerminal() {
 	}
 }
 
-// shellOpenFiles shows the files of server hostID, in the pane open on
-// them or a new one.
+// shellOpenFiles shows the files of server hostID, in the tab open on them
+// (filesPaneOf) or a new one.
 func (a *App) shellOpenFiles(hostID string) {
-	for _, w := range a.wins {
-		for _, it := range w.ws.Items() {
-			if cn := a.conns[it.ID]; cn != nil && cn.kind == layout.Files && cn.host.ID == hostID && w == a.winState {
-				a.showPane(cn)
-				return
-			}
-		}
+	if cn := a.filesPaneOf(hostID); cn != nil {
+		a.showPane(cn)
+		return
 	}
 	if _, err := a.OpenFiles(hostID, openAt{}); err != nil {
 		a.shellError(err)

@@ -37,18 +37,27 @@ type winState struct {
 	// page is what the window shows; only the main one shows the settings.
 	page page
 	// The dashboard shell (see page_frame.go): the page chosen, what shows in
-	// its place, the server whose page is open or under the content, the
-	// filter of the search field, and whether the list of active sessions
-	// is folded.
+	// its place, the server whose page is open or under the content, and the
+	// filter of the search field.
 	shellTab  int
 	shellView shellView
 	shellHost string
+	// lastServer is the server whose page the window showed last, which the
+	// Terminal tab opens again, and fromMetrics whether the page was opened
+	// from the metrics, where Back leads then.
+	lastServer  string
+	fromMetrics bool
+	// stripTab is the tab the strip last brought into view.
+	stripTab int
+	// tabNames are the servers last in the top bar (serverTabs), and
+	// tabsWidth how wide they are, 0 until drawn.
+	tabNames  string
+	tabsWidth float32
 	// soleShown is set once the page of the only server was opened by itself.
 	soleShown   bool
 	shellSearch string
 	// searchFocus gives the keys to that search's field at the next frame
 	searchFocus bool
-	shellFolded bool
 	// The local files page: its folder, and what was read of it.
 	shellLocalDir      string
 	shellLocalCacheDir string

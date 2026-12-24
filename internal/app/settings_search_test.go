@@ -123,7 +123,8 @@ func TestSettingsIndexCoversPages(t *testing.T) {
 	for _, l := range []string{m.DefaultShell(), m.FieldPort(), m.ApiAddress(), m.McpToken(), m.McpAddress(), m.McpSessions(),
 		m.AiReviewStrictness(), m.AiReviewWith(), m.AiReviewKind(), m.AiReviewModelName(), m.BackgroundFit(),
 		m.OpenAtLogin(), m.LoginShowWindow(), m.MaterialSection(), m.MaterialChrome(), m.MaterialContent(),
-		m.AntiIdleSeconds(), m.AntiIdleSend(), m.AntiIdleWhen(), m.AiProvidersSection(), m.StorageLocation()} {
+		m.AntiIdleSeconds(), m.AntiIdleSend(), m.AntiIdleWhen(), m.AiProvidersSection(), m.StorageLocation(),
+		m.Updates(), m.UpdateCheck(), m.UpdateHow()} {
 		conditional[l] = true
 	}
 

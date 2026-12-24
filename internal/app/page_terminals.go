@@ -20,11 +20,12 @@ import (
 	"panessh/locales"
 )
 
-// The terminals page: what runs, then where. The active sessions are the
-// terminals open here and every tmux session of the servers connected,
-// open or not, each a click from its terminal; the servers follow.
+// The terminals page: a server's page (page_server.go), or all the servers
+// one after the other. The active sessions are the terminals open here and
+// every tmux session of the servers connected, open or not, each a card a
+// click from its terminal.
 
-// liveSession is a row of the active sessions: an open terminal (cn), a
+// liveSession is an active session: an open terminal (cn), a
 // tmux session (s) of server h, or both when the terminal is in it.
 type liveSession struct {
 	h   assets.Host
@@ -93,66 +94,197 @@ func (a *App) liveName(s liveSession) string {
 	return s.h.Label()
 }
 
+// navServer is the server whose page the Terminal tab opens: last, the one
+// shown last, while it is still saved, else the only remote server; "" for
+// the page of them all.
+func (a *App) navServer(last string) string {
+	if a.settings.SkipSessionPicker {
+		return ""
+	}
+	if h, ok := a.host(last); ok && !isLocal(h.ID) {
+		return h.ID
+	}
+	only := ""
+	for _, h := range a.store.List() {
+		if isLocal(h.ID) {
+			continue
+		}
+		if only != "" {
+			return ""
+		}
+		only = h.ID
+	}
+	return only
+}
+
+// shellNavGo is a click on page tab of the top bar. The Terminal tab shows a
+// server's page, the same a card of the metrics opens.
+func (a *App) shellNavGo(tab int) {
+	last := a.winState.lastServer
+	a.shellGo(tab)
+	if tab != shellTerminalsTab {
+		return
+	}
+	if id := a.navServer(last); id != "" {
+		a.shellOpenServer(id)
+	}
+}
+
+// manyServers reports whether the page of all the servers has more than the
+// page of its only server.
+func (a *App) manyServers() bool {
+	hosts := a.store.List()
+	if len(hosts) != 1 {
+		return true
+	}
+	for _, s := range a.liveSessions("") {
+		if s.h.ID != hosts[0].ID {
+			return true
+		}
+	}
+	return false
+}
+
+// serverTabsMin is the least width of the start of the top bar with the
+// servers in it: the round button, their menu and an update.
+const serverTabsMin = 230
+
+// serverTabs are the servers in the top bar over the page of one, cur, or of
+// all of them, "": each a click from its page while they fit there, else a
+// menu of them.
+func (a *App) serverTabs(c *ui.Context, m locales.Messages, tok theme.Tokens, cur string) {
+	var hosts []assets.Host
+	names := m.ShellAllServers()
+	for _, h := range a.sortedHosts("") {
+		if !isLocal(h.ID) {
+			hosts = append(hosts, h)
+			names += "\n" + a.shellHostLabel(h)
+		}
+	}
+	w := a.winState
+	chip := func(key, label string, on bool, lead func(fg ui.Color), more *icons.Icon) ui.Element {
+		b := ui.ButtonBase(c.Key("servertab:"+key)).Label(label).Height(36).Padding(0, theme.Space(3)).Gap(theme.Space(2)).Shrink(0).
+			Radius(theme.Capsule).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+		fg := tok.Text
+		switch {
+		case on:
+			b.Background(tok.Accent.Alpha(0.2)).Border(1, tok.Accent.Alpha(0.6))
+			fg = tok.Accent
+		case b.Pressed():
+			b.Background(tok.SurfacePressed).Border(1, tok.Line)
+		case b.Hovered():
+			b.Background(tok.SurfaceHover).Border(1, tok.Line)
+		default:
+			b.Background(tok.Inset).Border(1, tok.Inset)
+		}
+		b.Children(func() {
+			lead(fg)
+			ui.Text(c, label).FontSize(theme.Footnote).FontWeight(600).TextColor(fg).SingleLine().MaxWidth(150).Shrink(1).MinWidth(0)
+			if more != nil {
+				ui.Icon(c, more.SVG).Size(16, 16).Shrink(0).TextColor(fg)
+			}
+		})
+		return b
+	}
+	badge := func(h assets.Host) {
+		v := a.viewHost(h)
+		hostBadge(c, tok, h, 22, v.st.State, v.known)
+	}
+	allIcon := func(fg ui.Color) { ui.Icon(c, icons.CardStyle.SVG).Size(17, 17).Shrink(0).TextColor(fg) }
+	openAll := func() {
+		a.shellGo(shellTerminalsTab)
+		w.lastServer = ""
+		c.Invalidate()
+	}
+	open := func(id string) {
+		a.shellOpenServer(id)
+		w.fromMetrics = false
+		c.Invalidate()
+	}
+
+	bar := ui.Row(c.Key("servertabs")).Grow(1).Shrink(1).Basis(0).MinWidth(0).AlignItems(ui.Center)
+	if w.tabNames != names {
+		// Drawn once to see how wide they are.
+		w.tabNames, w.tabsWidth = names, 0
+	}
+	if w.tabsWidth > bar.Bounds().W {
+		bar.Children(func() {
+			label, icon := m.ShellAllServers(), allIcon
+			if h, ok := a.host(cur); ok {
+				label, icon = a.shellHostLabel(h), func(ui.Color) { badge(h) }
+			}
+			b := chip("menu", label, true, icon, icons.Collapse).Shrink(1).MinWidth(0)
+			a.DropDown(c, "servertabs", b, false, func() []kit.MenuEntry {
+				out := []kit.MenuEntry{{Icon: icons.CardStyle, Label: m.ShellAllServers(), Checked: cur == "", Do: openAll}, kit.MenuSep}
+				for _, h := range hosts {
+					out = append(out, kit.MenuEntry{Icon: icons.Host, Label: a.shellHostLabel(h), Checked: cur == h.ID, Do: func() { open(h.ID) }})
+				}
+				return out
+			})
+		})
+		return
+	}
+	bar.Clip().Children(func() {
+		row := ui.Row(c.Key("chips")).Shrink(0).Gap(theme.Space(1.5)).AlignItems(ui.Center).Children(func() {
+			if chip("", m.ShellAllServers(), cur == "", allIcon, nil).Clicked() {
+				openAll()
+			}
+			for _, h := range hosts {
+				b := chip(h.ID, a.shellHostLabel(h), cur == h.ID, func(ui.Color) { badge(h) }, nil)
+				a.ContextMenu(b, func() []kit.MenuEntry { return a.shellHostEntries(m, h) })
+				if b.Clicked() {
+					open(h.ID)
+				}
+			}
+		})
+		if width := row.Bounds().W; width > 0 {
+			w.tabsWidth = width
+		} else {
+			c.AnimationFrame()
+		}
+	})
+}
+
+// shellTerminalsPage is every server, as its own page shows it: the sessions
+// on it as cards, under its row.
 func (a *App) shellTerminalsPage(c *ui.Context, m locales.Messages, tok theme.Tokens) {
+	if id := a.navServer(""); id != "" && !a.manyServers() {
+		// As the app starts on this page: its only server's says it all.
+		a.winState.shellView, a.winState.shellHost = shellViewServer, id
+		c.Invalidate()
+		return
+	}
 	for _, w := range a.watches {
 		a.peekTmux(c, w)
 	}
-	a.shellPage(c, "shellterminals", m.Terminal(), func() {
-		w := a.winState
-		live, hosts := a.liveSessions(""), a.shellHosts()
-		ui.Column(c).Gap(theme.Space(2.5)).FillWidth().Children(func() {
-			if a.sectionHead(c, m, tok, "live", m.ShellActiveSessions(), nil, tok.Success, len(live), &w.shellFolded) && len(live) == 0 {
-				ui.Text(c.Key("none"), m.ShellNoSessions()).FontSize(theme.Footnote).TextColor(tok.TextMuted).Margin(0, 0, 0, theme.Space(5))
-			}
-			if !w.shellFolded {
-				for _, s := range live {
-					a.liveRow(c, m, tok, s)
+	ui.Column(c.Key("shellterminals")).Fill().MinHeight(0).Children(func() {
+		ui.Scroll(c.Key("shellscroll")).Grow(1).Shrink(1).MinHeight(0).FillWidth().
+			Padding(theme.Space(1), theme.Space(5), theme.Space(6), theme.Space(5)).Children(func() {
+			live, hosts := a.liveSessions(""), a.shellHosts()
+			of := map[string][]liveSession{}
+			for _, s := range live {
+				if of[s.h.ID] == nil && !slices.ContainsFunc(hosts, func(h assets.Host) bool { return h.ID == s.h.ID }) {
+					hosts = append(hosts, s.h) // found by its session, or not saved
 				}
+				of[s.h.ID] = append(of[s.h.ID], s)
 			}
-			ui.Box(c.Key("gap")).Height(theme.Space(2)).Shrink(0)
-			a.sectionHead(c, m, tok, "servers", m.ShellServers(), icons.Host, tok.Accent, len(hosts), nil)
 			if len(hosts) == 0 {
 				a.shellEmptyHosts(c, m, tok)
 				return
 			}
 			a.eachGroup(c, m, tok, hosts, func(g hostGroup) {
 				for _, h := range g.hosts {
-					a.serverRow(c, m, tok, h)
+					ui.Column(c.Key("server:" + h.ID)).FillWidth().Gap(theme.Space(3)).Children(func() {
+						a.serverRow(c, m, tok, h)
+						a.sessionCards(c, m, tok, of[h.ID])
+					})
 				}
 			})
 		})
 	})
 }
 
-// sectionHead names a section of the page, with how many it holds; folded,
-// when set, is turned by the arrow at its end. It reports whether the
-// section shows.
-func (a *App) sectionHead(c *ui.Context, m locales.Messages, tok theme.Tokens, key, title string, ic *icons.Icon, col ui.Color, n int, folded *bool) bool {
-	ui.Row(c.Key("section:"+key)).Height(32).Shrink(0).Padding(0, theme.Space(4), 0, theme.Space(4)).Gap(theme.Space(2)).AlignItems(ui.Center).FillWidth().Children(func() {
-		if ic != nil {
-			ui.Icon(c, ic.SVG).Size(17, 17).Shrink(0).TextColor(col)
-		} else {
-			kit.Dot(c, col)
-		}
-		ui.Text(c, title).FontSize(theme.Title3).FontWeight(600).SingleLine()
-		if n > 0 {
-			kit.CountBadge(c, col, n)
-		}
-		ui.Spacer(c)
-		if folded != nil {
-			arrow, label := icons.Collapse, m.ShellFold()
-			if *folded {
-				arrow, label = icons.Submenu, m.ShellUnfold()
-			}
-			if (kit.IconButton{Icon: arrow, Label: label, Size: kit.Small}).Clicked(c, "fold:"+key) {
-				*folded = !*folded
-			}
-		}
-	})
-	return folded == nil || !*folded
-}
-
-// liveKey is the row's key: its tmux session's, else its terminal's.
+// key is the key of a session's card: its tmux session's, else its terminal's.
 func (s liveSession) key() string {
 	if s.s != nil {
 		return "tmux:" + s.h.ID + ":" + s.s.ID
@@ -160,7 +292,7 @@ func (s liveSession) key() string {
 	return "pane:" + strconv.Itoa(s.cn.id)
 }
 
-// openLive shows the session of a row.
+// openLive shows the session of a card.
 func (a *App) openLive(s liveSession) {
 	if s.s != nil {
 		a.openTmux(s.h.ID, *s.s)
@@ -169,84 +301,12 @@ func (a *App) openLive(s liveSession) {
 	a.showPane(s.cn)
 }
 
-func (a *App) liveRow(c *ui.Context, m locales.Messages, tok theme.Tokens, s liveSession) {
-	name, detail := a.pv(a.liveName(s)), a.shellHostLabel(s.h)
-	st := session.Connected
-	if s.s == nil {
-		detail += " · " + a.pv(s.h.Target())
-		if s.cn.s != nil {
-			st = s.cn.s.Status().State
-		}
-	} else if s.s.Idle() {
-		detail += " · " + m.ShellIdle()
-	} else {
-		detail += " · " + s.s.Command
-	}
-	b := kit.ListRow(c, tok, "live:"+s.key(), name+" "+detail).Radius(kit.GroupRadius)
-	if !b.Hovered() && !b.Pressed() {
-		b.Background(tok.Inset)
-	} else {
-		kit.HoverFill(b, tok)
-	}
-	if s.cn != nil {
-		b.Drag(dragSession{ID: s.cn.id})
-	}
-	b.Children(func() {
-		if s.tab != nil {
-			if tint, ok := tok.TintNamed(s.tab.Color); ok {
-				ui.Box(c.Key("tabcolor")).Size(4, 34).Shrink(0).Radius(2).Background(tint)
-			}
-		}
-		hostBadge(c, tok, s.h, 38, st, true)
-		kit.RowTexts(c, tok, name, detail, func() {
-			if s.s != nil {
-				tmuxBadge(c, tok)
-				if s.cn != nil {
-					kit.TintBadge(c, "open", nil, tok.Accent, m.ShellOpened())
-				}
-			}
-			if a.jobDone(s) {
-				kit.TintBadge(c, "done", icons.Check, tok.Accent, m.JobDone())
-			}
-		})
-		if s.has {
-			runSummary(c, m, tok, s.run)
-		}
-		kit.Chevron(c, tok)
-	})
-	a.ContextMenu(b, func() []kit.MenuEntry { return a.liveEntries(m, s) })
-	if b.Clicked() {
-		a.winState.shellHost = ""
-		a.openLive(s)
-		c.Invalidate()
-	}
-}
-
 // runTitle is how far a job is in words: its epoch, else its percentage.
 func runTitle(m locales.Messages, p runprogress.Progress) string {
 	if p.Epochs > 0 {
 		return m.ShellEpoch(strconv.Itoa(p.Epoch), strconv.Itoa(p.Epochs))
 	}
 	return fmt.Sprintf("%.0f%%", p.Pct)
-}
-
-// runSummary is how far a job is at the end of a row: the words, and its
-// bar under them.
-func runSummary(c *ui.Context, m locales.Messages, tok theme.Tokens, p runprogress.Progress) {
-	ui.Column(c.Key("run")).Width(170).Shrink(0).Gap(theme.Space(1.5)).Children(func() {
-		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, runTitle(m, p)).FontSize(theme.Footnote).FontWeight(600).TextColor(tok.Success).SingleLine()
-			end := fmt.Sprintf("%.0f%%", p.Done()*100)
-			if p.Epochs == 0 {
-				// The percentage is the title already.
-				if end = ""; p.Left != "" {
-					end = m.ShellTimeLeft(p.Left)
-				}
-			}
-			ui.Text(c, end).FontSize(theme.Footnote).TextColor(tok.TextMuted).SingleLine()
-		})
-		kit.ThinBar(c, p.Done(), tok.Success, 5).FillWidth()
-	})
 }
 
 // liveEntries is the menu of an active session: its tab's when it is

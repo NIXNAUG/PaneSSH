@@ -784,6 +784,7 @@ func (a *App) aboutPage(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	value := func(s string) func() {
 		return func() { ui.Text(c, s).FontSize(theme.Body).TextColor(tok.TextMuted).SingleLine() }
 	}
+	a.updateSection(c, m, tok)
 	a.settingsSection(c, tok, m.AboutInfo(), func(g *settingsGroup) {
 		g.row(m.AboutVersion(), "", value(v))
 		g.row(m.AboutPlatform(), "", value(runtime.GOOS+" / "+runtime.GOARCH))

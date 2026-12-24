@@ -85,11 +85,16 @@ func (a *App) filesRow(c *ui.Context, m locales.Messages, tok theme.Tokens, h as
 }
 
 // filesPaneOf is the files pane open in this window on server hostID, nil
-// for none.
+// for none. Those beside a terminal are the terminal's, and do not count.
 func (a *App) filesPaneOf(hostID string) *conn {
-	for _, it := range a.ws.Items() {
-		if cn := a.conns[it.ID]; cn != nil && cn.kind == layout.Files && cn.host.ID == hostID {
-			return cn
+	for _, t := range a.ws.Tabs {
+		if !manyFiles(t) {
+			continue
+		}
+		for _, it := range t.Items() {
+			if cn := a.conns[it.ID]; cn != nil && cn.kind == layout.Files && cn.host.ID == hostID {
+				return cn
+			}
 		}
 	}
 	return nil

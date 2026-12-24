@@ -47,7 +47,7 @@ func TestTabMenuSplitIntoCurrentTab(t *testing.T) {
 			a, tt := twoTerminalTabs(t)
 			first, second := a.ws.Tabs[0], a.ws.Tabs[1]
 			source, target := first.Focused().ID, second.Focused().ID
-			if err := tt.RightClick("one"); err != nil {
+			if err := tt.RightClick("Terminal one"); err != nil {
 				t.Fatal(err)
 			}
 			if err := chooseMenu(a, tt, tc.label); err != nil {
@@ -106,16 +106,21 @@ func TestTabMenuSplitIntoCurrentTab(t *testing.T) {
 		a, tt := newTestApp(t)
 		h1 := savedHost(t, a, "f1", "127.0.0.1")
 		h2 := savedHost(t, a, "f2", "127.0.0.1")
-		c1, err := a.makeConn(h1.ID, layout.Files, 0)
+		c1, err := a.makeConn(h1.ID, layout.AI, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		c2, err := a.makeConn(h2.ID, layout.Files, 0)
+		c2, err := a.makeConn(h2.ID, layout.AI, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		term, err := a.makeConn(h2.ID, layout.Terminal, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 		a.ws.Open(c1.item())
-		a.ws.Open(c2.item()) // active tab already has a Files pane
+		a.ws.Open(term.item()) // the active tab has the assistant beside its terminal
+		a.ws.SplitFocused(layout.Row, c2.item())
 		tt.Frame()
 		entries := a.tabEntries(m, 0)
 		if !entryDisabled(t, entries, rightLabel) || !entryDisabled(t, entries, downLabel) {

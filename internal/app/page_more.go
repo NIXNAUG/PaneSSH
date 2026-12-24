@@ -122,6 +122,9 @@ func (a *App) prefSummary(m locales.Messages, p prefPage) string {
 	case prefProxies:
 		return count(len(a.store.Proxies()))
 	case prefAbout:
+		if r := a.updateOffered(); r != nil {
+			return m.UpdateAvailable(r.Version)
+		}
 		return a.p.Version
 	}
 	return ""
