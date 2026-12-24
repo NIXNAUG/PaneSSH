@@ -84,8 +84,9 @@ func TestSkillRefusesNonRegularTargets(t *testing.T) {
 }
 
 func TestSkillTokenRotationReportsPartialRefresh(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX directory permissions")
+	// root ignores the read-only directory below, so the write succeeds.
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("requires POSIX directory write permissions")
 	}
 	a, tt := newTestApp(t)
 	s := a.Settings()
