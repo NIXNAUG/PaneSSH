@@ -72,8 +72,6 @@ var (
 	ClearText    = load("close-circle-line")
 	LocalDisk    = load("computer-line")
 	LocalDiskOn  = load("computer-fill")
-	Folders      = load("layout-left-line")
-	FoldersOn    = load("layout-left-fill")
 	Warning      = load("error-warning-line")
 	Appearance   = load("palette-line")
 	Key          = load("key-2-line")
@@ -151,8 +149,6 @@ var (
 	TmuxOn       = load("stack-fill")
 	Detach       = load("logout-box-r-line")
 	OpenInTab    = load("window-line")
-	NewWindow    = OpenInTab
-	ToWindow     = load("share-box-line")
 	Duplicate    = WinRestore
 	Halt         = load("stop-line")
 	Logs         = load("file-list-3-line")

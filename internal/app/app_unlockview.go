@@ -22,7 +22,7 @@ func (a *App) unlockView(c *ui.Context) {
 	ui.Column(c).Fill().Background(tok.Canvas).TextColor(tok.Text).Children(func() {
 		ui.Row(c.Key("locked-title")).Height(bandHeight(c)).FillWidth().DragWindow().Children(func() {
 			ui.Spacer(c)
-			a.windowButtons(c, m, tok)
+			windowButtons(c, m, tok, a.win, a.maximized)
 		})
 		ui.Column(c).Grow(1).FillWidth().AlignItems(ui.Center).Justify(ui.Center).Gap(theme.Space(4)).Children(func() {
 			kit.SheetTitle(c, m.SecretsLockedTitle())

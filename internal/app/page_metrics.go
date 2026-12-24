@@ -19,10 +19,6 @@ import (
 // The metrics page: a card for each server, live while the server is
 // connected, that opens the server's page.
 
-// metricCardWidth is the least width of a card; the page shows as many
-// columns as fit.
-const metricCardWidth = 520
-
 // hostView is what the pages show of a server: how it is connected and
 // its metrics.
 type hostView struct {
@@ -91,37 +87,16 @@ func (a *App) shellMetricsPage(c *ui.Context, m locales.Messages, tok theme.Toke
 		}
 		width, _ := c.Size()
 		width -= 2 * theme.Space(5)
-		fit := max(int((width+theme.Space(3))/(metricCardWidth+theme.Space(3))), 1)
 		a.eachGroup(c, m, tok, hosts, func(g hostGroup) {
-			// Few cards take the whole width, and show more in it. The low
-			// ones of servers not connected stand in rows of their own.
-			for i, hosts := range a.byConnected(g.hosts) {
-				cols := min(fit, len(hosts))
-				each := (width - float32(cols-1)*theme.Space(3)) / float32(cols)
-				ui.Grid(c.Key("cards:" + strconv.Itoa(i))).Columns(cols).Gap(theme.Space(3)).FillWidth().Children(func() {
-					for _, h := range hosts {
-						a.shellMetricCard(c, m, tok, h, each)
-					}
-				})
-			}
+			// One under another at any width of the window, each as wide as
+			// the page: its rings, rates and lines keep their places.
+			ui.Column(c.Key("cards")).Gap(theme.Space(3)).FillWidth().Children(func() {
+				for _, h := range g.hosts {
+					a.shellMetricCard(c, m, tok, h, width)
+				}
+			})
 		})
 	})
-}
-
-// byConnected parts hosts, in their order, where one connected is next to
-// one that is not.
-func (a *App) byConnected(hosts []assets.Host) [][]assets.Host {
-	var out [][]assets.Host
-	last := false
-	for i, h := range hosts {
-		_, up := a.watchCollector(h.ID)
-		if i == 0 || up != last {
-			out = append(out, nil)
-		}
-		out[len(out)-1] = append(out[len(out)-1], h)
-		last = up
-	}
-	return out
 }
 
 // shellMetricCard is the card of server h, width wide.
@@ -645,8 +620,12 @@ func (a *App) cardLine(c *ui.Context, tok theme.Tokens, key, name string, pct fl
 		} else {
 			pct = 0
 		}
-		kit.ThinBar(c, pct/100, col, 7).Grow(1).MinWidth(20)
-		ui.Text(c, text).FontSize(theme.Footnote).FontWeight(700).TextColor(col).SingleLine().Shrink(0)
+		if g.Shared && !ok {
+			ui.Spacer(c) // the memory's ring has it
+		} else {
+			kit.ThinBar(c, pct/100, col, 7).Grow(1).MinWidth(20)
+			ui.Text(c, text).FontSize(theme.Footnote).FontWeight(700).TextColor(col).SingleLine().Shrink(0)
+		}
 		if mem != "" {
 			ui.Text(c, mem).FontSize(theme.Footnote).SingleLine().Shrink(0)
 		}
@@ -667,10 +646,18 @@ func gpuMem(g session.GPU) (text string, pct float64) {
 	return fmt.Sprintf("%.1f / %.1f G", float64(g.MemUsed)/1024, float64(g.MemTotal)/1024), pct
 }
 
+// vramName names the memory of g: its own, or its part of the server's.
+func vramName(m locales.Messages, g session.GPU) string {
+	if g.Shared {
+		return m.ShellVRAM() + " · " + m.VramShared()
+	}
+	return m.ShellVRAM()
+}
+
 // vramLine is the memory of a server's one GPU, and its temperature.
 func (a *App) vramLine(c *ui.Context, m locales.Messages, tok theme.Tokens, g session.GPU) {
 	mem, pct := gpuMem(g)
-	a.cardLine(c, tok, "vram", m.ShellVRAM(), pct, g.MemOK, kit.GaugeColor(tok, pct, g.MemOK), mem, g)
+	a.cardLine(c, tok, "vram", vramName(m, g), pct, g.MemOK, kit.GaugeColor(tok, pct, g.MemOK), mem, g)
 }
 
 // gpuLine is GPU i of the several of a server: its load, memory and

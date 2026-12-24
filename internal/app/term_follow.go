@@ -83,7 +83,7 @@ func followDir(d string) string {
 // for a frame then, notice or none.
 func (a *App) followCwd(c *ui.Context) {
 	now := c.Now()
-	for _, t := range a.allTabs() {
+	for _, t := range a.ws.Tabs {
 		items := t.Items()
 		for _, it := range items {
 			tc := a.conns[it.ID]

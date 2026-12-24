@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"panessh/internal/data/settings"
+	"panessh/locales"
 )
 
 // The files of a host open in tabs of one window, those of this computer
@@ -32,7 +33,9 @@ func TestEditorTabs(t *testing.T) {
 	}
 	waitFor(t, et, "title", func() bool { title, _, _, _ := w.state(); return title == "b.txt — box" })
 
-	// The tab bar comes first: the tab, not the row of the folders.
+	// Without the folders, whose rows have the names too.
+	a.toggleFolders()
+	et.Frame()
 	mustClick(t, et, "a.txt")
 	et.Frame()
 	if shown(ec).name != "a.txt" {
@@ -70,6 +73,7 @@ func TestEditorTabs(t *testing.T) {
 	}
 	mustClick(t, et, "Close “a.txt”")
 	et.Frame()
+	a.toggleFolders()
 	if len(ec.ed.tabs) != 0 || a.conns[ec.id] != ec {
 		t.Fatalf("the last tab closed: %d tabs", len(ec.ed.tabs))
 	}
@@ -94,8 +98,8 @@ func TestEditorTabs(t *testing.T) {
 	}
 }
 
-// The folders start at the file's, chosen; Up goes to the folder above,
-// with the one left open. A double click opens: a folder, a text file in
+// The folders are open down to the file's, chosen; Up goes to the folder
+// above the top, with the one left open. A double click opens: a folder, a text file in
 // a tab, an image in a tab of its own, another file asks how.
 func TestEditorFolders(t *testing.T) {
 	skipWindowsSFTP(t)
@@ -107,6 +111,7 @@ func TestEditorFolders(t *testing.T) {
 	writePNG(t, filepath.Join(root, "sub", "pic.png"), 3, 2)
 	write(t, filepath.Join(root, "sub", "doc.pdf"), "%PDF-1.4")
 	sub := path.Join(root, "sub")
+	fc.fs.remote.home = sub
 	a.editFile(fc, true, path.Join(sub, "in.txt"), 3, false)
 	_, et, ec := openedWindow(t, a, tt, wins, 1)
 	tr := &ec.ed.tree
@@ -163,6 +168,7 @@ func TestEditorFolderOps(t *testing.T) {
 	write(t, filepath.Join(src, "up.txt"), "up")
 	a.p.PickFiles = func(string, ...string) ([]string, error) { return []string{filepath.Join(src, "up.txt")}, nil }
 	a.p.PickFolder = func(string, string) (string, error) { return dest, nil }
+	fc.fs.remote.home = root
 	a.editFile(fc, true, path.Join(root, "a.txt"), 5, false)
 	_, et, ec := openedWindow(t, a, tt, wins, 1)
 	waitFor(t, et, "folders", func() bool { return et.HasText("old.txt") && et.HasText("dl.txt") })
@@ -187,7 +193,12 @@ func TestEditorFolderOps(t *testing.T) {
 	if fi, err := os.Stat(filepath.Join(root, "new.txt")); err != nil || fi.Size() != 0 {
 		t.Fatalf("new file %v, %v", fi, err)
 	}
-	mustClick(t, et, "New Folder…")
+	if err := et.RightClick("a.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := chooseMenu(a, et, "New Folder…"); err != nil {
+		t.Fatal(err)
+	}
 	et.Frame()
 	answer(askMkdir, root, "made")
 	waitFor(t, et, "new folder", func() bool { return et.HasText("made") })
@@ -252,7 +263,7 @@ func TestEditorFolderOps(t *testing.T) {
 
 	// Off the rows, the menu is the top folder's.
 	r := mustFind(t, et, "Folders")
-	et.RightClickAt(r.X+r.W/2, r.Y+r.H-8)
+	et.RightClickAt(r.X+r.W/2, 620)
 	et.Frame()
 	if got := menuOf(a); !slices.Contains(got, "New File…") || slices.Contains(got, "Rename") {
 		t.Fatalf("folder menu %q", got)
@@ -288,7 +299,7 @@ func TestEditorWindowSaveAll(t *testing.T) {
 }
 
 // The folders' width is saved once it rests, for the windows that open
-// next; their button hides them, for every window.
+// next; their button and their shortcut hide and show them, for every window.
 func TestEditorFoldersLayout(t *testing.T) {
 	a, tt := newTestApp(t)
 	wins := fakeWindows(a)
@@ -296,19 +307,92 @@ func TestEditorFoldersLayout(t *testing.T) {
 	write(t, filepath.Join(dir, "f.txt"), "f")
 	a.editFile(&conn{host: a.localHost(localID), fs: newFilesState(nil)}, false, filepath.Join(dir, "f.txt"), 1, false)
 	_, et, ec := openedWindow(t, a, tt, wins, 1)
-	if ec.ed.treeW != 240 {
+	if ec.ed.treeW != 300 {
 		t.Fatalf("starts at %v", ec.ed.treeW)
 	}
-	ec.ed.treeW = 300
+	ec.ed.treeW = 350
 	et.Frame()
 	et.Advance(time.Second)
 	et.Frame()
-	if saved, err := settings.Load(filepath.Join(a.p.DataDir, "settings.json")); err != nil || saved.EditorTreeWidth != 300 {
+	if saved, err := settings.Load(filepath.Join(a.p.DataDir, "settings.json")); err != nil || saved.EditorTreeWidth != 350 {
 		t.Fatalf("saved %v, %v", saved.EditorTreeWidth, err)
 	}
 	mustClick(t, et, "Show Folders")
 	et.Frame()
-	if !a.settings.EditorTreeHidden {
+	if !a.settings.EditorTreeHidden || et.HasText("Collapse All") {
 		t.Fatal("the folders' button did not hide them")
+	}
+	et.Key(foldersMods, ui.Key1)
+	et.Frame()
+	if a.settings.EditorTreeHidden {
+		t.Fatal("the shortcut did not show the folders")
+	}
+}
+
+// The folders are all there from the home the file is in, or from the disk's
+// top, open down to it; one closed to the user is passed over. The top one
+// stays as it is, and what is made goes in the folder chosen.
+func TestEditorFoldersFromTheTop(t *testing.T) {
+	a, tt := newTestApp(t)
+	wins := fakeWindows(a)
+	home := a.localHome()
+	sub := filepath.Join(home, "work", "tools")
+	for _, d := range []string{sub, filepath.Join(home, "data")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(sub, "check.py"), "x = 1\r\ny = 2\r\n")
+	a.editFile(&conn{host: a.localHost(localID), fs: newFilesState(nil)}, false, filepath.Join(sub, "check.py"), 1, false)
+	_, et, ec := openedWindow(t, a, tt, wins, 1)
+	tr := &ec.ed.tree
+	waitFor(t, et, "the file chosen", func() bool {
+		return tr.root == home && tr.sel >= 0 && tr.sel < tr.out.Rows() && tr.out.Item(tr.sel) == filepath.Join(sub, "check.py")
+	})
+	if !et.HasText("data") || !et.HasText("tools") {
+		t.Errorf("folders missing: %q", et.Texts())
+	}
+	if d := tr.here(false); d != sub {
+		t.Errorf("new files go in %q", d)
+	}
+	m := locales.In("en")
+	for _, e := range a.treeEntries(ec, home, m) {
+		if e.Label == m.DeleteItem() || e.Label == m.RenameItem() {
+			t.Errorf("the top's menu has %q", e.Label)
+		}
+	}
+	a.treeOpen(ec, home)
+	et.Frame()
+	if n := tr.out.Rows(); n != 1 {
+		t.Errorf("%d rows with the top closed", n)
+	}
+
+	ed := shown(ec)
+	for _, e := range a.editorEntries(ec, ed, m) {
+		if e.Label != m.EditorLineEnding() {
+			continue
+		}
+		if !e.Sub[1].Checked {
+			t.Errorf("line endings %+v", e.Sub)
+		}
+	}
+	if ed.st.DiffBase == nil || ed.st.DiffBase.String() != ed.st.Buffer.String() {
+		t.Error("the changes are not to what the file holds")
+	}
+
+	if got := treeTop(true, "/home/me", "/home/me/a/b"); got != "/home/me" {
+		t.Errorf("in the home: %q", got)
+	}
+	if got := treeTop(true, "/home/me", "/home/meg/b"); got != "/" {
+		t.Errorf("elsewhere: %q", got)
+	}
+	shut := &fileTree{}
+	shut.reset("/")
+	shut.want = "/srv/team/me/run/a.py"
+	shut.dirs["/"] = &treeDir{loaded: true}
+	shut.dirs["/srv"] = &treeDir{loaded: true, err: "permission denied"}
+	shut.passClosed(true)
+	if shut.root != "/srv/team" {
+		t.Errorf("past a closed folder: %q", shut.root)
 	}
 }

@@ -99,15 +99,6 @@ func (a *App) ToggleTool(k layout.Kind) {
 		at = t.Focus
 	}
 	if c := a.toolPane(k); c != nil {
-		// One of each in the app: from another window it comes here.
-		if src := a.winOf(c.id); src != nil && src != a.winState {
-			back := a.enter(src)
-			a.keepSideWidth(c)
-			back()
-			src.ws.Take(c.id)
-			a.placeTool(c, t, at, old)
-			return
-		}
 		if ct, _ := a.ws.Locate(c.id); ct == t || t == nil {
 			a.CloseSession(c.id)
 			return

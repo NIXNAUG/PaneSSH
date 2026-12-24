@@ -695,7 +695,8 @@ func (a *App) termEntries(t *layout.Tab, n *layout.Node, cn *conn, tv *termview.
 		entries = append(entries, a.bound(actReconnect, kit.MenuEntry{Icon: icons.Reconnect, Label: m.Reconnect(), Do: focus(func() { a.reconnectPane(cn) })}))
 	}
 
-	return append(append(entries, []kit.MenuEntry{
+	in, p := a.ws.Locate(cn.id)
+	return append(entries, []kit.MenuEntry{
 		kit.MenuSep,
 		a.bound(actSplitRight, kit.MenuEntry{Icon: icons.SplitRight, Label: m.SplitRight(), Do: focus(func() { a.SplitFocused(layout.Right) })}),
 		a.bound(actSplitDown, kit.MenuEntry{Icon: icons.SplitDown, Label: m.SplitDown(), Do: focus(func() { a.SplitFocused(layout.Bottom) })}),
@@ -711,10 +712,12 @@ func (a *App) termEntries(t *layout.Tab, n *layout.Node, cn *conn, tv *termview.
 		})},
 		{Icon: icons.Robot, Label: m.AskAI(), Disabled: sel == "" || noAI, Do: func() { a.AskAI(cn, sel) }},
 		kit.MenuSep,
-	}...), append(a.windowEntries(m, 0, cn.id), []kit.MenuEntry{
+		{Icon: icons.OpenInTab, Label: m.MoveToNewTab(), Disabled: in == nil || in.Root == p, Do: func() {
+			a.post(func() { a.paneToNewTab(cn.id) })
+		}},
 		kit.MenuSep,
 		a.bound(actClosePane, kit.MenuEntry{Icon: icons.Close, Label: m.ClosePane(), Do: func() { a.closeSoon(cn.id) }}),
-	}...)...)
+	}...)
 }
 
 // canReconnect reports whether pane cn can be reconnected (or unlocked to
@@ -898,6 +901,5 @@ func (a *App) paneHead(c *ui.Context, cn *conn, m locales.Messages, lead func(),
 			a.closeSoon(cn.id)
 		}
 	})
-	a.tearPane(c, row, cn.id)
 	return row
 }

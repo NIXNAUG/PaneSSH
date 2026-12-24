@@ -57,9 +57,6 @@ type Platform struct {
 	// HideMainWindow hides only the main window from the welcome page.
 	// Nil disables closing an empty workspace with the close-pane action.
 	HideMainWindow func()
-	// MainWindowPosition is where the main window's top-left corner is on
-	// the screen, for a tab torn out of it; nil can't tell.
-	MainWindowPosition func() (x, y int)
 
 	// CacheDir is where files opened in another app are copied, the
 	// user's cache folder when "".
@@ -148,23 +145,13 @@ type WindowSpec struct {
 	Closing func() bool
 	// Closed is told once the window is gone.
 	Closed func()
-	// Workspace makes it a window of the workspace, as the main one is:
-	// its view draws the title bar, on the window's material, and the
-	// window's buttons where the system's are hidden, which Controls
-	// hands over; Maximized is told each time it is maximized or
-	// restored.
-	Workspace bool
-	Controls  func(WindowControls)
-	Maximized func(bool)
-	// FullScreen receives the native state and the request function
-	// when the window opens and when a transition completes.
-	FullScreen func(on bool, set func(bool))
-	// WatchTabKeys attaches the workspace's Windows menu-key handler on the UI thread.
-	WatchTabKeys func(hwnd uintptr)
-	// X and Y are where its top-left corner goes on the screen, when
-	// Placed; else the system places it.
-	X, Y   int
-	Placed bool
+	// OwnTitleBar has the view draw the title bar, as the main window's
+	// does, with the window's buttons where the system's are hidden:
+	// Controls hands those over, and Maximized is told each time the window
+	// is maximized or restored.
+	OwnTitleBar bool
+	Controls    func(WindowControls)
+	Maximized   func(bool)
 }
 
 // Window is a window OpenWindow opened. Its methods may be called on no
@@ -224,17 +211,8 @@ type App struct {
 	// winSvc are the services of the editor windows, by their conn,
 	// which invalidate redraws too. Under mu.
 	winSvc map[int]ui.Services
-	// wins are the workspace windows, the main one first, which is main;
-	// focusWin is the one last focused, nextWin the number of the last
-	// one opened. wsSvc are the services of the others, by their id,
-	// which invalidate redraws too. Under mu. quitting is set while the
-	// app quits: the windows close without asking, keeping their tabs; the
-	// system's thread reads it as a window closes.
-	wins     []*winState
-	main     *winState
-	focusWin *winState
-	nextWin  int
-	wsSvc    map[int]ui.Services
+	// quitting is set while the app quits: the editor windows close
+	// without asking; the system's thread reads it as one closes.
 	quitting atomic.Bool
 	themeIdx int
 	fonts    fontState
@@ -267,7 +245,7 @@ type App struct {
 // New opens the app's data.
 func New(p Platform) (*App, error) {
 	a := &App{p: p, conns: map[int]*conn{}, pool: session.NewPool(), typed: map[string]string{}, typedGen: map[string]int{}, skipKeys: map[string]bool{}, rememberKeys: map[string]localkeys.Remembered{}, lk: localkeys.Open(""), temps: map[string]assets.Host{}, pct: map[int]*float32{}, metrics: map[string]*session.Collector{}, aiRecent: map[string]int{}, sysDesktops: map[string]int{}}
-	a.initWindows()
+	a.initWindow()
 	a.logo = appicon.Bitmap()
 	a.awake = awake.New(p.Awake)
 	a.settings = settings.Default()
@@ -304,7 +282,7 @@ func (a *App) loadData() error {
 		}
 	}
 	if !a.settings.ForgetPage {
-		a.main.shellTab = a.settings.LastPage
+		a.shellTab = a.settings.LastPage
 	}
 	a.lk = localkeys.Open(path("localkeys.json"))
 	st, err := assets.Open(path("hosts.json"))
@@ -390,11 +368,8 @@ func (a *App) post(fn func()) {
 func (a *App) invalidate() {
 	a.mu.Lock()
 	svc, live := a.svc, a.live
-	wins := make([]ui.Services, 0, len(a.winSvc)+len(a.wsSvc))
+	wins := make([]ui.Services, 0, len(a.winSvc))
 	for _, w := range a.winSvc {
-		wins = append(wins, w)
-	}
-	for _, w := range a.wsSvc {
 		wins = append(wins, w)
 	}
 	a.mu.Unlock()

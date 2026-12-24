@@ -108,7 +108,7 @@ func (a *App) shellGo(tab int) {
 	}
 	a.prefSearch.query = ""
 	w.shellTab, w.shellView, w.shellHost, w.shellSearch, w.fromMetrics = tab, shellViewPage, "", "", false
-	if w == a.main && !a.settings.ForgetPage && a.settings.LastPage != tab {
+	if !a.settings.ForgetPage && a.settings.LastPage != tab {
 		s := a.settings
 		s.LastPage = tab
 		_ = a.ApplySettings(s) // only where to start next time
@@ -259,7 +259,7 @@ func (a *App) shellTitleBar(c *ui.Context, m locales.Messages, tok theme.Tokens,
 		trail.Children(func() {
 			in := ui.Row(c.Key("in")).Shrink(1).MinWidth(0).AlignItems(ui.Center).Gap(theme.Space(2)).Children(func() {
 				a.shellBarTrail(c, m, tok, row.Bounds().W)
-				a.windowButtons(c, m, tok)
+				windowButtons(c, m, tok, a.win, a.maximized)
 			})
 			if a.winState.shellView == shellViewContent && !a.inSettings() && !a.shellFormOpen() {
 				in.Shrink(0)

@@ -64,7 +64,7 @@ func TestBackgroundEditorWindow(t *testing.T) {
 	}
 	a.settings.Background.Image = ""
 	et.Frame()
-	if ed.st.Theme != nil {
-		t.Fatal("removing image did not restore default editor theme")
+	if ed.st.Theme.Background.A != 255 {
+		t.Fatal("removing image did not restore the editor's background")
 	}
 }

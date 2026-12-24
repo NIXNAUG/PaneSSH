@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"panessh/internal/data/layout"
 	"panessh/internal/data/settings"
 	"panessh/internal/remote/sftpsvc"
 	"panessh/internal/term/termview"
@@ -443,51 +442,5 @@ func TestClosePaneKeepsFileQueue(t *testing.T) {
 	a.drain()
 	if jobs := ts.List(); len(jobs) != 2 || jobs[0].State != sftpsvc.Running || jobs[1].State != sftpsvc.Queued {
 		t.Fatal("close changed the running or queued transfer")
-	}
-}
-
-func TestClosePaneEmptyWorkspaceWindows(t *testing.T) {
-	a, tt := newTestApp(t)
-	a.settings.CloseBehavior = settings.CloseToTray
-	ws := fakeWindows(a)
-	w := a.NewWindow()
-	tw := openedWin(t, a, tt, ws, w, 1)
-	// No hook on other platforms, even in an empty secondary window.
-	back := a.enter(w)
-	a.runAction(actClosePane)
-	a.drain()
-	back()
-	hidden := 0
-	a.p.HideMainWindow = func() { hidden++ }
-	a.runAction(actClosePane)
-	a.drain()
-	if _, _, closed, _ := tw.state(); hidden != 1 || closed || len(a.wins) != 2 {
-		t.Fatal("closing the empty main window affected a secondary window")
-	}
-	back = a.enter(w)
-	a.runAction(actClosePane)
-	back()
-	waitFor(t, tt, "empty secondary window closed", func() bool { return len(a.wins) == 1 })
-	if _, _, closed, _ := tw.state(); !closed || hidden != 1 || a.wins[0] != a.main {
-		t.Fatal("closing a secondary window must leave the main window alone")
-	}
-}
-
-func TestClosePaneQueuedBeforeNewTab(t *testing.T) {
-	a, _ := newTestApp(t)
-	a.settings.CloseBehavior = settings.CloseToTray
-	a.p.HideMainWindow = func() { t.Fatal("hid main window from a secondary window") }
-	w := a.NewWindow()
-	defer a.enter(w)()
-	a.runAction(actClosePane)
-	a.ToggleTool(layout.Monitor)
-	a.drain()
-	if !slices.Contains(a.wins, w) || a.toolPane(layout.Monitor) == nil {
-		t.Fatal("destroyed a window that acquired a tab after the shortcut")
-	}
-	a.runAction(actClosePane)
-	a.drain()
-	if a.toolPane(layout.Monitor) != nil {
-		t.Fatal("close-pane did not close the tool pane")
 	}
 }

@@ -121,7 +121,7 @@ func (p *cmdTestPane) disconnect(err error) {
 func newCmdTestApp(t *testing.T) *App {
 	t.Helper()
 	a, _ := newTestApp(t)
-	a.main.shellView = shellViewContent // the tab chosen is in sight
+	a.shellView = shellViewContent // the tab chosen is in sight
 	a.settings.CommandDoneNotify = true
 	a.settings.CommandDoneMinSeconds = settings.CommandDoneMinDefault
 	return a

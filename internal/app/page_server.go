@@ -155,11 +155,15 @@ func (a *App) serverGauges(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 		}
 		// A busy GPU is what a training wants: no warning color for its load.
 		add(fmt.Sprintf("gpu%d", i), name, fmtPct(float64(g.Util)), sub, float64(g.Util), g.UtilOK, tok.Success)
-		pct := 0.0
-		if g.MemTotal > 0 {
-			pct = float64(g.MemUsed) / float64(g.MemTotal) * 100
+		mem, pct := gpuMem(g)
+		switch {
+		case g.Shared && mem == "":
+			mem = m.VramShared()
+		case g.Shared:
+			mem += " · " + m.VramShared()
 		}
-		add(fmt.Sprintf("vram%d", i), vram, fmtPct(pct), fmt.Sprintf("%.1f / %.1f G", float64(g.MemUsed)/1024, float64(g.MemTotal)/1024), pct, g.MemOK, kit.GaugeColor(tok, pct, g.MemOK))
+		add(fmt.Sprintf("vram%d", i), vram, fmtPct(pct), mem, pct, g.MemOK, kit.GaugeColor(tok, pct, g.MemOK))
+		cells[len(cells)-1].sub = mem
 	}
 	if d, ok := diskOf(rd); ok {
 		add("disk", m.DisksSection(), fmtPct(d.Pct), a.fmtBytes(float64(d.UsedKB)*1024)+" / "+a.fmtBytes(float64(d.TotalKB)*1024), d.Pct, true, kit.GaugeColor(tok, d.Pct, true))

@@ -17,8 +17,8 @@ func framelessForWindowsVersion(major, build uint32) bool {
 	return major > 0 && (major < 10 || (major == 10 && build < windows11Build))
 }
 
-// applyWorkspaceChrome configures the shared frame chrome for workspace
-// windows (the main window and secondary workspace windows).
+// applyWorkspaceChrome configures the frame of a window whose view draws
+// the title bar: the main window, and the editor's.
 func applyWorkspaceChrome(opts *mygo.WindowOptions, frameless bool) {
 	if frameless {
 		// Windows 10: MyGo only covers the 1px visible DWM border on frameless

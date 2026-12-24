@@ -125,8 +125,8 @@ func TestDashboardStartsAtLastPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	if b.main.shellTab != shellFilesTab {
-		t.Errorf("started at %d", b.main.shellTab)
+	if b.shellTab != shellFilesTab {
+		t.Errorf("started at %d", b.shellTab)
 	}
 }
 

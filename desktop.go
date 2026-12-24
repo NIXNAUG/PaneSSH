@@ -26,7 +26,6 @@ type desktop struct {
 	quitting           bool
 	agreed             bool // every window agreed to the quit under way
 	changingVisibility bool
-	mainOnlyHidden     bool
 	fullScreen         fullScreenHide
 }
 
@@ -43,7 +42,6 @@ func newDesktop(a *app.App, w *mygo.Window) *desktop {
 		})
 	}
 	mygo.App.OnBeforeQuit(d.beforeQuit)
-	// The workspace's windows closed for the quit open again.
 	mygo.App.OnQuitCanceled(func() { d.app.SetQuitting(false) })
 	mygo.App.OnActivate(func(bool) { d.activate() })
 	if d.trayErr != nil {
@@ -132,7 +130,6 @@ func (d *desktop) activate() {
 
 func (d *desktop) show() {
 	d.fullScreen.cancel()
-	startingHidden = false
 	d.changingVisibility = true
 	defer func() { d.changingVisibility = false }()
 	if runtime.GOOS == "darwin" {
@@ -142,12 +139,6 @@ func (d *desktop) show() {
 	}
 	d.window.Restore()
 	d.window.Show()
-	if !d.mainOnlyHidden {
-		for w := range workspaceWindows {
-			w.Show()
-		}
-	}
-	d.mainOnlyHidden = false
 	d.app.SetMinimized(false)
 }
 
@@ -235,19 +226,13 @@ func (d *desktop) hideWindows(target hideScope) {
 	}
 	d.changingVisibility = true
 	defer func() { d.changingVisibility = false }()
-	d.mainOnlyHidden = target == hideMain
 	d.window.Hide()
-	if d.mainOnlyHidden {
-		// Other workspaces and file editors still need the Dock. Do not
-		// pause their collectors or bring their windows forward on restore.
+	if target == hideMain {
+		// File editors still need the Dock.
 		for _, w := range mygo.Windows() {
 			if w != d.window && !w.IsFlyout() {
 				return
 			}
-		}
-	} else {
-		for w := range workspaceWindows {
-			w.Hide()
 		}
 	}
 	d.app.SetMinimized(true)
@@ -268,18 +253,12 @@ func (d *desktop) startInTray(atLogin bool) {
 		}
 		return
 	}
-	startingHidden = true
 	d.hide(hideAll)
 	d.app.StartInTray()
 }
 
 // startsInTray says whether a launch starts with its windows hidden.
 func startsInTray(atLogin, showWindow, tray bool) bool { return atLogin && !showWindow && tray }
-
-// startingHidden keeps the workspace's windows the layout restores hidden
-// while a launch at login waits in the tray, until the app first shows.
-// Main thread only.
-var startingHidden bool
 
 func (d *desktop) beforeQuit(e *mygo.QuitEvent) {
 	d.fullScreen.cancel()
@@ -327,10 +306,9 @@ func (d *desktop) askWindows() bool {
 	if !d.app.AllowQuit(mygo.App.Quit) {
 		return false
 	}
-	// Ask editors before MyGo closes the workspace windows.
+	// Ask editors before MyGo closes the main window.
 	for _, w := range mygo.Windows() {
-		// The workspace's windows keep their tabs for the layout.
-		if w == d.window || w.IsFlyout() || workspaceWindows[w] {
+		if w == d.window || w.IsFlyout() {
 			continue
 		}
 		w.Close()

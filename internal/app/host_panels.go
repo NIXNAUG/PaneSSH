@@ -324,7 +324,7 @@ func (a *App) gpuCard(c *ui.Context, m locales.Messages, tok theme.Tokens, rd se
 			}
 			meterRow(c, tok, gauge{label: name, pct: float64(g.Util), ok: g.UtilOK, calm: true})
 			if mem, pct := gpuMem(g); mem != "" {
-				meterRow(c, tok, gauge{label: m.ShellVRAM(), sub: mem, pct: pct, ok: true})
+				meterRow(c, tok, gauge{label: vramName(m, g), sub: mem, pct: pct, ok: true})
 			}
 		}
 		if !rd.GPUProcsOK {

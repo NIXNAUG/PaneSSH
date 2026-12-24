@@ -18,7 +18,7 @@ import (
 
 func (a *App) loadLayout() {
 	file := a.layoutPath()
-	if file == "" || len(a.allTabs()) > 0 {
+	if file == "" || len(a.ws.Tabs) > 0 {
 		return
 	}
 	b, err := os.ReadFile(file)
@@ -49,19 +49,10 @@ func (a *App) loadLayout() {
 	mapping := map[int]*layout.Node{}
 	links := map[int]int{}
 	skipped := false
-	a.restoreTabs(a.main, snap.Tabs, snap.Active, mapping, links, &skipped)
-	var opened []*winState
-	for _, ws := range snap.Windows {
-		a.nextWin++
-		w := newWinState(a.nextWin, a.main.ws.Sibling())
-		if id, ok := windowID(ws.Key); ok && !slices.ContainsFunc(a.wins, func(x *winState) bool { return x.id == id }) {
-			w = newWinState(id, w.ws)
-			a.nextWin = max(a.nextWin, id)
-		}
-		if a.restoreTabs(w, ws.Tabs, ws.Active, mapping, links, &skipped) {
-			a.wins = append(a.wins, w)
-			opened = append(opened, w)
-		}
+	a.restoreTabs(snap.Tabs, snap.Active, mapping, links, &skipped)
+	// Earlier builds had several windows: their tabs come to this one.
+	for _, w := range snap.Windows {
+		a.restoreTabs(w.Tabs, -1, mapping, links, &skipped)
 	}
 	for id, link := range links {
 		ai := a.conns[id]
@@ -96,17 +87,14 @@ func (a *App) loadLayout() {
 		}
 		c.s.Start()
 	}
-	for _, w := range opened {
-		a.openNative(w, 0, 0, false)
-	}
 	// Establish the restored baseline, without rewriting the file on launch.
 	a.rememberLayoutBaseline()
 }
 
-// restoreTabs opens the saved tabs in window w, and reports whether it
-// opened any.
-func (a *App) restoreTabs(w *winState, tabs []tabSnap, active int, mapping map[int]*layout.Node, links map[int]int, skipped *bool) bool {
-	shown := 0
+// restoreTabs opens the saved tabs, and shows the one at active, or for -1
+// the one shown before them.
+func (a *App) restoreTabs(tabs []tabSnap, active int, mapping map[int]*layout.Node, links map[int]int, skipped *bool) {
+	shown := max(a.ws.Active, 0)
 	for i, t := range tabs {
 		seen := map[string]bool{}
 		root := a.restoreLayoutNode(t.Root, mapping, links, seen, skipped)
@@ -118,21 +106,20 @@ func (a *App) restoreTabs(w *winState, tabs []tabSnap, active int, mapping map[i
 			focus = p.ID
 		}
 		if i == active {
-			shown = len(w.ws.Tabs)
+			shown = len(a.ws.Tabs)
 		}
-		w.ws.AddTab(root, focus)
-		w.ws.ActiveTab().Title, w.ws.ActiveTab().Tiled = t.Title, t.Tiled
-		a.oneFollows(w.ws.ActiveTab())
+		a.ws.AddTab(root, focus)
+		tab := a.ws.ActiveTab()
+		tab.Title, tab.Tiled = t.Title, t.Tiled
+		a.oneFollows(tab)
 		if slices.Contains(theme.TintNames, t.Color) {
-			w.ws.ActiveTab().Color = t.Color
+			tab.Color = t.Color
 		}
 	}
-	if len(w.ws.Tabs) == 0 {
-		return false
+	if len(a.ws.Tabs) > 0 {
+		a.ws.Active = shown
+		a.focusReq = a.ws.ActiveTab().Focused().ID
 	}
-	w.ws.Active = shown
-	w.focusReq = w.ws.ActiveTab().Focused().ID
-	return true
 }
 
 // windowID is the number a window's saved key gives it, for a key of

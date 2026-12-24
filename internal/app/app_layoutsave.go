@@ -89,12 +89,7 @@ func (a *App) layoutSnapshot() layoutSnap {
 		}
 		snap.Widths[k.String()] = w
 	}
-	snap.Tabs, snap.Active = a.snapTabs(a.main.ws)
-	for _, w := range a.wins[1:] {
-		if tabs, active := a.snapTabs(w.ws); len(tabs) > 0 {
-			snap.Windows = append(snap.Windows, windowSnap{Key: w.key, Active: active, Tabs: tabs})
-		}
-	}
+	snap.Tabs, snap.Active = a.snapTabs(a.ws)
 	return snap
 }
 
@@ -153,8 +148,7 @@ func (a *App) snapNode(n *layout.Node) *nodeSnap {
 		if s.Mode == "full" {
 			s.Mode = ""
 		}
-		if w := a.winOf(c.ai.link); w != nil {
-			_, p := w.ws.Locate(c.ai.link)
+		if _, p := a.ws.Locate(c.ai.link); p != nil {
 			s.Link = p.ID
 		}
 	}

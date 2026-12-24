@@ -9,11 +9,9 @@ func (a *App) askExternalClose(items []layout.Item, close func()) bool {
 		if cn == nil || cn.fs == nil || len(cn.fs.extUnsynced()) == 0 {
 			continue
 		}
-		if w := a.winOf(cn.id); w != nil {
-			defer a.enter(w)()
+		if t, _ := a.ws.Locate(cn.id); t != nil {
 			a.showPane(cn)
-
-			a.focusWindow(w)
+			a.focusMain()
 		} else {
 			focusEditor(cn)
 		}
@@ -55,10 +53,7 @@ func (a *App) closeItems(items []layout.Item) {
 // AllowQuit checks the workspace before the desktop closes any windows.
 // Confirmation retries the native quit once with the user's approval.
 func (a *App) AllowQuit(retry func()) bool {
-	var items []layout.Item
-	for _, w := range a.wins {
-		items = append(items, w.ws.Items()...)
-	}
+	items := a.ws.Items()
 	for _, cn := range a.conns {
 		if cn.ed == nil {
 			continue

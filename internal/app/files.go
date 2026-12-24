@@ -1498,7 +1498,7 @@ func (a *App) showsLocal(cn *conn) bool {
 	if !a.settings.FilesDual {
 		return false
 	}
-	for _, t := range a.allTabs() {
+	for _, t := range a.ws.Tabs {
 		if slices.Contains(t.Items(), cn.item()) {
 			return t.Count(layout.Files) < 2
 		}

@@ -16,9 +16,8 @@ import (
 	"panessh/locales"
 )
 
-// fileTree is the folders of an editor window: what is in the folder at
-// its top, root, and in the folders opened inside it, listed as they
-// open. Its rows are paths.
+// fileTree is the folders of an editor window: the one at the top, root, and
+// what is in those open, listed as they open. Its rows are paths.
 type fileTree struct {
 	root string
 	out  ui.OutlineState[string]
@@ -49,7 +48,48 @@ func (t *fileTree) reset(root string) {
 	t.root, t.want, t.sel = root, "", -1
 	t.dirs, t.ents = map[string]*treeDir{}, map[string]sftpsvc.Entry{}
 	t.out.Open.Clear()
-	t.out.List.Selected = &t.sel
+	t.out.Open.Add(root)
+	t.out.List.Selected, t.out.Indent = &t.sel, theme.Space(3)
+}
+
+// treeTop is the folder at the top of the tree with the path p in it: the
+// user's home when p is there, else the disk's, for all the folders to be at
+// hand.
+func treeTop(remote bool, home, p string) string {
+	if home != "" && inside(remote, home, p) {
+		return home
+	}
+	for {
+		up := sideDir(remote, p)
+		if up == p {
+			return p
+		}
+		p = up
+	}
+}
+
+// treeHome is the user's home on the server of cn, "" before it is known, or
+// on this computer.
+func (a *App) treeHome(cn *conn, remote bool) string {
+	switch {
+	case !remote:
+		return a.localHome()
+	case cn.fs != nil:
+		return cn.fs.remote.home
+	}
+	return ""
+}
+
+// here is the folder chosen, or the one of the file chosen, else the top.
+func (t *fileTree) here(remote bool) string {
+	if t.sel < 0 || t.sel >= t.out.Rows() {
+		return t.root
+	}
+	p := t.out.Item(t.sel)
+	if p == t.root || t.ents[p].IsDir {
+		return p
+	}
+	return sideDir(remote, p)
 }
 
 // listed takes the listing of the folder dir, a path of a side.
@@ -156,21 +196,23 @@ func (a *App) treeUp(cn *conn) {
 		return
 	}
 	t.out.Open.Add(t.root)
+	t.out.Open.Add(up)
 	t.root = up
 	a.treeLoad(cn, up)
 }
 
 // treeReveal shows the path p in an editor window's folders, chosen: the
-// folders holding it open, from the top, which becomes the folder of p
-// when p is not in it.
+// folders holding it open, from the top, which becomes another when p is
+// not in it.
 func (a *App) treeReveal(cn *conn, p string) {
 	t := &cn.ed.tree
 	remote := !cn.ed.local
 	dir := sideDir(remote, p)
-	if !inside(remote, t.root, dir) {
-		t.root = dir
+	if p != t.root && !inside(remote, t.root, dir) {
+		t.root = treeTop(remote, a.treeHome(cn, remote), dir)
 	}
-	for d := dir; d != t.root; {
+	t.out.Open.Add(t.root)
+	for d := dir; p != t.root && d != t.root; {
 		t.out.Open.Add(d)
 		up := sideDir(remote, d)
 		if up == d {
@@ -179,6 +221,23 @@ func (a *App) treeReveal(cn *conn, p string) {
 		d = up
 	}
 	t.want = p
+}
+
+// passClosed makes the top the folder nearest above the path wanted that can
+// be listed all the way down to it: one on the way may be closed to the user,
+// as /home is on some servers.
+func (t *fileTree) passClosed(remote bool) {
+	if t.want == "" {
+		return
+	}
+	for d := sideDir(remote, t.want); d != t.root && inside(remote, t.root, d); {
+		up := sideDir(remote, d)
+		if l := t.dirs[up]; l != nil && l.err != "" {
+			t.root = d
+			return
+		}
+		d = up
+	}
 }
 
 // treeOpen opens the entry at p of an editor window's folders, as a
@@ -190,11 +249,11 @@ func (a *App) treeOpen(cn *conn, p string) {
 	e, ok := t.ents[p]
 	remote := !cn.ed.local
 	switch {
-	case !ok:
-	case e.IsDir && t.out.Open.Has(p):
+	case (p == t.root || e.IsDir) && t.out.Open.Has(p):
 		t.out.Open.Remove(p)
-	case e.IsDir:
+	case p == t.root || e.IsDir:
 		t.out.Open.Add(p)
+	case !ok:
 	case remote && cn.fs.remote.client == nil:
 	case isImage(e):
 		a.openImageTab(cn, p, e.Size)
@@ -205,8 +264,7 @@ func (a *App) treeOpen(cn *conn, p string) {
 	}
 }
 
-// treeView is the folders of an editor window: the folder at the top
-// with its buttons, and the tree of what is in it.
+// treeView is the folders of an editor window: their buttons, over the tree.
 func (a *App) treeView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Messages) {
 	ew := cn.ed
 	t := &ew.tree
@@ -217,11 +275,12 @@ func (a *App) treeView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mess
 		t.connects = fs.remote.connects
 		a.treeReload(cn)
 	}
+	t.passClosed(remote)
 	if d := t.dirs[t.root]; d == nil || !d.loaded && !d.loading {
 		a.treeLoad(cn, t.root)
 	}
 	top := t.dirs[t.root]
-	ui.Column(c.Key("edtree")).Fill().MinWidth(0).Children(func() {
+	ui.Column(c.Key("folders")).Fill().MinWidth(0).Children(func() {
 		var acts []kit.BarAction
 		if len(fs.transfers.List()) > 0 {
 			acts = append(acts, a.transfersAction(c, cn, m))
@@ -229,31 +288,27 @@ func (a *App) treeView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mess
 		if len(fs.edits) > 0 {
 			acts = append(acts, a.extEditsAction(cn, m))
 		}
-		acts = append(acts,
-			kit.BarAction{Key: "treeup", Button: kit.IconButton{Icon: icons.GoUp, Label: m.EditorUpFolder(), Size: kit.Small, Disabled: off || sideDir(remote, t.root) == t.root},
-				Do: func() { a.treeUp(cn) }},
-			kit.BarAction{Key: "treefile", Button: kit.IconButton{Icon: icons.NewFile, Label: m.NewFileItem(), Size: kit.Small, Disabled: off},
-				Do: func() { fs.ask, fs.askOpen = &nameAsk{kind: askNewFile, remote: remote, dir: t.root}, true }},
-			kit.BarAction{Key: "treedir", Button: kit.IconButton{Icon: icons.NewFolder, Label: m.NewFolderItem(), Size: kit.Small, Disabled: off},
-				Do: func() { fs.ask, fs.askOpen = &nameAsk{kind: askMkdir, remote: remote, dir: t.root}, true }},
-			kit.BarAction{Key: "treerefresh", Button: kit.IconButton{Icon: icons.Refresh, Label: m.Refresh(), Size: kit.Small, Disabled: off},
-				Do: func() { a.treeReload(cn) }})
-		name := shownName(sideBase(remote, t.root))
-		bar := ui.Row(c.Key("edtreebar")).Height(32).Shrink(0).FillWidth().Padding(0, theme.Space(1), 0, theme.Space(3)).Gap(theme.Space(1)).AlignItems(ui.Center)
-		reserve := theme.Space(1) + theme.Space(3) + theme.Space(1) + kit.TitleRoom(c, name)
+		act := func(key string, ic *icons.Icon, label string, off bool, do func()) {
+			acts = append(acts, kit.BarAction{Key: key, Button: kit.IconButton{Icon: ic, Label: label, Disabled: off}, Do: do})
+		}
+		act("treeup", icons.GoUp, m.EditorUpFolder(), off || sideDir(remote, t.root) == t.root, func() { a.treeUp(cn) })
+		act("treefile", icons.NewFile, m.NewFileItem(), off, func() { fs.ask, fs.askOpen = &nameAsk{kind: askNewFile, remote: remote, dir: t.here(remote)}, true })
+		act("treerefresh", icons.Refresh, m.Refresh(), off, func() { a.treeReload(cn) })
+		for i := range acts {
+			acts[i].Button.Size = editorIcon
+		}
+		name := m.EditorFolders()
+		bar := ui.Row(c.Key("edtreebar")).Height(editorTabsHeight).Shrink(0).FillWidth().Padding(0, theme.Space(2), 0, theme.Space(4)).Gap(theme.Space(1)).AlignItems(ui.Center)
+		reserve := theme.Space(2) + theme.Space(4) + theme.Space(1) + kit.TitleRoom(c, name)
 		bar.Children(func() {
-			ui.Text(c, name).FontSize(theme.Footnote).FontWeight(600).SingleLine().Shrink(1).MinWidth(0).Tooltip(shownName(a.editorWhere(cn, t.root)))
+			ui.Text(c, name).FontSize(theme.Body).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
 			ui.Spacer(c)
-			a.ActionBar(c, "edtree:"+strconv.Itoa(cn.id), bar.Bounds().W, reserve, theme.Space(1), acts, nil, m)
+			a.ActionBar(c, "edtree:"+strconv.Itoa(cn.id), bar.Bounds().W, reserve, 0, acts, nil, m)
 		})
 		ui.Box(c).Height(1).Shrink(0).FillWidth().Background(tok.Line)
 
-		var roots []string
-		if top != nil {
-			roots = top.kids
-		}
 		children := func(p string) []string {
-			if !t.ents[p].IsDir {
+			if p != t.root && !t.ents[p].IsDir {
 				return nil
 			}
 			d := t.dirs[p]
@@ -267,9 +322,9 @@ func (a *App) treeView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mess
 			return d.kids
 		}
 		t.out.List.Label = func(i int) string { return sideBase(remote, t.out.Item(i)) }
-		ol := ui.Outline(c.Key("edoutline"), &t.out, roots, children, func(p string) {
+		ol := ui.Outline(c.Key("edoutline"), &t.out, []string{t.root}, children, func(p string) {
 			a.treeRow(c, cn, p, tok, m)
-		}).Grow(1).FillWidth().MinHeight(0).Label(m.EditorFolders())
+		}).Grow(1).FillWidth().MinHeight(0).Padding(theme.Space(1.5)).Label(m.EditorFolders())
 		ob := ol.Bounds()
 		ol.HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind != ui.InputPointerDown || ev.Button != 1 {
@@ -291,6 +346,7 @@ func (a *App) treeView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mess
 			if at >= 0 {
 				t.sel = at
 				t.out.List.ScrollIntoView(at)
+				c.Invalidate() // the rows are built
 			}
 			if at >= 0 || d != nil && d.loaded && !d.loading {
 				t.want = ""
@@ -304,6 +360,7 @@ func (a *App) treeView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mess
 		case p == "":
 		case ol.Submitted():
 			a.treeOpen(cn, p)
+		case p == t.root:
 		case ol.Shortcut(0, ui.KeyF2) && !off:
 			fs.ask, fs.askOpen = &nameAsk{kind: askRename, remote: remote, path: p, value: t.ents[p].Name}, true
 		case (ol.Shortcut(deleteMods, deleteKey) || deleteKey != ui.KeyDelete && ol.Shortcut(0, ui.KeyDelete)) && !off:
@@ -315,7 +372,7 @@ func (a *App) treeView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mess
 		}
 		if remote {
 			if files := ol.DroppedFiles(); len(files) > 0 && !off {
-				a.Upload(cn, files, t.root)
+				a.Upload(cn, files, t.here(remote))
 			}
 			if ol.FileDragOver() {
 				ol.Background(tok.Accent.Alpha(0.08))
@@ -347,8 +404,12 @@ func (a *App) treeRow(c *ui.Context, cn *conn, p string, tok theme.Tokens, m loc
 	t := &cn.ed.tree
 	e := t.ents[p]
 	row := ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space(2)).AlignItems(ui.Center).Children(func() {
-		fileImage(c, entryIcon(e), 16)
-		ui.Text(c, shownName(e.Name)).FontSize(theme.Footnote).SingleLine().Shrink(1).MinWidth(0)
+		name := e.Name
+		if p == t.root {
+			name, e.IsDir = p, true
+		}
+		fileImage(c, entryIcon(sftpsvc.Entry{Name: sideBase(!cn.ed.local, p), IsDir: e.IsDir}), 18)
+		ui.Text(c, shownName(name)).FontSize(theme.Footnote).SingleLine().Shrink(1).MinWidth(0)
 		ui.Spacer(c)
 		if d := t.dirs[p]; d != nil && t.out.Open.Has(p) {
 			switch {
@@ -360,7 +421,11 @@ func (a *App) treeRow(c *ui.Context, cn *conn, p string, tok theme.Tokens, m loc
 		}
 		for _, ed := range cn.ed.tabs {
 			if ed.path == p && ed.modified() {
-				kit.Dot(c, tok.Accent).Label(m.EditorModified())
+				col := tok.Accent
+				if t.sel >= 0 && t.sel < t.out.Rows() && t.out.Item(t.sel) == p {
+					col = tok.AccentText // on the choice
+				}
+				kit.Dot(c, col).Label(m.EditorModified())
 			}
 		}
 	})
@@ -392,6 +457,9 @@ func (a *App) treeEntries(cn *conn, p string, m locales.Messages) []kit.MenuEntr
 	remote := !ew.local
 	off := remote && fs.remote.client == nil
 	dir := t.root
+	if p == dir {
+		p = "" // the top itself stays as it is
+	}
 	e := t.ents[p]
 	var out []kit.MenuEntry
 	if p != "" {
@@ -411,6 +479,8 @@ func (a *App) treeEntries(cn *conn, p string, m locales.Messages) []kit.MenuEntr
 		out = append(out, kit.MenuSep)
 	}
 	out = append(out,
+		kit.MenuEntry{Icon: icons.Terminal, Label: m.OpenTerminalHere(), Do: func() { a.editorTerminal(cn, dir) }},
+		kit.MenuSep,
 		kit.MenuEntry{Icon: icons.NewFile, Label: m.NewFileItem(), Disabled: off, Do: func() {
 			fs.ask, fs.askOpen = &nameAsk{kind: askNewFile, remote: remote, dir: dir}, true
 		}},

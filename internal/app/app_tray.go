@@ -15,8 +15,6 @@ const (
 
 // RunTrayAction does action in the main window, which shows.
 func (a *App) RunTrayAction(action TrayAction) {
-	a.focusWin = a.main
-	a.settle()
 	if !a.ready() && (action == TrayNewHost || action == TrayLocalTerminal) {
 		a.toastError(keychain.ErrLocked.Error())
 		return

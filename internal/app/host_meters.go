@@ -95,7 +95,7 @@ func (a *App) hostToolPanel(c *ui.Context, m locales.Messages, tok theme.Tokens,
 // the panes', then the dashboard's watches'.
 func (a *App) promptConns() []int {
 	var ids []int
-	for _, it := range a.allItems() {
+	for _, it := range a.ws.Items() {
 		ids = append(ids, it.ID)
 	}
 	var watches []int

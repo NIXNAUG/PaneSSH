@@ -215,14 +215,14 @@ func (a *App) retryWatches() {
 	}
 }
 
-// watchShown reports whether a page of window w shows the metrics of
-// server id: the metrics page, or the server's own.
-func watchShown(w *winState, id string) bool {
-	switch w.shellView {
+// watchShown reports whether the page open shows the metrics of server id:
+// the metrics page, or the server's own.
+func (a *App) watchShown(id string) bool {
+	switch a.shellView {
 	case shellViewPage:
-		return w.shellTab == shellMetricsTab
+		return a.shellTab == shellMetricsTab
 	case shellViewServer:
-		return w.shellHost == id
+		return a.shellHost == id
 	}
 	return false
 }

@@ -5,16 +5,13 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"panessh/internal/data/layout"
-	"panessh/internal/remote/session"
 	"panessh/internal/remote/sftpsvc"
-	"panessh/internal/ui/icons"
 	"panessh/internal/ui/kit"
 	"panessh/internal/ui/theme"
 	"panessh/locales"
@@ -38,9 +35,13 @@ type edWin struct {
 	treeAt   time.Time
 	// win is the window once it is open, title and edited what it was
 	// last told.
-	win    Window
-	title  string
-	edited bool
+	win Window
+	// ctl is the window's buttons where the app draws them, maximized
+	// whether the window is.
+	ctl       *WindowControls
+	maximized bool
+	title     string
+	edited    bool
 	// dirty is whether a tab has unsaved changes, for the window's close,
 	// which asks on no frame.
 	dirty atomic.Bool
@@ -69,6 +70,9 @@ type editState struct {
 	// lang is the name of the syntax the text is colored as, "" for
 	// plain text.
 	lang string
+	// dark and clear are the look the colors of the text were made for
+	// (codeTheme).
+	dark, clear bool
 	// conflictOpen asks what to do with a file changed since it was read.
 	conflictOpen bool
 	// closeSaved closes the tab once the save asked for as it closed is
@@ -76,6 +80,19 @@ type editState struct {
 	closeSaved bool
 	// focused is set once the text took the focus since the tab showed.
 	focused bool
+}
+
+// changesLimit is the size of a text up to which its unsaved changes are
+// marked beside its lines.
+const changesLimit = 1 << 20
+
+// savedAs takes text as what the file holds, which the changes marked beside
+// the lines are to.
+func (ed *editState) savedAs(text string) {
+	ed.st.DiffBase = nil
+	if len(text) <= changesLimit {
+		ed.st.DiffBase = editor.NewBuffer(text)
+	}
 }
 
 // modified is whether the tab has unsaved changes.
@@ -140,7 +157,7 @@ func (a *App) showTab(cn *conn, ed *editState) {
 
 // editorFor is the editor window for files of the pane from (a files pane
 // or an editor window) on its host's server (remote), or on this computer:
-// the one open, else a new one, showing the folder dir.
+// the one open, else a new one, whose folders have dir.
 func (a *App) editorFor(from *conn, remote bool, dir string) (*conn, error) {
 	if cn := a.editorWin(from, remote); cn != nil {
 		return cn, nil
@@ -163,7 +180,7 @@ func (a *App) editorFor(from *conn, remote bool, dir string) (*conn, error) {
 		a.conns[cn.id] = cn
 	}
 	cn.ed = &edWin{local: !remote, at: -1, treeW: a.settings.EditorTreeWidth}
-	cn.ed.tree.reset(dir)
+	cn.ed.tree.reset(treeTop(remote, a.treeHome(from, remote), dir))
 	if remote {
 		a.startConn(cn)
 	}
@@ -188,6 +205,7 @@ func (a *App) openFileEditor(from *conn, remote bool, p string, data []byte, ver
 	lang := editor.LanguageFor(name)
 	buf.SetLanguage(lang)
 	ed := &editState{path: p, name: name, ver: ver, st: &editor.State{Buffer: buf}}
+	ed.savedAs(string(data))
 	if lang != nil {
 		ed.lang = lang.Name
 	}
@@ -304,12 +322,16 @@ func (a *App) openEditorWindow(cn *conn) {
 	ew := cn.ed
 	spec := WindowSpec{
 		Title:    ew.title,
-		Width:    1000,
-		Height:   680,
+		Width:    1180,
+		Height:   760,
 		StateKey: "editor",
 		View:     func(c *ui.Context) { a.editorWindowView(c, cn) },
 		Closing:  func() bool { return a.editorClosing(cn) },
 		Closed:   func() { a.post(func() { a.editorClosed(cn) }) },
+
+		OwnTitleBar: true,
+		Controls:    func(ctl WindowControls) { a.post(func() { ew.ctl = &ctl }) },
+		Maximized:   func(on bool) { a.post(func() { ew.maximized = on }) },
 	}
 	go func() {
 		w := a.p.OpenWindow(spec)
@@ -351,7 +373,7 @@ func (a *App) closeEditorWindow(cn *conn) {
 	a.mu.Lock()
 	delete(a.winSvc, cn.id)
 	a.mu.Unlock()
-	if mw := a.main; mw.Context.Win == cn.id && mw.Menu.Key == kit.ContextMenuKey {
+	if mw := a.winState; mw.Context.Win == cn.id && mw.Menu.Key == kit.ContextMenuKey {
 		mw.Menu, mw.Context.Entries = kit.DropMenu{}, nil
 	}
 	for _, ed := range cn.ed.tabs {
@@ -417,6 +439,7 @@ func (a *App) saveTab(cn *conn, ed *editState, force bool) {
 				if ed.st.Buffer.String() == text {
 					ed.st.Buffer.MarkSaved()
 				}
+				ed.savedAs(text)
 				if ew.closing {
 					a.closeWhenSaved(cn)
 					return
@@ -492,6 +515,7 @@ func (a *App) reloadTab(cn *conn, ed *editState) {
 			ed.ver = ver
 			ed.st.Buffer.Set(string(data))
 			ed.st.Buffer.MarkSaved()
+			ed.savedAs(string(data))
 		})
 	}()
 }
@@ -513,10 +537,6 @@ func (a *App) editorWindowView(c *ui.Context, cn *conn) {
 	if a.conns[cn.id] != cn {
 		return
 	}
-	// Its menus are the main window's (contextMenuIn).
-	a.winState = a.main
-	defer a.settle()
-
 	ew := cn.ed
 	if !ew.local {
 		a.ensureSFTP(cn)
@@ -581,27 +601,14 @@ func (a *App) editorWindowView(c *ui.Context, cn *conn) {
 		a.stepTab(cn, 1)
 	case c.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab):
 		a.stepTab(cn, -1)
+	case c.Shortcut(foldersMods, ui.Key1):
+		a.toggleFolders()
 	}
 	if ed != nil && ed.img != nil && !ed.img.started {
 		a.loadImage(cn, ed)
 	}
 
-	ui.Column(c.Key("editorwin")).Fill().TextColor(tok.Text).Children(func() {
-		a.editorTabs(c, cn, tok, m)
-		a.backgroundSeparator(c, tok.Line, a.editorChromeFill(tok.Sidebar)).Height(1).Shrink(0).FillWidth()
-		pane := func() { a.editorPane(c, cn, ed, tok, m) }
-		if a.settings.EditorTreeHidden {
-			ui.Column(c.Key("edpane")).Grow(1).FillWidth().MinHeight(0).Background(a.editorWindowFill(tok.Canvas)).Children(pane)
-			return
-		}
-		ew.treeW = min(max(ew.treeW, 140), 600)
-		ui.Split(c.Key("edsplit"), &ew.treeW, func() {
-			ui.Box(c.Key("edtreebg")).Fill().Background(a.editorChromeFill(tok.Sidebar)).Children(func() { a.treeView(c, cn, tok, m) })
-		}, func() {
-			ui.Column(c.Key("edpane")).Fill().MinWidth(0).Background(a.editorWindowFill(tok.Canvas)).Children(pane)
-		}).Grow(1).FillWidth().MinHeight(0)
-		a.saveTreeWidth(c, ew)
-	})
+	a.editorFrame(c, cn, ed, tok, m)
 
 	if ed != nil {
 		for _, t := range ew.tabs {
@@ -681,205 +688,6 @@ func (a *App) saveTreeWidth(c *ui.Context, ew *edWin) {
 	st := a.settings
 	st.EditorTreeWidth = ew.treeW
 	a.ApplySettings(st)
-}
-
-// editorTabs is the bar of an editor window: the button showing its
-// folders, then a tab for each file open.
-func (a *App) editorTabs(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Messages) {
-	ew := cn.ed
-	ui.Row(c.Key("edtabbar")).Background(a.editorChromeFill(tok.Sidebar)).Height(38).Shrink(0).FillWidth().Padding(0, theme.Space(2)).Gap(theme.Space(2)).AlignItems(ui.Center).Children(func() {
-		if (kit.IconButton{Icon: icons.Folders, On: icons.FoldersOn, Label: m.EditorShowFolders(), Toggle: true, Active: !a.settings.EditorTreeHidden, Size: kit.Small}).Clicked(c, "folders") {
-			st := a.settings
-			st.EditorTreeHidden = !st.EditorTreeHidden
-			a.ApplySettings(st)
-		}
-		ui.ScrollHorizontal(c.Key("edtabs")).Grow(1).Shrink(1).MinWidth(0).FillHeight().Scrollbars(false).Children(func() {
-			ui.Row(c.Key("edtabrow")).Gap(theme.Space(1)).FillHeight().AlignItems(ui.Center).Children(func() {
-				for i, ed := range slices.Clone(ew.tabs) {
-					a.editorTabChip(c, cn, ed, i, tok, m)
-				}
-			})
-		})
-	})
-	ew.reveal = false
-}
-
-// editorTabChip is the tab of a file open in an editor window: its icon
-// and name, whether it is edited or busy, and its close button, shown
-// while it is the tab shown or under the pointer.
-func (a *App) editorTabChip(c *ui.Context, cn *conn, ed *editState, i int, tok theme.Tokens, m locales.Messages) {
-	ew := cn.ed
-	on := i == ew.at
-	chip := ui.Row(c.Key("edtab:"+ed.path)).Height(28).MaxWidth(240).Shrink(0).Gap(theme.Space(2)).Padding(0, theme.Space(1), 0, theme.Space(3)).
-		AlignItems(ui.Center).Radius(theme.RadiusControl).Cursor(ui.CursorPointer).Tooltip(shownName(a.editorWhere(cn, ed.path)))
-	hovered := chip.Hovered()
-	switch {
-	case on:
-		chip.Background(tok.Inset).Border(1, tok.Line)
-	case hovered:
-		chip.Background(tok.Hover)
-	}
-	closed := false
-	chip.Children(func() {
-		fileImage(c, entryIcon(sftpsvc.Entry{Name: ed.name}), 14)
-		txt := ui.Text(c, shownName(ed.name)).FontSize(theme.Footnote).SingleLine().Shrink(1).MinWidth(0)
-		if on {
-			txt.FontWeight(600)
-		} else {
-			txt.TextColor(tok.TextMuted)
-		}
-		switch {
-		case ed.saving || ed.loading:
-			ui.Spinner(c).Size(12, 12)
-		case ed.conflictOpen:
-			label := m.EditorConflictTitle()
-			if ew.local {
-				label = m.EditorDiskConflictTitle()
-			}
-			ui.Icon(c, icons.Warning.SVG).Size(12, 12).Shrink(0).TextColor(tok.Warning).Label(label)
-		case ed.err != "":
-			ui.Icon(c, icons.Warning.SVG).Size(12, 12).Shrink(0).TextColor(tok.Warning).Label(m.ErrGeneric(securityText(m, ed.err)))
-		case ed.modified():
-			kit.Dot(c, tok.Accent).Label(m.EditorModified())
-		}
-		x := (kit.IconButton{Icon: icons.Close, Label: m.EditorCloseTab(shownName(ed.name)), Size: kit.Tiny}).Show(c, "x")
-		if !on && !hovered {
-			x.Invisible()
-		}
-		closed = x.Clicked()
-	})
-	if on && ew.reveal {
-		chip.ScrollIntoView()
-	}
-	switch {
-	case closed:
-		a.closeFileTab(cn, ed)
-	case chip.Clicked() && !on:
-		a.showTab(cn, ed)
-	}
-}
-
-// editorWhere is where the file p of an editor window is: on its host,
-// or this computer's path.
-func (a *App) editorWhere(cn *conn, p string) string {
-	if cn.ed.local {
-		return p
-	}
-	return a.pv(cn.host.Target()) + ":" + p
-}
-
-// editorPane is the file shown in an editor window: where it is, with
-// its connection and buttons, its text or picture, and a status line.
-func (a *App) editorPane(c *ui.Context, cn *conn, ed *editState, tok theme.Tokens, m locales.Messages) {
-	ew := cn.ed
-	if ed == nil {
-		ui.Column(c.Key("noedit")).Grow(1).FillWidth().Center().Padding(theme.Space(4)).Children(func() {
-			ui.Text(c, m.EditorNoFile()).FontSize(theme.Footnote).TextColor(tok.TextMuted)
-		})
-		return
-	}
-	busy := ed.saving || ed.loading
-	modified := ed.modified()
-	ui.Row(c.Key("edbar")).Height(32).Shrink(0).FillWidth().Padding(0, theme.Space(2), 0, theme.Space(3)).Gap(theme.Space(2)).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, shownName(a.editorWhere(cn, ed.path))).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine().Shrink(1).MinWidth(0)
-		ui.Spacer(c)
-		if !ew.local {
-			st := cn.s.Status()
-			kit.Dot(c, stateColor(tok, st.State))
-			if st.State != session.Connected {
-				ui.Text(c, a.pv(a.statusText(m, cn.host, st, c.Now()))).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine().Shrink(1)
-			}
-		}
-		reload := m.EditorReloadFromServer()
-		if ew.local {
-			reload = m.EditorReloadFromDisk()
-		}
-		if (kit.IconButton{Icon: icons.Refresh, Label: reload, Size: kit.Small, Disabled: busy}).Clicked(c, "reload") {
-			a.reloadTab(cn, ed)
-		}
-		if ed.st != nil && (kit.IconButton{Icon: icons.Save, Label: m.EditorSave(), Size: kit.Small, Disabled: busy || !modified}).Clicked(c, "save") {
-			a.saveTab(cn, ed, false)
-		}
-	})
-	ui.Box(c).Height(1).Shrink(0).FillWidth().Background(tok.Line)
-	if im := ed.img; im != nil {
-		ui.Box(c.Key("edimg:" + ed.path)).Grow(1).FillWidth().MinHeight(0).Center().Clip().Padding(theme.Space(4)).Children(func() {
-			switch {
-			case ed.loading:
-				ui.Spinner(c)
-			case im.big || ed.err != "":
-				msg := m.ImageTooLarge(humanSize(ed.ver.Size))
-				if !im.big {
-					msg = m.ImageFailed(securityText(m, ed.err))
-				}
-				ui.Column(c).Gap(theme.Space(2)).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, icons.Warning.SVG).Size(22, 22).TextColor(tok.Warning)
-					ui.Text(c, msg).FontSize(theme.Footnote).TextColor(tok.TextMuted)
-				})
-			case im.bmp != nil:
-				ui.Image(c, im.bmp).Fill().Fit(ui.ScaleDown).Label(shownName(ed.name))
-			}
-		})
-	} else {
-		if a.hasBackground() {
-			ed.st.Theme = editor.DefaultTheme(c.Theme())
-			// Nonzero RGB with zero alpha avoids the editor's zero-value
-			// default substitution while leaving only its default fill clear.
-			bg := tok.Canvas
-			bg.A = 0
-			ed.st.Theme.Background = bg
-		} else {
-			ed.st.Theme = nil
-		}
-		v := editor.View(c.Key("ed:"+ed.path), ed.st).Grow(1).FillWidth().MinHeight(0)
-		if !ed.focused {
-			v.Focus()
-			ed.focused = true
-		}
-	}
-	ui.Box(c).Height(1).Shrink(0).FillWidth().Background(tok.Line)
-	ui.Row(c.Key("edstatus")).Height(28).Shrink(0).FillWidth().Padding(0, theme.Space(3)).Gap(theme.Space(2)).AlignItems(ui.Center).Background(tok.Fill).Children(func() {
-		if ed.st != nil {
-			a.syntaxSelect(c, ed, m)
-		}
-		ui.Spacer(c)
-		switch {
-		case busy:
-			ui.Spinner(c)
-		case ed.err != "" && ed.st != nil:
-			ui.Text(c, m.ErrGeneric(securityText(m, ed.err))).FontSize(theme.Caption).TextColor(tok.Danger).SingleLine().Shrink(1)
-		case modified:
-			ui.Text(c, m.EditorModified()).FontSize(theme.Caption).TextColor(tok.Accent).SingleLine()
-		}
-		switch {
-		case ed.st != nil:
-			ui.Text(c, humanSize(int64(ed.st.Buffer.Len()))).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()
-		case ed.img.bmp != nil:
-			bw, bh := ed.img.bmp.Size()
-			ui.Text(c, m.ImageDims(strconv.Itoa(bw), strconv.Itoa(bh), humanSize(ed.ver.Size))).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()
-		}
-	})
-}
-
-// syntaxSelect chooses the syntax the editor colors its text as.
-func (a *App) syntaxSelect(c *ui.Context, ed *editState, m locales.Messages) {
-	plain := m.PlainText()
-	opts := []string{plain}
-	for _, l := range editor.Languages() {
-		opts = append(opts, l.Name)
-	}
-	choice := ed.lang
-	if choice == "" {
-		choice = plain
-	}
-	kit.Select(c.Key("syntax"), &choice, opts).Label(m.EditorSyntax()).Tooltip(m.EditorSyntax()).FontSize(theme.Caption)
-	if choice == plain {
-		choice = ""
-	}
-	if choice != ed.lang {
-		ed.lang = choice
-		ed.st.Buffer.SetLanguage(editor.LanguageNamed(choice))
-	}
 }
 
 // toast shows a toast at the next frame, from the UI thread.

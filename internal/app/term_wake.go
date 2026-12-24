@@ -41,17 +41,11 @@ func (w *paneWake) ask(invalidate func(), after func(time.Duration, func())) {
 // afterFunc is time.AfterFunc for paneWake.ask.
 func afterFunc(d time.Duration, fn func()) { time.AfterFunc(d, fn) }
 
-// markShown notes, at the end of the frame of window w, which of its
-// terminals it drew (termElement sets their drawn to a.frame, which
-// counts the frames of every window), and that their sessions wake w.
-func (a *App) markShown(w *winState) {
-	for _, it := range w.ws.Items() {
-		cn := a.conns[it.ID]
-		if cn == nil {
-			continue
-		}
-		cn.wid.Store(int32(w.id))
-		if cn.tv != nil {
+// markShown notes, at the end of a frame, which terminals it drew
+// (termElement sets their drawn to a.frame, which counts the frames).
+func (a *App) markShown() {
+	for _, it := range a.ws.Items() {
+		if cn := a.conns[it.ID]; cn != nil && cn.tv != nil {
 			cn.wake.shown.Store(cn.drawn == a.frame)
 		}
 	}

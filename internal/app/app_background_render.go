@@ -37,20 +37,6 @@ func (a *App) backgroundContentFill(col ui.Color) ui.Color {
 	return col
 }
 
-func (a *App) editorWindowFill(col ui.Color) ui.Color {
-	if a.hasBackground() {
-		return a.backgroundContentFill(col)
-	}
-	return ui.Transparent
-}
-
-func (a *App) editorChromeFill(col ui.Color) ui.Color {
-	if a.hasBackground() {
-		return a.chromeFill(col)
-	}
-	return ui.Transparent
-}
-
 // contentSurfaceFill leaves the owning content region as the only image tint;
 // cards must not hide the image or compound that region's configured opacity.
 // Controls and overlays retain their own readable fills.
@@ -90,15 +76,6 @@ func (a *App) paneBackground(c *ui.Context, pane ui.Element, tok theme.Tokens, c
 			p.Fill(r, a.backgroundContentFill(col), 0)
 		})
 	})
-}
-
-// backgroundSeparator gives a standalone edge the same image tint as its band.
-func (a *App) backgroundSeparator(c *ui.Context, edge, fill ui.Color) ui.Element {
-	el := ui.Box(c).Background(edge)
-	if a.hasBackground() {
-		el.Background(fill).Draw(func(p *ui.Painter, r ui.Rect) { p.Fill(r, edge, 0) })
-	}
-	return el
 }
 
 // canvasAlpha and paneAlpha are how much of their fill the canvas of the

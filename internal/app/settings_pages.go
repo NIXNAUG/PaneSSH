@@ -115,13 +115,9 @@ func (a *App) openSettings(p prefPage) {
 		// it was left.
 		delete(a.pageScrolls, "prefpage:"+string(p))
 	}
-	a.main.page, a.pref = pageSettings, p
+	a.page, a.pref = pageSettings, p
 	// The login item may have changed in the system's settings.
 	a.login.known = false
-	if a.winState != a.main {
-		// Only the main window shows the settings.
-		a.focusWindow(a.main)
-	}
 }
 
 // closeSettings goes back to what showed before them, the focused terminal

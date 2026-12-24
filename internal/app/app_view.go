@@ -1,7 +1,6 @@
 package app
 
 import (
-	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -11,20 +10,10 @@ import (
 )
 
 // View builds the main window.
-func (a *App) View(c *ui.Context) { a.frameView(c, a.main) }
-
-// frameView builds workspace window w (see app_winstate.go): the main one, or
-// another without the sidebar and the settings.
-func (a *App) frameView(c *ui.Context, w *winState) {
+func (a *App) View(c *ui.Context) {
+	w := a.winState
 	a.mu.Lock()
-	if w == a.main {
-		a.svc, a.live = c.Services(), true
-	} else {
-		if a.wsSvc == nil {
-			a.wsSvc = map[int]ui.Services{}
-		}
-		a.wsSvc[w.id] = c.Services()
-	}
+	a.svc, a.live = c.Services(), true
 	a.mu.Unlock()
 	a.frame++
 	// Native callbacks run between frames and use the real clock; the Tester
@@ -32,44 +21,23 @@ func (a *App) frameView(c *ui.Context, w *winState) {
 	if a.p.Post == nil {
 		a.clip.now = func() time.Time { return c.Now() }
 	}
-	// What was posted runs in the window last focused, as between frames.
 	a.drain()
-	if !slices.Contains(a.wins, w) {
-		return
-	}
-	a.winState = w
-	if c.WindowActive() {
-		a.focusWin = w
-	}
-	defer a.settle()
-	defer a.noteHeld()
-	defer a.markShown(w)
-	a.closeEmpty(w)
-	a.applyZoom(c, w == a.main)
-	c.Root().ObserveInput(func(ev ui.InputEvent) { a.focusWin = w })
-	sheets := w == a.sheetWin()
+	defer a.markShown()
+	a.applyZoom(c, true)
 	m := locales.In(c.Locale())
-	if sheets {
-		for _, t := range a.toasts {
-			c.AddToast(t(m))
-		}
-		a.toasts = nil
+	for _, t := range a.toasts {
+		c.AddToast(t(m))
 	}
+	a.toasts = nil
 	w.tabKeys.digits = [10]bool{}
 	if !a.ready() {
-		if w == a.main {
-			a.unlockView(c)
-		}
+		a.unlockView(c)
 		return
 	}
-	if w == a.main {
-		a.commitAgentSocket()
-		a.commitPrompt()
-	}
+	a.commitAgentSocket()
+	a.commitPrompt()
 	a.commitMetricsMount()
-	if w == a.main {
-		a.syncWatches()
-	}
+	a.syncWatches()
 	a.syncMetrics()
 	a.wakeUndo(c)
 	a.followCwd(c)
@@ -105,12 +73,7 @@ func (a *App) frameView(c *ui.Context, w *winState) {
 		w.tabKeys.digits = [10]bool{}
 	}
 	a.observeLayout(c)
-	a.closeAskView(c, m, w)
 
-	if !sheets {
-		a.ContextMenuView(c)
-		return
-	}
 	a.editorView(c, m)
 	a.groupView(c, m)
 	a.tabRenameView(c, m)

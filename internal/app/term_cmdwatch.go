@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -160,44 +161,18 @@ func (a *App) clearCmdWatch() {
 	}
 }
 
-// visibleTabs returns the set of tabs currently visible across all open
-// windows, once the app is ready.
-func (a *App) visibleTabs() map[*layout.Tab]bool {
-	vis := make(map[*layout.Tab]bool, len(a.wins))
-	if !a.ready() {
-		return vis
+// visibleTab is the tab in sight, nil for none.
+func (a *App) visibleTab() *layout.Tab {
+	if !a.ready() || a.page != pageWorkspace || a.shellView != shellViewContent {
+		return nil
 	}
-	for _, w := range a.wins {
-		if w.gone || w.page != pageWorkspace || w.shellView != shellViewContent {
-			continue
-		}
-		if t := w.ws.ActiveTab(); t != nil {
-			vis[t] = true
-		}
-	}
-	return vis
+	return a.ws.ActiveTab()
 }
 
 // paneVisible reports whether the pane with ID id is in a currently visible tab.
 func (a *App) paneVisible(id int) bool {
-	if !a.ready() {
-		return false
-	}
-	for _, w := range a.wins {
-		if w.gone || w.page != pageWorkspace || w.shellView != shellViewContent {
-			continue
-		}
-		t := w.ws.ActiveTab()
-		if t == nil {
-			continue
-		}
-		for _, it := range t.Items() {
-			if it.ID == id {
-				return true
-			}
-		}
-	}
-	return false
+	t := a.visibleTab()
+	return t != nil && slices.ContainsFunc(t.Items(), func(it layout.Item) bool { return it.ID == id })
 }
 
 // watchCommands advances command-completion detection for every terminal pane
@@ -221,23 +196,17 @@ func (a *App) watchCommandsAt(now time.Time, after func(time.Duration)) {
 		return
 	}
 	minDur := time.Duration(a.settings.CommandDoneMinSeconds) * time.Second
-	vis := a.visibleTabs()
-	for _, w := range a.wins {
-		for _, t := range w.ws.Tabs {
-			visible := vis[t]
-			for _, it := range t.Items() {
-				cn := a.conns[it.ID]
-				if cn == nil || cn.kind != layout.Terminal || cn.s == nil || cn.s.Term == nil {
-					continue
-				}
-				wasDone := cn.cmd.done
-				a.watchPaneCommand(cn, visible, minDur, now, after)
-				if cn.cmd.done != wasDone && w != a.winState {
-					a.invalidateWin(w.id)
-				}
-				if cn.cmd.done && !wasDone {
-					a.commandDone(cn)
-				}
+	shown := a.visibleTab()
+	for _, t := range a.ws.Tabs {
+		for _, it := range t.Items() {
+			cn := a.conns[it.ID]
+			if cn == nil || cn.kind != layout.Terminal || cn.s == nil || cn.s.Term == nil {
+				continue
+			}
+			wasDone := cn.cmd.done
+			a.watchPaneCommand(cn, t == shown, minDur, now, after)
+			if cn.cmd.done && !wasDone {
+				a.commandDone(cn)
 			}
 		}
 	}

@@ -23,7 +23,6 @@ import (
 const (
 	actQuickConnect   = "quickConnect"
 	actNewTab         = "newTab"
-	actNewWindow      = "newWindow"
 	actClosePane      = "closePane"
 	actSplitRight     = "splitRight"
 	actSplitDown      = "splitDown"
@@ -101,7 +100,9 @@ func (a *App) selectTabNumber(n int) {
 	if i < 0 {
 		return
 	}
-	a.selectTab(a.ws.Tabs[i])
+	if cn := a.conns[a.ws.Tabs[i].Focused().ID]; cn != nil {
+		a.showPane(cn)
+	}
 }
 
 // actionScope is where an action's shortcut acts.
@@ -145,7 +146,6 @@ type action struct {
 var actions = append([]action{
 	{actQuickConnect, locales.Messages.QuickConnect, icons.Quick, keymap.Combo{Mods: appMods, Key: ui.KeyK}, scopeMain},
 	{actNewTab, locales.Messages.NewTab, icons.Add, keymap.Combo{Mods: appMods, Key: ui.KeyT}, scopeMain},
-	{actNewWindow, locales.Messages.NewWindow, icons.NewWindow, keymap.Combo{Mods: appMods, Key: ui.KeyN}, scopeMain},
 	{actClosePane, locales.Messages.ClosePane, icons.Close, keymap.Combo{Mods: appMods, Key: ui.KeyW}, scopeMain},
 	{actSplitRight, locales.Messages.SplitRight, icons.SplitRight, keymap.Combo{Mods: appMods, Key: ui.KeyD}, scopeMain},
 	{actSplitDown, locales.Messages.SplitDown, icons.SplitDown, keymap.Combo{Mods: appMods, Key: ui.KeyE}, scopeMain},
@@ -515,38 +515,32 @@ func (a *App) altTabKey(ev ui.InputEvent) bool {
 // Closing the welcome page must not dismiss a sheet or a retained draft.
 // MyGo excludes shortcuts behind modals, but a sheet can also open while
 // the action is queued or while macOS is leaving full screen.
-func (a *App) canCloseWelcome(w *winState) bool {
+func (a *App) canCloseWelcome() bool {
 	// File queues and terminal transfers stay busy even with KeepAwake off.
-	if w == a.main && a.awake.Busy() != 0 {
+	if a.awake.Busy() != 0 {
 		return false
 	}
-	return w.page == pageWorkspace && len(w.ws.Tabs) == 0 && !w.gone && !w.closeAsk &&
+	return a.page == pageWorkspace && len(a.ws.Tabs) == 0 &&
 		a.settings.CloseBehavior == settings.CloseToTray && !a.quitting.Load() && a.form == nil && a.quick == nil && a.group == nil && a.credForm == nil && a.proxyForm == nil && a.imp == nil && a.xfer.ask == nil && a.xfer.drop == nil
 }
 
 // CanHideMainWindow rechecks the original target after a native transition.
-func (a *App) CanHideMainWindow() bool { return a.canCloseWelcome(a.main) }
+func (a *App) CanHideMainWindow() bool { return a.canCloseWelcome() }
 
 func (a *App) closePaneAction() {
-	w := a.winState
-	if w.page != pageWorkspace {
+	if a.page != pageWorkspace {
 		return
 	}
-	if len(w.ws.Tabs) != 0 {
+	if len(a.ws.Tabs) != 0 {
 		a.CloseFocused()
 		return
 	}
-	if a.p.HideMainWindow == nil || !a.canCloseWelcome(w) {
+	if a.p.HideMainWindow == nil || !a.canCloseWelcome() {
 		return
 	}
 	a.post(func() {
-		if !slices.Contains(a.wins, w) || !a.canCloseWelcome(w) {
-			return
-		}
-		if w == a.main {
+		if a.canCloseWelcome() {
 			a.p.HideMainWindow()
-		} else {
-			a.closeWindow(w)
 		}
 	})
 }
@@ -583,8 +577,6 @@ func (a *App) runAction(id string) {
 		} else if id := a.selectedHost(); id != "" {
 			a.Connect(id, openAt{})
 		}
-	case actNewWindow:
-		a.NewWindow()
 	case actClosePane:
 		a.closePaneAction()
 	case actSplitRight:

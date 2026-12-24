@@ -64,4 +64,4 @@ func (s *tabSysChar) take(m tabKeyMessage, down func(uintptr) bool) bool {
 }
 
 // WatchTabKeys installs the main workspace's tab key handler.
-func (a *App) WatchTabKeys(hwnd uintptr) { a.main.tabKeys.watch(hwnd) }
+func (a *App) WatchTabKeys(hwnd uintptr) { a.tabKeys.watch(hwnd) }

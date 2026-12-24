@@ -115,26 +115,20 @@ func (a *App) syncMetrics() {
 	var order []string
 
 	active := map[int]bool{}
-	// The active tab of each window showing its sessions; the main one
-	// shows none while minimized.
-	for _, w := range a.wins {
-		if w.page != pageWorkspace || w.gone || w == a.main && a.minimizedNow() {
-			continue
-		}
-		if w.shellView != shellViewContent {
-			// A page of the dashboard: the servers it shows, by their
-			// watches or the terminals open on them.
-			for _, cn := range a.conns {
-				if cn.s != nil && watchShown(w, cn.host.ID) {
-					active[cn.id] = true
-				}
+	// What the window shows, nothing while minimized.
+	switch t := a.ws.ActiveTab(); {
+	case a.page != pageWorkspace || a.minimizedNow():
+	case a.shellView != shellViewContent:
+		// A page of the dashboard: the servers it shows, by their watches
+		// or the terminals open on them.
+		for _, cn := range a.conns {
+			if cn.s != nil && a.watchShown(cn.host.ID) {
+				active[cn.id] = true
 			}
-			continue
 		}
-		if t := w.ws.ActiveTab(); t != nil {
-			for _, p := range t.Panes() {
-				active[p.Item.ID] = true
-			}
+	case t != nil:
+		for _, p := range t.Panes() {
+			active[p.Item.ID] = true
 		}
 	}
 	for _, cn := range a.conns {

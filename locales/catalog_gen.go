@@ -597,21 +597,21 @@ func (msgs Messages) ClosePane() string {
 	return Catalog.Format(msgs.locale, "closePane", nil)
 }
 
-// CloseTab says "Close Tab"
+// CloseTab says "Close"
 // in the language the app shows.
 func CloseTab() string { return In(i18n.Locale()).CloseTab() }
 
-// CloseTab says "Close Tab"
+// CloseTab says "Close"
 // in the language of msgs.
 func (msgs Messages) CloseTab() string {
 	return Catalog.Format(msgs.locale, "closeTab", nil)
 }
 
-// NewTab says "New Tab"
+// NewTab says "New Terminal"
 // in the language the app shows.
 func NewTab() string { return In(i18n.Locale()).NewTab() }
 
-// NewTab says "New Tab"
+// NewTab says "New Terminal"
 // in the language of msgs.
 func (msgs Messages) NewTab() string {
 	return Catalog.Format(msgs.locale, "newTab", nil)
@@ -1155,6 +1155,16 @@ func ShellVRAM() string { return In(i18n.Locale()).ShellVRAM() }
 // in the language of msgs.
 func (msgs Messages) ShellVRAM() string {
 	return Catalog.Format(msgs.locale, "shellVRAM", nil)
+}
+
+// VramShared says "shared with memory"
+// in the language the app shows.
+func VramShared() string { return In(i18n.Locale()).VramShared() }
+
+// VramShared says "shared with memory"
+// in the language of msgs.
+func (msgs Messages) VramShared() string {
+	return Catalog.Format(msgs.locale, "vramShared", nil)
 }
 
 // ShellSwitchGauge says "Toggle gauge"
@@ -2021,16 +2031,6 @@ func (msgs Messages) ClearFinished() string {
 	return Catalog.Format(msgs.locale, "clearFinished", nil)
 }
 
-// OpenInNewTab says "Open in new tab"
-// in the language the app shows.
-func OpenInNewTab() string { return In(i18n.Locale()).OpenInNewTab() }
-
-// OpenInNewTab says "Open in new tab"
-// in the language of msgs.
-func (msgs Messages) OpenInNewTab() string {
-	return Catalog.Format(msgs.locale, "openInNewTab", nil)
-}
-
 // DuplicateSession says "Duplicate Session"
 // in the language the app shows.
 func DuplicateSession() string { return In(i18n.Locale()).DuplicateSession() }
@@ -2161,16 +2161,6 @@ func (msgs Messages) SplitPanes() string {
 	return Catalog.Format(msgs.locale, "splitPanes", nil)
 }
 
-// NewFilesTab says "New files tab"
-// in the language the app shows.
-func NewFilesTab() string { return In(i18n.Locale()).NewFilesTab() }
-
-// NewFilesTab says "New files tab"
-// in the language of msgs.
-func (msgs Messages) NewFilesTab() string {
-	return Catalog.Format(msgs.locale, "newFilesTab", nil)
-}
-
 // AddTerminal says "Add a terminal"
 // in the language the app shows.
 func AddTerminal() string { return In(i18n.Locale()).AddTerminal() }
@@ -2219,26 +2209,6 @@ func TilePanes() string { return In(i18n.Locale()).TilePanes() }
 // in the language of msgs.
 func (msgs Messages) TilePanes() string {
 	return Catalog.Format(msgs.locale, "tilePanes", nil)
-}
-
-// InNewTab says "New tab"
-// in the language the app shows.
-func InNewTab() string { return In(i18n.Locale()).InNewTab() }
-
-// InNewTab says "New tab"
-// in the language of msgs.
-func (msgs Messages) InNewTab() string {
-	return Catalog.Format(msgs.locale, "inNewTab", nil)
-}
-
-// InNewWindow says "New window"
-// in the language the app shows.
-func InNewWindow() string { return In(i18n.Locale()).InNewWindow() }
-
-// InNewWindow says "New window"
-// in the language of msgs.
-func (msgs Messages) InNewWindow() string {
-	return Catalog.Format(msgs.locale, "inNewWindow", nil)
 }
 
 // FilesPane says "Files · {host}"
@@ -3851,11 +3821,11 @@ func (msgs Messages) QuickPasswordHint() string {
 	return Catalog.Format(msgs.locale, "quickPasswordHint", nil)
 }
 
-// QuickTempNote says "A temporary connection: nothing is saved, and its password is forgotten when its tab closes."
+// QuickTempNote says "A temporary connection: nothing is saved, and its password is forgotten when its session closes."
 // in the language the app shows.
 func QuickTempNote() string { return In(i18n.Locale()).QuickTempNote() }
 
-// QuickTempNote says "A temporary connection: nothing is saved, and its password is forgotten when its tab closes."
+// QuickTempNote says "A temporary connection: nothing is saved, and its password is forgotten when its session closes."
 // in the language of msgs.
 func (msgs Messages) QuickTempNote() string {
 	return Catalog.Format(msgs.locale, "quickTempNote", nil)
@@ -5523,6 +5493,36 @@ func EditorNoFile() string { return In(i18n.Locale()).EditorNoFile() }
 // in the language of msgs.
 func (msgs Messages) EditorNoFile() string {
 	return Catalog.Format(msgs.locale, "editorNoFile", nil)
+}
+
+// EditorGoToLine says "Go to Line"
+// in the language the app shows.
+func EditorGoToLine() string { return In(i18n.Locale()).EditorGoToLine() }
+
+// EditorGoToLine says "Go to Line"
+// in the language of msgs.
+func (msgs Messages) EditorGoToLine() string {
+	return Catalog.Format(msgs.locale, "editorGoToLine", nil)
+}
+
+// EditorLineEnding says "Line ending"
+// in the language the app shows.
+func EditorLineEnding() string { return In(i18n.Locale()).EditorLineEnding() }
+
+// EditorLineEnding says "Line ending"
+// in the language of msgs.
+func (msgs Messages) EditorLineEnding() string {
+	return Catalog.Format(msgs.locale, "editorLineEnding", nil)
+}
+
+// OpenTerminalHere says "Open Terminal Here"
+// in the language the app shows.
+func OpenTerminalHere() string { return In(i18n.Locale()).OpenTerminalHere() }
+
+// OpenTerminalHere says "Open Terminal Here"
+// in the language of msgs.
+func (msgs Messages) OpenTerminalHere() string {
+	return Catalog.Format(msgs.locale, "openTerminalHere", nil)
 }
 
 // FollowTerminal says "Follow terminal"
@@ -9365,61 +9365,41 @@ func (msgs Messages) MoreActions() string {
 	return Catalog.Format(msgs.locale, "moreActions", nil)
 }
 
-// CloseOtherTabs says "Close Other Tabs"
+// CloseOtherTabs says "Close Others"
 // in the language the app shows.
 func CloseOtherTabs() string { return In(i18n.Locale()).CloseOtherTabs() }
 
-// CloseOtherTabs says "Close Other Tabs"
+// CloseOtherTabs says "Close Others"
 // in the language of msgs.
 func (msgs Messages) CloseOtherTabs() string {
 	return Catalog.Format(msgs.locale, "closeOtherTabs", nil)
 }
 
-// CloseTabsLeft says "Close Tabs to the Left"
-// in the language the app shows.
-func CloseTabsLeft() string { return In(i18n.Locale()).CloseTabsLeft() }
-
-// CloseTabsLeft says "Close Tabs to the Left"
-// in the language of msgs.
-func (msgs Messages) CloseTabsLeft() string {
-	return Catalog.Format(msgs.locale, "closeTabsLeft", nil)
-}
-
-// CloseTabsRight says "Close Tabs to the Right"
-// in the language the app shows.
-func CloseTabsRight() string { return In(i18n.Locale()).CloseTabsRight() }
-
-// CloseTabsRight says "Close Tabs to the Right"
-// in the language of msgs.
-func (msgs Messages) CloseTabsRight() string {
-	return Catalog.Format(msgs.locale, "closeTabsRight", nil)
-}
-
-// CloseHostTabs says "Close All Tabs of This Host"
+// CloseHostTabs says "Close All of This Host"
 // in the language the app shows.
 func CloseHostTabs() string { return In(i18n.Locale()).CloseHostTabs() }
 
-// CloseHostTabs says "Close All Tabs of This Host"
+// CloseHostTabs says "Close All of This Host"
 // in the language of msgs.
 func (msgs Messages) CloseHostTabs() string {
 	return Catalog.Format(msgs.locale, "closeHostTabs", nil)
 }
 
-// CloseOtherHostTabs says "Close Tabs of Other Hosts"
+// CloseOtherHostTabs says "Close Those of Other Hosts"
 // in the language the app shows.
 func CloseOtherHostTabs() string { return In(i18n.Locale()).CloseOtherHostTabs() }
 
-// CloseOtherHostTabs says "Close Tabs of Other Hosts"
+// CloseOtherHostTabs says "Close Those of Other Hosts"
 // in the language of msgs.
 func (msgs Messages) CloseOtherHostTabs() string {
 	return Catalog.Format(msgs.locale, "closeOtherHostTabs", nil)
 }
 
-// CloseAllTabs says "Close All Tabs"
+// CloseAllTabs says "Close All"
 // in the language the app shows.
 func CloseAllTabs() string { return In(i18n.Locale()).CloseAllTabs() }
 
-// CloseAllTabs says "Close All Tabs"
+// CloseAllTabs says "Close All"
 // in the language of msgs.
 func (msgs Messages) CloseAllTabs() string {
 	return Catalog.Format(msgs.locale, "closeAllTabs", nil)
@@ -9667,11 +9647,11 @@ func (msgs Messages) TmuxAttachHere() string {
 	return Catalog.Format(msgs.locale, "tmuxAttachHere", nil)
 }
 
-// TmuxOpenTab says "Open in New Tab"
+// TmuxOpenTab says "Open in New Terminal"
 // in the language the app shows.
 func TmuxOpenTab() string { return In(i18n.Locale()).TmuxOpenTab() }
 
-// TmuxOpenTab says "Open in New Tab"
+// TmuxOpenTab says "Open in New Terminal"
 // in the language of msgs.
 func (msgs Messages) TmuxOpenTab() string {
 	return Catalog.Format(msgs.locale, "tmuxOpenTab", nil)
@@ -9839,21 +9819,21 @@ func (msgs Messages) TmuxOpenBackground() string {
 	return Catalog.Format(msgs.locale, "tmuxOpenBackground", nil)
 }
 
-// TmuxBusyNewTab says "The terminal is running a program, so the session opened in a new tab."
+// TmuxBusyNewTab says "The terminal is running a program, so the session opened in a new terminal."
 // in the language the app shows.
 func TmuxBusyNewTab() string { return In(i18n.Locale()).TmuxBusyNewTab() }
 
-// TmuxBusyNewTab says "The terminal is running a program, so the session opened in a new tab."
+// TmuxBusyNewTab says "The terminal is running a program, so the session opened in a new terminal."
 // in the language of msgs.
 func (msgs Messages) TmuxBusyNewTab() string {
 	return Catalog.Format(msgs.locale, "tmuxBusyNewTab", nil)
 }
 
-// TmuxUnknownNewTab says "Could not tell whether the terminal is free, so the session opened in a new tab."
+// TmuxUnknownNewTab says "Could not tell whether the terminal is free, so the session opened in a new terminal."
 // in the language the app shows.
 func TmuxUnknownNewTab() string { return In(i18n.Locale()).TmuxUnknownNewTab() }
 
-// TmuxUnknownNewTab says "Could not tell whether the terminal is free, so the session opened in a new tab."
+// TmuxUnknownNewTab says "Could not tell whether the terminal is free, so the session opened in a new terminal."
 // in the language of msgs.
 func (msgs Messages) TmuxUnknownNewTab() string {
 	return Catalog.Format(msgs.locale, "tmuxUnknownNewTab", nil)
@@ -14299,21 +14279,21 @@ func (msgs Messages) AiPermissionSection() string {
 	return Catalog.Format(msgs.locale, "aiPermissionSection", nil)
 }
 
-// FilesPaneBusy says "The files pane of this tab is still transferring. Finish or cancel its transfers first."
+// FilesPaneBusy says "The files pane here is still transferring. Finish or cancel its transfers first."
 // in the language the app shows.
 func FilesPaneBusy() string { return In(i18n.Locale()).FilesPaneBusy() }
 
-// FilesPaneBusy says "The files pane of this tab is still transferring. Finish or cancel its transfers first."
+// FilesPaneBusy says "The files pane here is still transferring. Finish or cancel its transfers first."
 // in the language of msgs.
 func (msgs Messages) FilesPaneBusy() string {
 	return Catalog.Format(msgs.locale, "filesPaneBusy", nil)
 }
 
-// AiPaneBusy says "The AI assistant of this tab is still working. Stop it first."
+// AiPaneBusy says "The AI assistant here is still working. Stop it first."
 // in the language the app shows.
 func AiPaneBusy() string { return In(i18n.Locale()).AiPaneBusy() }
 
-// AiPaneBusy says "The AI assistant of this tab is still working. Stop it first."
+// AiPaneBusy says "The AI assistant here is still working. Stop it first."
 // in the language of msgs.
 func (msgs Messages) AiPaneBusy() string {
 	return Catalog.Format(msgs.locale, "aiPaneBusy", nil)
@@ -14999,11 +14979,11 @@ func (msgs Messages) TerminalFallbackFont() string {
 	return Catalog.Format(msgs.locale, "terminalFallbackFont", nil)
 }
 
-// RenameTabEllipsis says "Rename Tab…"
+// RenameTabEllipsis says "Rename…"
 // in the language the app shows.
 func RenameTabEllipsis() string { return In(i18n.Locale()).RenameTabEllipsis() }
 
-// RenameTabEllipsis says "Rename Tab…"
+// RenameTabEllipsis says "Rename…"
 // in the language of msgs.
 func (msgs Messages) RenameTabEllipsis() string {
 	return Catalog.Format(msgs.locale, "renameTabEllipsis", nil)
@@ -15019,11 +14999,11 @@ func (msgs Messages) CopyHostIP() string {
 	return Catalog.Format(msgs.locale, "copyHostIP", nil)
 }
 
-// TabColor says "Tab Color"
+// TabColor says "Color"
 // in the language the app shows.
 func TabColor() string { return In(i18n.Locale()).TabColor() }
 
-// TabColor says "Tab Color"
+// TabColor says "Color"
 // in the language of msgs.
 func (msgs Messages) TabColor() string {
 	return Catalog.Format(msgs.locale, "tabColor", nil)
@@ -15039,41 +15019,41 @@ func (msgs Messages) TabColorNone() string {
 	return Catalog.Format(msgs.locale, "tabColorNone", nil)
 }
 
-// GoToTab says "Go to Tab {n}"
+// GoToTab says "Go to Open Session {n}"
 // in the language the app shows.
 func GoToTab(n string) string { return In(i18n.Locale()).GoToTab(n) }
 
-// GoToTab says "Go to Tab {n}"
+// GoToTab says "Go to Open Session {n}"
 // in the language of msgs.
 func (msgs Messages) GoToTab(n string) string {
 	return Catalog.Format(msgs.locale, "goToTab", map[string]any{"n": n})
 }
 
-// GoToLastTab says "Go to Last Tab"
+// GoToLastTab says "Go to Last Open Session"
 // in the language the app shows.
 func GoToLastTab() string { return In(i18n.Locale()).GoToLastTab() }
 
-// GoToLastTab says "Go to Last Tab"
+// GoToLastTab says "Go to Last Open Session"
 // in the language of msgs.
 func (msgs Messages) GoToLastTab() string {
 	return Catalog.Format(msgs.locale, "goToLastTab", nil)
 }
 
-// RenameTab says "Rename Tab"
+// RenameTab says "Rename Session"
 // in the language the app shows.
 func RenameTab() string { return In(i18n.Locale()).RenameTab() }
 
-// RenameTab says "Rename Tab"
+// RenameTab says "Rename Session"
 // in the language of msgs.
 func (msgs Messages) RenameTab() string {
 	return Catalog.Format(msgs.locale, "renameTab", nil)
 }
 
-// TabName says "Tab name"
+// TabName says "Session name"
 // in the language the app shows.
 func TabName() string { return In(i18n.Locale()).TabName() }
 
-// TabName says "Tab name"
+// TabName says "Session name"
 // in the language of msgs.
 func (msgs Messages) TabName() string {
 	return Catalog.Format(msgs.locale, "tabName", nil)
@@ -16945,134 +16925,44 @@ func (msgs Messages) FileSearchResults() string {
 	return Catalog.Format(msgs.locale, "fileSearchResults", nil)
 }
 
-// NewWindow says "New Window"
-// in the language the app shows.
-func NewWindow() string { return In(i18n.Locale()).NewWindow() }
-
-// NewWindow says "New Window"
-// in the language of msgs.
-func (msgs Messages) NewWindow() string {
-	return Catalog.Format(msgs.locale, "newWindow", nil)
-}
-
-// MoveToNewWindow says "Move to New Window"
-// in the language the app shows.
-func MoveToNewWindow() string { return In(i18n.Locale()).MoveToNewWindow() }
-
-// MoveToNewWindow says "Move to New Window"
-// in the language of msgs.
-func (msgs Messages) MoveToNewWindow() string {
-	return Catalog.Format(msgs.locale, "moveToNewWindow", nil)
-}
-
-// MoveToWindow says "Move to Window"
-// in the language the app shows.
-func MoveToWindow() string { return In(i18n.Locale()).MoveToWindow() }
-
-// MoveToWindow says "Move to Window"
-// in the language of msgs.
-func (msgs Messages) MoveToWindow() string {
-	return Catalog.Format(msgs.locale, "moveToWindow", nil)
-}
-
-// MoveToNewTab says "Move to New Tab"
+// MoveToNewTab says "Show on Its Own"
 // in the language the app shows.
 func MoveToNewTab() string { return In(i18n.Locale()).MoveToNewTab() }
 
-// MoveToNewTab says "Move to New Tab"
+// MoveToNewTab says "Show on Its Own"
 // in the language of msgs.
 func (msgs Messages) MoveToNewTab() string {
 	return Catalog.Format(msgs.locale, "moveToNewTab", nil)
 }
 
-// SeparateIntoTabs says "Separate into Tabs"
+// SeparateIntoTabs says "Undo Split"
 // in the language the app shows.
 func SeparateIntoTabs() string { return In(i18n.Locale()).SeparateIntoTabs() }
 
-// SeparateIntoTabs says "Separate into Tabs"
+// SeparateIntoTabs says "Undo Split"
 // in the language of msgs.
 func (msgs Messages) SeparateIntoTabs() string {
 	return Catalog.Format(msgs.locale, "separateIntoTabs", nil)
 }
 
-// SplitIntoCurrentTabRight says "Split into Current Tab (Right)"
+// SplitIntoCurrentTabRight says "Add to Current View (Right)"
 // in the language the app shows.
 func SplitIntoCurrentTabRight() string { return In(i18n.Locale()).SplitIntoCurrentTabRight() }
 
-// SplitIntoCurrentTabRight says "Split into Current Tab (Right)"
+// SplitIntoCurrentTabRight says "Add to Current View (Right)"
 // in the language of msgs.
 func (msgs Messages) SplitIntoCurrentTabRight() string {
 	return Catalog.Format(msgs.locale, "splitIntoCurrentTabRight", nil)
 }
 
-// SplitIntoCurrentTabDown says "Split into Current Tab (Below)"
+// SplitIntoCurrentTabDown says "Add to Current View (Below)"
 // in the language the app shows.
 func SplitIntoCurrentTabDown() string { return In(i18n.Locale()).SplitIntoCurrentTabDown() }
 
-// SplitIntoCurrentTabDown says "Split into Current Tab (Below)"
+// SplitIntoCurrentTabDown says "Add to Current View (Below)"
 // in the language of msgs.
 func (msgs Messages) SplitIntoCurrentTabDown() string {
 	return Catalog.Format(msgs.locale, "splitIntoCurrentTabDown", nil)
-}
-
-// MainWindow says "Main Window"
-// in the language the app shows.
-func MainWindow() string { return In(i18n.Locale()).MainWindow() }
-
-// MainWindow says "Main Window"
-// in the language of msgs.
-func (msgs Messages) MainWindow() string {
-	return Catalog.Format(msgs.locale, "mainWindow", nil)
-}
-
-// WindowNumber says "Window {n}"
-// in the language the app shows.
-func WindowNumber(n string) string { return In(i18n.Locale()).WindowNumber(n) }
-
-// WindowNumber says "Window {n}"
-// in the language of msgs.
-func (msgs Messages) WindowNumber(n string) string {
-	return Catalog.Format(msgs.locale, "windowNumber", map[string]any{"n": n})
-}
-
-// CloseWindowTitle says "Close This Window?"
-// in the language the app shows.
-func CloseWindowTitle() string { return In(i18n.Locale()).CloseWindowTitle() }
-
-// CloseWindowTitle says "Close This Window?"
-// in the language of msgs.
-func (msgs Messages) CloseWindowTitle() string {
-	return Catalog.Format(msgs.locale, "closeWindowTitle", nil)
-}
-
-// CloseWindowBody says "{count} sessions in this window will be disconnected. You can move them to the main window instead."
-// in the language the app shows.
-func CloseWindowBody(count string) string { return In(i18n.Locale()).CloseWindowBody(count) }
-
-// CloseWindowBody says "{count} sessions in this window will be disconnected. You can move them to the main window instead."
-// in the language of msgs.
-func (msgs Messages) CloseWindowBody(count string) string {
-	return Catalog.Format(msgs.locale, "closeWindowBody", map[string]any{"count": count})
-}
-
-// CloseWindowSessions says "Close Sessions"
-// in the language the app shows.
-func CloseWindowSessions() string { return In(i18n.Locale()).CloseWindowSessions() }
-
-// CloseWindowSessions says "Close Sessions"
-// in the language of msgs.
-func (msgs Messages) CloseWindowSessions() string {
-	return Catalog.Format(msgs.locale, "closeWindowSessions", nil)
-}
-
-// MoveToMainWindow says "Move to Main Window"
-// in the language the app shows.
-func MoveToMainWindow() string { return In(i18n.Locale()).MoveToMainWindow() }
-
-// MoveToMainWindow says "Move to Main Window"
-// in the language of msgs.
-func (msgs Messages) MoveToMainWindow() string {
-	return Catalog.Format(msgs.locale, "moveToMainWindow", nil)
 }
 
 // FileEditor says "Open text files in"

@@ -129,7 +129,7 @@ func TestEditorWindowSaveOnClose(t *testing.T) {
 	editorOn(t, a, tt, "main.go")
 	w, et, ec := openedWindow(t, a, tt, wins, 1)
 	ed := shown(ec)
-	if ed.lang != "Go" || !et.HasText("Go") {
+	if ed.lang != "Go" {
 		t.Errorf("syntax %q", ed.lang)
 	}
 	ed.st.Buffer.Set("package other\n")

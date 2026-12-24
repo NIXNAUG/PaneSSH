@@ -280,10 +280,6 @@ func main() {
 			d.window.Focus()
 		}
 		p.HideMainWindow = welcomeClose(runtime.GOOS, func() *desktop { return d })
-		p.MainWindowPosition = func() (x, y int) {
-			mygo.RunOnMain(func() { x, y = d.window.Position() })
-			return x, y
-		}
 		a, _ = app.New(p)
 		startupLaunch(a)
 		startupLaunch = nil
@@ -329,14 +325,7 @@ func main() {
 		})
 		w.OnRestore(func() { a.SetMinimized(false) })
 		if ownWindowButtons() {
-			// Off the frame that clicked them: closing the window there
-			// would take it down under the view.
-			a.SetWindow(app.WindowControls{
-				Minimize:   func() { go w.Minimize() },
-				Maximize:   func() { go w.Maximize() },
-				Unmaximize: func() { go w.Unmaximize() },
-				Close:      func() { go w.Close() },
-			})
+			a.SetWindow(windowControls(w))
 			a.SetMaximized(w.IsMaximized())
 			w.OnMaximize(func() { a.SetMaximized(true) })
 			w.OnUnmaximize(func() { a.SetMaximized(false) })

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"panessh/internal/data/layout"
+	"panessh/internal/ui/kit"
 	"panessh/locales"
 )
 
@@ -69,62 +70,39 @@ func TestTerminalTabOpensServerPage(t *testing.T) {
 	on("the last one gone", shellViewServer, shellTerminalsTab, web.ID)
 }
 
-// Two tabs show in a strip, which switches between them, moves and closes
-// them.
-func TestTabStrip(t *testing.T) {
-	a, tt := newTestApp(t)
-	h := savedHost(t, a, "box", "127.0.0.1")
-	open := func(name string, kind layout.Kind) *layout.Tab {
-		t.Helper()
-		cn, err := a.makeConn(h.ID, kind, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		tab := a.ws.Open(cn.item())
-		tab.Title = name
-		a.shellShowContent(shellTerminalsTab)
-		return tab
+// With several sessions open, the window shows one at a time, whole: nothing
+// over it lists them. The page of the terminals opens each.
+func TestSessionsOpenFromTheirPage(t *testing.T) {
+	a, tt := twoTerminalTabs(t)
+	one, two := a.ws.Tabs[0], a.ws.Tabs[1]
+	mustClick(t, tt, "Terminal two")
+	tt.Frame()
+	tt.Frame()
+	if a.ws.ActiveTab() != two || a.shellView != shellViewContent {
+		t.Fatalf("shown %q, view %d", a.ws.ActiveTab().Title, a.shellView)
+	}
+	if tt.HasText("one") {
+		t.Error("the other session shows over this one")
+	}
+	a.shellGo(shellTerminalsTab)
+	tt.Frame()
+	mustClick(t, tt, "Terminal one")
+	tt.Frame()
+	if a.ws.ActiveTab() != one {
+		t.Fatalf("shown %q", a.ws.ActiveTab().Title)
 	}
 	m := locales.In("en")
-	one := open("one", layout.Terminal)
-	tt.Frame()
-	if tt.HasText(m.CloseTab()) {
-		t.Fatal("a strip for one tab")
+	labels := func(es []kit.MenuEntry) (out []string) {
+		for _, e := range es {
+			out = append(out, e.Label)
+		}
+		return out
 	}
-	files := open("files", layout.Files)
-	tt.Frame()
-	tt.Frame()
-	mustClick(t, tt, "one")
-	tt.Frame()
-	if a.ws.ActiveTab() != one || a.shellTab != shellTerminalsTab {
-		t.Fatalf("shown %q under tab %d", a.ws.ActiveTab().Title, a.shellTab)
-	}
-	mustClick(t, tt, "files")
-	tt.Frame()
-	if a.ws.ActiveTab() != files || a.shellTab != shellFilesTab {
-		t.Fatalf("shown %q under tab %d", a.ws.ActiveTab().Title, a.shellTab)
-	}
-	if err := tt.RightClick("one"); err != nil {
-		t.Fatal(err)
-	}
-	if err := chooseMenu(a, tt, m.TabColor(), "Red"); err != nil || one.Color == "" {
-		t.Errorf("tab menu: %v, color %q", err, one.Color)
-	}
-	from, to := mustFind(t, tt, "files"), mustFind(t, tt, "one")
-	tt.Press(from.X+8, from.Y+from.H/2)
-	tt.Move(from.X-20, from.Y+from.H/2)
-	tt.Move(to.X+2, to.Y+to.H/2)
-	tt.Release(to.X+2, to.Y+to.H/2)
-	tt.Frame()
-	tt.Frame()
-	if a.ws.Tabs[0] != files {
-		t.Errorf("not moved: %q first", a.ws.Tabs[0].Title)
-	}
-	mustClick(t, tt, m.CloseTab())
-	tt.Frame()
-	tt.Frame()
-	if len(a.ws.Tabs) != 1 || a.ws.Tabs[0] != one {
-		t.Errorf("%d tabs left", len(a.ws.Tabs))
+	cn := a.conns[one.Focused().ID]
+	for _, e := range labels(a.splitEntries(one, one.Root, cn, m)) {
+		if e == "New tab" || e == "New window" {
+			t.Errorf("the split menu has %q", e)
+		}
 	}
 }
 
@@ -200,8 +178,8 @@ func TestFilesBesideFiles(t *testing.T) {
 		on(tc.root)
 		skipped := false
 		b.restoring = true
-		b.restoreTabs(b.main, []tabSnap{{Root: tc.root}}, 0, map[int]*layout.Node{}, map[int]int{}, &skipped)
-		if n := b.main.ws.Tabs[0].Count(layout.Files); n != tc.want || skipped {
+		b.restoreTabs([]tabSnap{{Root: tc.root}}, 0, map[int]*layout.Node{}, map[int]int{}, &skipped)
+		if n := b.ws.Tabs[0].Count(layout.Files); n != tc.want || skipped {
 			t.Errorf("restored %d files panes, skipped %v", n, skipped)
 		}
 	}

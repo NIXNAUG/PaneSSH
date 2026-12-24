@@ -238,6 +238,23 @@ const RowHeight float32 = 52
 // gutter between the cards tells them apart, so the line the user drags
 // shows only under the pointer.
 func GutterSplit(c *ui.Context, stacked bool, p *float32, first, second func()) ui.Element {
+	return gutter(c, first, second, func(first, second func()) {
+		if stacked {
+			ui.SplitVerticalPercent(c, p, first, second).Fill()
+		} else {
+			ui.SplitPercent(c, p, first, second).Fill()
+		}
+	})
+}
+
+// GutterSidebar is GutterSplit with first beside second, *w wide whatever the
+// room.
+func GutterSidebar(c *ui.Context, w *float32, first, second func()) ui.Element {
+	return gutter(c, first, second, func(first, second func()) { ui.Split(c, w, first, second).Fill() })
+}
+
+// gutter has split part the room between two cards, without its line.
+func gutter(c *ui.Context, first, second func(), split func(first, second func())) ui.Element {
 	base := c.Theme()
 	bare := *base
 	bare.Border = ui.Transparent
@@ -245,11 +262,5 @@ func GutterSplit(c *ui.Context, stacked bool, p *float32, first, second func()) 
 		return func() { ui.Themed(c.Key(name), base).Fill().Background(ui.Transparent).Children(body) }
 	}
 	first, second = side("first", first), side("second", second)
-	return ui.Themed(c, &bare).Background(ui.Transparent).Children(func() {
-		if stacked {
-			ui.SplitVerticalPercent(c, p, first, second).Fill()
-		} else {
-			ui.SplitPercent(c, p, first, second).Fill()
-		}
-	})
+	return ui.Themed(c, &bare).Background(ui.Transparent).Children(func() { split(first, second) })
 }

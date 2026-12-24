@@ -101,33 +101,6 @@ func TestMove(t *testing.T) {
 	}
 }
 
-func TestMoveTab(t *testing.T) {
-	w := New()
-	w.Open(T(1))
-	w.Open(T(2))
-	w.Open(T(3))
-	order := func() (out []int) {
-		for _, tab := range w.Tabs {
-			out = append(out, tab.Focused().ID)
-		}
-		return out
-	}
-	id := func(i int) int { return w.Tabs[i].ID }
-	shown := w.ActiveTab()
-	if !w.MoveTab(id(2), id(0), false) || !slices.Equal(order(), []int{3, 1, 2}) || w.ActiveTab() != shown {
-		t.Fatalf("before: %v, active %d", order(), w.Active)
-	}
-	if !w.MoveTab(id(0), id(2), true) || !slices.Equal(order(), []int{1, 2, 3}) || w.ActiveTab() != shown {
-		t.Fatalf("after: %v, active %d", order(), w.Active)
-	}
-	if w.MoveTab(id(0), id(1), false) || w.MoveTab(id(1), id(0), true) || w.MoveTab(id(1), id(1), true) || w.MoveTab(-1, id(0), false) || w.MoveTab(id(0), -1, false) {
-		t.Errorf("a move that changes nothing reported one: %v", order())
-	}
-	if !slices.Equal(order(), []int{1, 2, 3}) {
-		t.Errorf("order %v", order())
-	}
-}
-
 func TestPlace(t *testing.T) {
 	w := New()
 	tab := w.Open(T(1))
@@ -351,53 +324,6 @@ func TestReplaceKeepsThePane(t *testing.T) {
 	}
 	if w.Replace(9, F(5)) || w.Replace(1, F(4)) || w.TabOf(99) != nil {
 		t.Fatal("replaced a missing item, or with one already shown")
-	}
-}
-
-// TestSiblingMoves moves a tab and a pane between two windows' workspaces:
-// the IDs stay unique across both and the items keep their panes.
-func TestSiblingMoves(t *testing.T) {
-	a := New()
-	b := a.Sibling()
-	a.Open(T(1))
-	a.SplitFocused(Row, T(2))
-	a.Open(T(3))
-	b.Open(T(4))
-	ids := map[int]bool{}
-	for _, w := range []*Workspace{a, b} {
-		for _, tab := range w.Tabs {
-			for _, n := range append(tab.Panes(), &Node{ID: tab.ID}) {
-				if ids[n.ID] {
-					t.Fatalf("id %d used twice", n.ID)
-				}
-				ids[n.ID] = true
-			}
-		}
-	}
-	tab := a.TakeTab(a.Tabs[0].ID)
-	if tab == nil || len(a.Tabs) != 1 || a.Active != 0 || !slices.Equal(sessions(tab), []int{1, 2}) {
-		t.Fatal("take tab")
-	}
-	if !b.AdoptTab(tab) || b.ActiveTab() != tab || b.AdoptTab(tab) || b.AdoptTab(nil) {
-		t.Fatal("adopt tab")
-	}
-	if a.TakeTab(tab.ID) != nil {
-		t.Fatal("took a tab it no longer has")
-	}
-	item, ok := b.Take(2)
-	if !ok || item != T(2) || !slices.Equal(sessions(tab), []int{1}) {
-		t.Fatal("take pane")
-	}
-	if _, ok := b.Take(2); ok {
-		t.Fatal("took a pane twice")
-	}
-	if !a.Place(item, a.Tabs[0].Root.ID, Right) || !slices.Equal(sessions(a.Tabs[0]), []int{3, 2}) {
-		t.Fatal("place on the other workspace")
-	}
-	b.Take(4)
-	b.Take(1)
-	if len(b.Tabs) != 0 || b.Active != -1 {
-		t.Fatal("last pane taken leaves the tab")
 	}
 }
 

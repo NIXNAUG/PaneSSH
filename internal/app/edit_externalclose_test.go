@@ -41,22 +41,13 @@ func TestExternalEditsGatePaneAndTabClose(t *testing.T) {
 	}
 }
 
-func TestExternalEditsGateWindowCloseAndQuit(t *testing.T) {
+func TestExternalEditsGateQuit(t *testing.T) {
 	a, _ := newTestApp(t)
-	w := newWinState(2, layout.New())
-	a.wins = append(a.wins, w)
 	fs := a.newFiles()
 	fs.edits = []*extEdit{{state: extFailed, cancel: func() {}}}
 	files := &conn{id: 1, kind: layout.Files, fs: fs}
 	a.conns[files.id] = files
-	w.ws.Open(files.item())
-
-	a.closeWindowSessions(w)
-	a.drain()
-	if !fs.extCloseAsk || a.focusWin != w || a.conns[files.id] != files {
-		t.Fatal("closing the window did not ask on its files pane")
-	}
-	fs.extCloseAsk = false
+	a.ws.Open(files.item())
 
 	retries := 0
 	retry := func() { retries++ }
@@ -80,15 +71,6 @@ func TestExternalEditsGateWindowCloseAndQuit(t *testing.T) {
 	a.SetQuitting(false)
 	if a.AllowQuit(retry) {
 		t.Fatal("quit cancellation retained the earlier approval")
-	}
-
-	fs.extCloseAsk = false
-	a.closeWindowSessions(w)
-	a.drain()
-	a.extConfirmClose(files)
-	a.drain()
-	if a.winOf(files.id) != nil || a.conns[files.id] != nil || len(a.wins) != 1 {
-		t.Fatal("confirmation did not close the window and its files pane")
 	}
 }
 

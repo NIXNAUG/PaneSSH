@@ -20,8 +20,8 @@ func (a *App) tabHost(t *layout.Tab) string {
 	return ""
 }
 
-// tabEntries are the context menu of the i-th tab: closing it, or the tabs
-// round it, others, on its host or on others.
+// tabEntries are the context menu of the i-th tab, on the card of a session
+// in it: closing it, the others, those on its host or on others.
 func (a *App) tabEntries(m locales.Messages, i int) []kit.MenuEntry {
 	n := len(a.ws.Tabs)
 	if i >= n {
@@ -40,10 +40,9 @@ func (a *App) tabEntries(m locales.Messages, i int) []kit.MenuEntry {
 		return func() { a.closeTabs(close) }
 	}
 	t := a.ws.Tabs[i]
-	cur := a.winState
 	_, _, canSplitRight := a.splitTabTarget(t, layout.Right)
 	_, _, canSplitDown := a.splitTabTarget(t, layout.Bottom)
-	return append(append([]kit.MenuEntry{
+	return []kit.MenuEntry{
 		{Icon: icons.Rename, Label: m.RenameTabEllipsis(), Do: func() { a.openTabRename(t) }},
 		{Icon: icons.Appearance, Label: m.TabColor(), Sub: a.tabColorEntries(m, t)},
 		kit.MenuSep,
@@ -51,23 +50,22 @@ func (a *App) tabEntries(m locales.Messages, i int) []kit.MenuEntry {
 		{Icon: icons.Copy, Label: m.CopyHostIP(), Disabled: a.tabAddress(t) == "", Do: func() { a.copyTabAddress(t) }},
 		kit.MenuSep,
 		{Icon: icons.SplitRight, Label: m.SplitIntoCurrentTabRight(), Disabled: !canSplitRight, Do: func() {
-			a.post(func() { a.splitTabIntoCurrent(cur, t.ID, layout.Right) })
+			a.post(func() { a.splitTabIntoCurrent(t.ID, layout.Right) })
 		}},
 		{Icon: icons.SplitDown, Label: m.SplitIntoCurrentTabDown(), Disabled: !canSplitDown, Do: func() {
-			a.post(func() { a.splitTabIntoCurrent(cur, t.ID, layout.Bottom) })
+			a.post(func() { a.splitTabIntoCurrent(t.ID, layout.Bottom) })
 		}},
-	}, a.windowEntries(m, t.ID, 0)...), []kit.MenuEntry{
+		{Icon: icons.OpenInTab, Label: m.SeparateIntoTabs(), Disabled: len(t.Panes()) < 2, Do: func() {
+			a.post(func() { a.separateTab(t.ID) })
+		}},
 		kit.MenuSep,
 		{Icon: icons.Close, Label: m.CloseTab(), Do: closing(func(j int, _ *layout.Tab) bool { return j == i })},
 		{Label: m.CloseOtherTabs(), Disabled: n < 2, Do: closing(func(j int, _ *layout.Tab) bool { return j != i })},
-		{Label: m.CloseTabsLeft(), Disabled: i == 0, Do: closing(func(j int, _ *layout.Tab) bool { return j < i })},
-		{Label: m.CloseTabsRight(), Disabled: i == n-1, Do: closing(func(j int, _ *layout.Tab) bool { return j > i })},
-		kit.MenuSep,
 		{Icon: icons.Host, Label: m.CloseHostTabs(), Disabled: same == 0, Do: closing(func(_ int, t *layout.Tab) bool { return a.tabHost(t) == host })},
 		{Label: m.CloseOtherHostTabs(), Disabled: others == 0, Do: closing(func(_ int, t *layout.Tab) bool { return a.tabHost(t) != host })},
 		kit.MenuSep,
 		{Icon: icons.Clear, Label: m.CloseAllTabs(), Danger: true, Do: closing(func(int, *layout.Tab) bool { return true })},
-	}...)
+	}
 }
 
 // splitTabTarget reports whether single-pane tab t can merge into the active
@@ -88,13 +86,9 @@ func (a *App) splitTabTarget(t *layout.Tab, edge layout.Edge) (int, *layout.Node
 	return src, dst, true
 }
 
-// splitTabIntoCurrent merges single-pane tab tabID into window w's active tab
-// on edge and focuses the moved pane.
-func (a *App) splitTabIntoCurrent(w *winState, tabID int, edge layout.Edge) bool {
-	if !slices.Contains(a.wins, w) {
-		return false
-	}
-	defer a.enter(w)()
+// splitTabIntoCurrent merges single-pane tab tabID into the active tab on
+// edge and focuses the moved pane.
+func (a *App) splitTabIntoCurrent(tabID int, edge layout.Edge) bool {
 	idx := slices.IndexFunc(a.ws.Tabs, func(t *layout.Tab) bool { return t.ID == tabID })
 	if idx < 0 {
 		return false
@@ -128,7 +122,7 @@ func (a *App) SetTabColor(id int, name string) {
 	if !slices.Contains(theme.TintNames, name) {
 		name = ""
 	}
-	for _, t := range a.allTabs() {
+	for _, t := range a.ws.Tabs {
 		if t.ID == id {
 			t.Color = name
 		}
@@ -193,7 +187,7 @@ func (a *App) openTabRename(t *layout.Tab) {
 // RenameTab names the tab of id for as long as it is open; "" gives it
 // back its host's name.
 func (a *App) RenameTab(id int, name string) {
-	for _, t := range a.allTabs() {
+	for _, t := range a.ws.Tabs {
 		if t.ID == id {
 			t.Title = strings.TrimSpace(name)
 		}

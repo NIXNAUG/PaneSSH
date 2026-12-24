@@ -44,13 +44,7 @@ func openWith(path, title string) error {
 	return nil
 }
 
-// workspaceWindows are the open windows of the workspace but the main
-// one, which hide and show with it, and close without asking as the app
-// quits. Main thread only.
-var workspaceWindows = map[*mygo.Window]bool{}
-
-// openWindow opens a window beside the main one: a file editor, or
-// another window of the workspace.
+// openWindow opens a window beside the main one, as a file editor's.
 func openWindow(s app.WindowSpec) app.Window {
 	var w *mygo.Window
 	mygo.RunOnMain(func() {
@@ -59,43 +53,22 @@ func openWindow(s app.WindowSpec) app.Window {
 			Title:           s.Title,
 			Width:           s.Width,
 			Height:          s.Height,
-			MinWidth:        420,
-			MinHeight:       300,
+			MinWidth:        560,
+			MinHeight:       360,
 			StateKey:        s.StateKey,
 			BackgroundColor: "light-dark(#EDEDF0,#0E0E10)",
 			Content:         ui.View(s.View),
 		}
-		if s.Placed {
-			opts.X, opts.Y = s.X, s.Y
-		}
-		if s.Workspace {
-			// As the main window (main.go).
-			opts.MinWidth, opts.MinHeight = 640, 420
+		if s.OwnTitleBar {
 			applyWorkspaceChrome(&opts, windowFrameless())
-			opts.Hidden = startingHidden
 		}
 		w = mygo.NewWindow(opts)
 		rememberWindow(w, s.StateKey)
-		if s.Workspace {
-			if runtime.GOOS == "windows" {
-				s.WatchTabKeys(w.NativeHandle())
-			}
-			watchDesktopScreen(w, s.FullScreen, nil)
-			workspaceWindows[w] = true
-			w.OnClosed(func() { delete(workspaceWindows, w) })
-			if ownWindowButtons() && s.Controls != nil {
-				s.Controls(app.WindowControls{
-					Minimize:   func() { go w.Minimize() },
-					Maximize:   func() { go w.Maximize() },
-					Unmaximize: func() { go w.Unmaximize() },
-					Close:      func() { go w.Close() },
-				})
-				if s.Maximized != nil {
-					s.Maximized(w.IsMaximized())
-					w.OnMaximize(func() { s.Maximized(true) })
-					w.OnUnmaximize(func() { s.Maximized(false) })
-				}
-			}
+		if s.OwnTitleBar && ownWindowButtons() {
+			s.Controls(windowControls(w))
+			s.Maximized(w.IsMaximized())
+			w.OnMaximize(func() { s.Maximized(true) })
+			w.OnUnmaximize(func() { s.Maximized(false) })
 		}
 		w.OnClose(func(e *mygo.CloseEvent) {
 			if s.Closing != nil && !s.Closing() {
@@ -121,8 +94,14 @@ func (w window) Close()                { w.w.Destroy() }
 func (w window) SetTitle(title string) { w.w.SetTitle(title) }
 func (w window) SetEdited(edited bool) { w.w.SetDocumentEdited(edited) }
 
-// Position is where the window's top-left corner is on the screen.
-func (w window) Position() (x, y int) {
-	mygo.RunOnMain(func() { x, y = w.w.Position() })
-	return x, y
+// windowControls are w's buttons, for a view drawing them itself. They run
+// off the frame that clicked them: closing the window there would take it
+// down under the view.
+func windowControls(w *mygo.Window) app.WindowControls {
+	return app.WindowControls{
+		Minimize:   func() { go w.Minimize() },
+		Maximize:   func() { go w.Maximize() },
+		Unmaximize: func() { go w.Unmaximize() },
+		Close:      func() { go w.Close() },
+	}
 }

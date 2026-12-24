@@ -25,7 +25,7 @@ type hostPage struct {
 
 // shellFormOpen reports whether the page of the form shows.
 func (a *App) shellFormOpen() bool {
-	return a.form != nil && a.form.page.on && a.winState == a.main
+	return a.form != nil && a.form.page.on
 }
 
 // editHost is the user adding a server (h nil) or editing h: in the page
@@ -37,7 +37,7 @@ func (a *App) editHost(h *assets.Host) {
 	}
 	a.openEditor(h)
 	f := a.form
-	if f == nil || a.winState != a.main {
+	if f == nil {
 		return
 	}
 	m := locales.In(i18n.Locale())

@@ -16,10 +16,9 @@ type WindowControls struct {
 	Minimize, Maximize, Unmaximize, Close func()
 }
 
-// windowButtons minimize, maximize or restore, and close the window, where
-// the app draws them (WindowControls).
-func (a *App) windowButtons(c *ui.Context, m locales.Messages, tok theme.Tokens) {
-	w := a.win
+// windowButtons minimize, maximize or restore, and close the window of w,
+// where the app draws them (WindowControls).
+func windowButtons(c *ui.Context, m locales.Messages, tok theme.Tokens, w *WindowControls, maximized bool) {
 	if w == nil {
 		return
 	}
@@ -28,7 +27,7 @@ func (a *App) windowButtons(c *ui.Context, m locales.Messages, tok theme.Tokens)
 		if kit.ClickIcon(c, "winmin", icons.WinMinimize, m.WindowMinimize()) {
 			w.Minimize()
 		}
-		if a.maximized {
+		if maximized {
 			if kit.ClickIcon(c, "winmax", icons.WinRestore, m.WindowRestore()) {
 				w.Unmaximize()
 			}
@@ -48,11 +47,11 @@ func barLine(c *ui.Context, key string) ui.Element {
 }
 
 // SetWindow gives the main window's buttons, where the app draws them.
-func (a *App) SetWindow(w WindowControls) { a.post(func() { a.main.win = &w }) }
+func (a *App) SetWindow(w WindowControls) { a.post(func() { a.winState.win = &w }) }
 
 // SetMaximized says whether the main window is maximized, for the button
 // that maximizes or restores it.
-func (a *App) SetMaximized(on bool) { a.post(func() { a.main.maximized = on }) }
+func (a *App) SetMaximized(on bool) { a.post(func() { a.maximized = on }) }
 
 // toolbarHeight is the height of the unified title and toolbar band.
 const toolbarHeight = 40

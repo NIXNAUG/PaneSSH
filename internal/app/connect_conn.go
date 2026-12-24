@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"slices"
-	"sync/atomic"
 	"time"
 
 	"panessh/internal/data/assets"
@@ -37,9 +36,6 @@ type conn struct {
 	// window's frame (App.frame) that last drew it (see paneWake)
 	wake  paneWake
 	drawn uint64
-	// wid is the id of the workspace window that last drew the pane, whose
-	// frames its session asks for (0 for the main one).
-	wid atomic.Int32
 	// handled is the failure a prompt was already shown for
 	handled error
 	// tried is, by a.typed key, the generation of the secret the last
@@ -196,7 +192,8 @@ func (a *App) open(hostID string, kind layout.Kind, at openAt) (int, error) {
 	return a.openIn(hostID, kind, at, "")
 }
 
-// openIn is open, with dir the folder a local terminal starts in.
+// openIn is open, with dir the folder a terminal starts in, "" for its
+// server's own.
 func (a *App) openIn(hostID string, kind layout.Kind, at openAt, dir string) (int, error) {
 	if ex := a.singleAt(kind, at); ex != nil {
 		return a.reuse(ex, hostID, 0)
@@ -229,7 +226,7 @@ func (a *App) hereDir(hostID string) string {
 	return cn.cwd
 }
 
-// makeConnIn is makeConn, with dir the folder a local terminal starts in.
+// makeConnIn is makeConn, with dir the folder a terminal starts in.
 func (a *App) makeConnIn(hostID string, kind layout.Kind, link int, dir string) (*conn, error) {
 	if !a.ready() {
 		return nil, keychain.ErrLocked
@@ -274,7 +271,7 @@ func (a *App) makeConnIn(hostID string, kind layout.Kind, link int, dir string) 
 	}
 	if kind == layout.Terminal {
 		opts.Dir = h.TerminalDir
-		if isLocal(h.ID) {
+		if dir != "" || isLocal(h.ID) {
 			opts.Dir = dir
 		} else if here := a.hereDir(h.ID); here != "" {
 			opts.Dir = here
@@ -287,7 +284,7 @@ func (a *App) makeConnIn(hostID string, kind layout.Kind, link int, dir string) 
 	c.s = session.New(cfg, opts, 80, 24)
 	c.s.OnChange = a.invalidate
 	if kind == layout.Terminal {
-		c.s.OnChange = func() { c.wake.ask(func() { a.invalidateWin(int(c.wid.Load())) }, afterFunc) }
+		c.s.OnChange = func() { c.wake.ask(a.invalidateMain, afterFunc) }
 	}
 	if kind != layout.Terminal {
 		c.fs = a.newFiles()
@@ -396,7 +393,6 @@ func (a *App) closeSession(id int) {
 // finishCloseSession removes a pane after its history has been saved.
 func (a *App) finishCloseSession(c *conn) {
 	id := c.id
-	defer a.enterOf(id)()
 	a.clip.forget(id)
 	if a.clipAsk != nil && a.clipAsk.pane == id {
 		a.clipAsk = nil

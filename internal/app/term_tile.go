@@ -153,14 +153,8 @@ func (a *App) splitEntries(t *layout.Tab, n *layout.Node, cn *conn, m locales.Me
 		a.bound(actSplitRight, kit.MenuEntry{Icon: icons.SplitRight, Label: m.SplitRight(), Do: focus(func() { a.SplitFocused(layout.Right) })}),
 		a.bound(actSplitDown, kit.MenuEntry{Icon: icons.SplitDown, Label: m.SplitDown(), Do: focus(func() { a.SplitFocused(layout.Bottom) })}),
 		kit.MenuEntry{Icon: icons.CardStyle, Label: m.TilePanes(), Disabled: len(t.Panes()) < 2, Do: func() { a.tileTab(t); a.saveLayout() }},
-		kit.MenuSep,
-		kit.MenuEntry{Icon: icons.Add, Label: m.InNewTab(), Sub: []kit.MenuEntry{
-			a.bound(actNewTab, kit.MenuEntry{Icon: icons.Terminal, Label: m.Terminal(), Do: func() { a.openAnother(cn, layout.Terminal, openAt{}) }}),
-			{Icon: icons.Folder, Label: m.Sftp(), Disabled: noFiles, Do: func() { a.openAnother(cn, layout.Files, openAt{}) }},
-		}},
-		kit.MenuEntry{Icon: icons.NewWindow, Label: m.InNewWindow(), Sub: []kit.MenuEntry{
-			{Icon: icons.Terminal, Label: m.Terminal(), Do: func() { a.openInWindow(cn, layout.Terminal) }},
-			{Icon: icons.Folder, Label: m.Sftp(), Disabled: noFiles, Do: func() { a.openInWindow(cn, layout.Files) }},
+		kit.MenuEntry{Icon: icons.OpenInTab, Label: m.SeparateIntoTabs(), Disabled: len(t.Panes()) < 2, Do: func() {
+			a.post(func() { a.separateTab(t.ID) })
 		}})
 }
 
@@ -230,4 +224,30 @@ func (a *App) tileTmux(t *layout.Tab, hostID string, s session.TmuxSession, open
 		c.start.mark = markOf(s, time.Now())
 	}
 	a.place(c, at)
+}
+
+// openAnother opens a terminal, or files, on the server of pane cn: the
+// files on the folder cn is in.
+func (a *App) openAnother(cn *conn, kind layout.Kind, at openAt) {
+	dir := ""
+	if kind == layout.Files {
+		if cn.fs != nil {
+			dir = cn.fs.remote.dir
+		} else if d, in, _ := a.tmuxDir(cn, time.Now()); in {
+			dir = d
+		} else {
+			dir = cn.cwd
+		}
+	}
+	id, err := a.open(cn.host.ID, kind, at)
+	if err != nil {
+		a.shellError(err)
+		return
+	}
+	if c := a.conns[id]; c != nil && c.fs != nil && c.fs.remote.dir == "" {
+		c.fs.remote.dir = dir
+		if t, _ := a.ws.Locate(id); t != nil {
+			a.oneFollows(t)
+		}
+	}
 }

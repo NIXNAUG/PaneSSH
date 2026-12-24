@@ -209,7 +209,18 @@ func LabelButtonAs(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, 
 // LabelButtonEl is LabelButtonAs as the element, for one that opens a menu;
 // without a label it is the icon alone.
 func LabelButtonEl(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, label, name string, primary bool) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Label(name).Height(34).Padding(0, theme.Space(3.5), 0, theme.Space(3)).Gap(theme.Space(1.5)).Shrink(0).
+	return labelButton(c, tok, key, ic, label, name, primary, 34, 17, theme.Footnote)
+}
+
+// BigLabelButtonEl is LabelButtonEl as high as the round buttons of a bar.
+func BigLabelButtonEl(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, label, name string, primary bool) ui.Element {
+	return labelButton(c, tok, key, ic, label, name, primary, BarButton, 22, theme.Body)
+}
+
+// labelButton is a label button height high, with an icon and a label of the
+// sizes icon and text.
+func labelButton(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, label, name string, primary bool, height, icon, text float32) ui.Element {
+	b := ui.ButtonBase(c.Key(key)).Label(name).Height(height).Padding(0, theme.Space(3.5), 0, theme.Space(3)).Gap(theme.Space(1.5)).Shrink(0).
 		Radius(theme.Capsule).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 	fg := tok.Accent
 	switch {
@@ -234,13 +245,13 @@ func LabelButtonEl(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, 
 		b.Tooltip(name)
 	}
 	b.Children(func() {
-		ui.Icon(c, ic.SVG).Size(17, 17).Shrink(0).TextColor(fg)
+		ui.Icon(c, ic.SVG).Size(icon, icon).Shrink(0).TextColor(fg)
 		if label != "" {
-			ui.Text(c, label).FontSize(theme.Footnote).FontWeight(600).TextColor(fg).SingleLine()
+			ui.Text(c, label).FontSize(text).FontWeight(600).TextColor(fg).SingleLine()
 		}
 	})
 	if label == "" {
-		b.Width(34).Padding(0).Center()
+		b.Width(height).Padding(0).Center()
 	}
 	return b
 }

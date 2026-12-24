@@ -1567,3 +1567,40 @@ func TestMetricsHostGauges(t *testing.T) {
 		}
 	}
 }
+
+// A GPU without memory of its own takes the server's: what its processes hold
+// of it, when they all say.
+func TestDeltaSharedGPUMemory(t *testing.T) {
+	s := Sample{MemOK: true, MemTotal: 128 << 20, MemAvail: 64 << 20,
+		GPUs:       []GPU{{Util: 96, UtilOK: true, Temp: 71, TempOK: true}, {MemUsed: 10, MemTotal: 100, MemOK: true, UtilOK: true}, {}},
+		GPUProcsOK: true, GPUProcCount: 3,
+		GPUProcs: []GPUProc{{GPU: 0, MemMiB: 40 << 10, MemOK: true}, {GPU: 0, MemMiB: 2 << 10, MemOK: true}, {GPU: 1, MemMiB: 7, MemOK: true}}}
+	r := Delta(Sample{}, s, 0)
+	if g := r.GPUs[0]; !g.Shared || !g.MemOK || g.MemUsed != 42<<10 || g.MemTotal != 128<<10 {
+		t.Errorf("shared: %+v", g)
+	}
+	if g := r.GPUs[1]; g.Shared || g.MemUsed != 10 || g.MemTotal != 100 {
+		t.Errorf("its own: %+v", g)
+	}
+	if g := r.GPUs[2]; g.Shared || g.MemOK {
+		t.Errorf("silent: %+v", g)
+	}
+	if s.GPUs[0].Shared {
+		t.Error("the sample changed")
+	}
+	for name, change := range map[string]func(*Sample){
+		"no processes read": func(s *Sample) { s.GPUProcsOK = false },
+		"more than listed":  func(s *Sample) { s.GPUProcCount = 12 },
+		"one does not say":  func(s *Sample) { s.GPUProcs = []GPUProc{{GPU: 0}} },
+	} {
+		u := s
+		change(&u)
+		if g := Delta(Sample{}, u, 0).GPUs[0]; !g.Shared || g.MemOK {
+			t.Errorf("%s: %+v", name, g)
+		}
+	}
+	s.GPUProcs, s.GPUProcCount = nil, 0
+	if g := Delta(Sample{}, s, 0).GPUs[0]; !g.MemOK || g.MemUsed != 0 {
+		t.Errorf("idle: %+v", g)
+	}
+}

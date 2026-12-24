@@ -1135,14 +1135,10 @@ func (a *App) askElsewhere(c *ui.Context, m locales.Messages) {
 
 func askToastID(id int) string { return "aiask:" + strconv.Itoa(id) }
 
-// paneShown reports whether pane id is in the tab its window shows.
+// paneShown reports whether pane id is in the tab the window shows.
 func (a *App) paneShown(id int) bool {
-	w := a.winOf(id)
-	if w == nil {
-		return false
-	}
-	t, _ := w.ws.Locate(id)
-	return w.page == pageWorkspace && !w.gone && t == w.ws.ActiveTab()
+	t, _ := a.ws.Locate(id)
+	return t != nil && a.page == pageWorkspace && t == a.ws.ActiveTab()
 }
 
 // fitChip is ch at fit, in a pane of controls: bare at aiIcons, its label

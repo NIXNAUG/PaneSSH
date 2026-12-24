@@ -94,7 +94,7 @@ func comparisonPane(t *testing.T) (*App, *conn, *dispatchPump) {
 	t.Cleanup(fs.close)
 	cn := &conn{s: s, fs: fs}
 	pump := newDispatchPump()
-	a := &App{p: Platform{Post: pump.post}, settings: settings.Default(), conns: map[int]*conn{cn.id: cn}}
+	a := &App{winState: testWin(), p: Platform{Post: pump.post}, settings: settings.Default(), conns: map[int]*conn{cn.id: cn}}
 	a.settings.FilesDual, a.settings.UseGitignore = true, true
 	fs.remote.client, fs.remote.connects = client, s.Status().Connects
 	fs.publish(client, fs.remote.connects, nil)

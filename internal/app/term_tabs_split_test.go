@@ -126,7 +126,7 @@ func TestTabMenuSplitIntoCurrentTab(t *testing.T) {
 		if !entryDisabled(t, entries, rightLabel) || !entryDisabled(t, entries, downLabel) {
 			t.Fatal("split-into-current entries must be disabled when !a.fits")
 		}
-		if a.splitTabIntoCurrent(a.main, a.ws.Tabs[0].ID, layout.Right) {
+		if a.splitTabIntoCurrent(a.ws.Tabs[0].ID, layout.Right) {
 			t.Fatal("splitTabIntoCurrent must reject incompatible pane")
 		}
 	})

@@ -189,15 +189,6 @@ type Workspace struct {
 // New makes an empty workspace.
 func New() *Workspace { return &Workspace{Active: -1, next: new(int)} }
 
-// Sibling makes an empty workspace whose IDs never clash with w's, for
-// another window.
-func (w *Workspace) Sibling() *Workspace {
-	if w.next == nil {
-		w.next = new(int)
-	}
-	return &Workspace{Active: -1, next: w.next}
-}
-
 func (w *Workspace) id() int {
 	if w.next == nil {
 		w.next = new(int)
@@ -411,27 +402,6 @@ func (w *Workspace) Replace(old int, item Item) bool {
 	return true
 }
 
-// MoveTab puts the tab of ID tabID before the tab of ID target, or after
-// it, and keeps the shown tab shown. It reports whether the order changed.
-func (w *Workspace) MoveTab(tabID, target int, after bool) bool {
-	byID := func(id int) func(*Tab) bool { return func(t *Tab) bool { return t.ID == id } }
-	from := slices.IndexFunc(w.Tabs, byID(tabID))
-	if from < 0 || tabID == target || !slices.ContainsFunc(w.Tabs, byID(target)) {
-		return false
-	}
-	shown, t := w.ActiveTab(), w.Tabs[from]
-	w.Tabs = slices.Delete(w.Tabs, from, from+1)
-	to := slices.IndexFunc(w.Tabs, byID(target))
-	if after {
-		to++
-	}
-	w.Tabs = slices.Insert(w.Tabs, to, t)
-	if shown != nil {
-		w.Active = slices.Index(w.Tabs, shown)
-	}
-	return to != from
-}
-
 // TabOf is the tab with the pane of node ID pane, nil for none.
 func (w *Workspace) TabOf(pane int) *Tab {
 	for _, t := range w.Tabs {
@@ -510,29 +480,6 @@ func (w *Workspace) Place(item Item, targetPane int, edge Edge) bool {
 		return true
 	}
 	return false
-}
-
-// TakeTab takes the tab of ID tabID out of the workspace, its items
-// still in it, for AdoptTab on a Sibling; nil when there is none.
-func (w *Workspace) TakeTab(tabID int) *Tab {
-	for _, t := range w.Tabs {
-		if t.ID == tabID {
-			w.remove(t, t.Root)
-			return t
-		}
-	}
-	return nil
-}
-
-// AdoptTab adds a tab taken from a Sibling (TakeTab) at the end, and shows
-// it. A tab that is already here, or holds no pane, is left.
-func (w *Workspace) AdoptTab(t *Tab) bool {
-	if t == nil || t.Root == nil || slices.Contains(w.Tabs, t) {
-		return false
-	}
-	w.Tabs = append(w.Tabs, t)
-	w.Active = len(w.Tabs) - 1
-	return true
 }
 
 // Take takes the pane showing the item with ID id out of its tab, as

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -83,6 +84,10 @@ type Vol struct {
 type GPU struct {
 	Util, MemUsed, MemTotal, Temp int64
 	UtilOK, MemOK, TempOK         bool
+	// Shared is set in a Reading for a device with no memory of its own,
+	// as on a DGX Spark or a Jetson: MemUsed is then what its processes
+	// hold of the server's memory, and MemTotal all of that.
+	Shared bool
 }
 
 // Login is one session logged in on the server, as who lists it. From
@@ -753,13 +758,43 @@ func cpuPct(prev, cur CPU) (float64, bool) {
 
 func loopback(name string) bool { return name == "lo" || name == "lo0" }
 
+// sharedMem are the GPUs of s, those the driver gives no memory of with
+// what they take of the server's. That stays unknown when the processes on
+// them do not say it, or are more than a frame lists.
+func sharedMem(s Sample) []GPU {
+	if !slices.ContainsFunc(s.GPUs, func(g GPU) bool { return g.UtilOK && !g.MemOK }) {
+		return s.GPUs
+	}
+	out := slices.Clone(s.GPUs)
+	for i := range out {
+		g := &out[i]
+		if g.MemOK || !g.UtilOK {
+			continue
+		}
+		g.Shared = true
+		if !s.MemOK || !s.GPUProcsOK || s.GPUProcCount > len(s.GPUProcs) {
+			continue
+		}
+		used, ok := int64(0), true
+		for _, p := range s.GPUProcs {
+			if p.GPU == i || p.GPU < 0 {
+				used, ok = used+p.MemMiB, ok && p.MemOK
+			}
+		}
+		if ok {
+			g.MemUsed, g.MemTotal, g.MemOK = used, int64(s.MemTotal/1024), true
+		}
+	}
+	return out
+}
+
 // Delta turns two samples into bar figures. dt is the time from prev to
 // cur; network rates need it, CPU percent does not. A counter that goes
 // backwards is a reset: that CPU is unknown, and that interface's rate
 // for the interval is 0.
 func Delta(prev, cur Sample, dt time.Duration) Reading {
 	r := Reading{
-		OS: cur.OS, OSName: cur.OSName, Kernel: cur.Kernel, GPUs: cur.GPUs,
+		OS: cur.OS, OSName: cur.OSName, Kernel: cur.Kernel, GPUs: sharedMem(cur),
 		CPUCount: max(cur.CPUCount, len(cur.Cores)),
 		GPUProcs: cur.GPUProcs, GPUProcCount: cur.GPUProcCount, GPUProcsOK: cur.GPUProcsOK,
 		Logins: cur.Logins, LoginCount: cur.LoginCount, LoginsOK: cur.LoginsOK,

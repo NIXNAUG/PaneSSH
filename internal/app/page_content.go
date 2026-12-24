@@ -80,7 +80,6 @@ func (a *App) shellContentView(c *ui.Context, m locales.Messages, tok theme.Toke
 	if t == nil {
 		return
 	}
-	a.tabStrip(c, m, tok)
 	if cn := a.chatConn(); cn != nil {
 		a.chatPage(c, m, tok, t, cn)
 		return

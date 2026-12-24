@@ -85,7 +85,7 @@ func TestWelcomeCloseWithoutTray(t *testing.T) {
 	d := &desktop{app: &app.App{}, trayErr: errors.New("tray unavailable")}
 	closeWelcome := welcomeClose("darwin", func() *desktop { return d })
 	closeWelcome()
-	if d.mainOnlyHidden || d.changingVisibility || d.fullScreen.pending != hideNone {
+	if d.changingVisibility || d.fullScreen.pending != hideNone {
 		t.Fatal("shortcut started hiding without a tray")
 	}
 }

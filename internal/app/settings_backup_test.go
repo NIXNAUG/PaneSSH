@@ -269,7 +269,7 @@ func TestMergeSettings(t *testing.T) {
 	cur := settings.Default()
 	cur.RememberLayout = false
 	cur.UIFont = "Local Font"
-	cur.FilesDual, cur.FilesSplit, cur.EditorTreeWidth = true, 30, 300
+	cur.FilesDual, cur.FilesSplit, cur.EditorTreeWidth = true, 30, 320
 	cur.AIProviders = []settings.AIProvider{{ID: "a", Name: "A"}, {ID: "b", Name: "B"}}
 	cur.AIConsentHosts = []string{"h1"}
 	in := settings.Default()
@@ -279,7 +279,7 @@ func TestMergeSettings(t *testing.T) {
 	in.AIConsentHosts = []string{"h1", "h2"}
 	out := mergeSettings(cur, in)
 	if out.RememberLayout || out.UIFont != "Local Font" || out.KeepAliveSeconds != 99 ||
-		!out.FilesDual || out.FilesSplit != 30 || out.EditorTreeWidth != 300 || out.EditorTreeHidden {
+		!out.FilesDual || out.FilesSplit != 30 || out.EditorTreeWidth != 320 || out.EditorTreeHidden {
 		t.Fatalf("merged %+v", out)
 	}
 	if len(out.AIProviders) != 3 || out.AIProviders[1].Name != "B2" || out.AIProviders[2].ID != "c" {
