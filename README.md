@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/NIXNAUG/PaneSSH/releases/latest"><img src="https://img.shields.io/github/v/release/NIXNAUG/PaneSSH?label=%E7%89%88%E6%9C%AC" alt="版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-AGPL--3.0-blue" alt="许可"></a>
-  <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS-555555" alt="平台">
+  <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS%20%7C%20Android-555555" alt="平台">
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
   <a href="https://github.com/NIXNAUG/PaneSSH/issues">问题反馈</a>
 </p>
 
-PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，主要面向在远程 GPU 服务器上使用 tmux 运行训练任务的用户。
+PaneSSH 是一款原生 SSH / SFTP 客户端，支持 Windows 和 macOS，并提供安卓简化版，主要面向在远程 GPU 服务器上使用 tmux 运行训练任务的用户。
 
 连接服务器后，无需进入会话，即可查看每个 tmux 会话正在执行的命令、最新输出和训练进度，以及服务器的显卡、CPU、内存等状态。终端、文件管理和 AI 助手也在同一个窗口中。
 
@@ -54,6 +54,12 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
       内置编辑器（深色外观）
     </td>
   </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/images/android.png" alt="安卓版的三个界面：指标、服务器和 tmux 会话、AI 助手" width="80%"><br>
+      安卓版
+    </td>
+  </tr>
 </table>
 
 ## 功能
@@ -71,6 +77,7 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 
 - **终端**
   - 分屏：在同一个界面中显示多个终端、文件和 tmux 会话，可来自不同服务器，自动排列
+  - 滚动查看历史输出，在 tmux 会话中同样可用，无需修改 tmux 配置
   - 终端搜索和断线自动重连
   - 根据服务器的命令历史提示命令，并支持路径补全
   - 深色、浅色各 4 套配色，可导入 iTerm2（`.itermcolors`）和 Xshell（`.scs`）配色
@@ -79,6 +86,7 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 - **文件管理**
   - 上传、下载、拖放和文件夹传输，传输队列支持暂停和继续
   - 内置编辑器：文件夹目录、多文件、语法高亮、查找替换和未保存改动标记，保存后直接写回服务器
+  - 代码补全：Python 按项目所用的环境识别已安装的库和自己的模块，其他语言补全关键字和文件中的名称
   - 在两台服务器之间直接复制文件
   - 可通过 sudo 访问文件；服务器没有 SFTP 时自动改用 SCP
 
@@ -92,6 +100,10 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
   - 支持密码、OpenSSH / PEM / PuTTY 密钥、OpenSSH 证书和 SSH Agent
   - 支持多级跳板机和 HTTP / SOCKS5 代理
   - 加密备份服务器、凭据和设置，可在其他电脑上恢复
+
+- **手机和平板**
+  - 安卓版包含指标、tmux 会话、终端、文件、编辑器和 AI 助手，平板上可并排显示
+  - 从电脑版的加密备份导入服务器和设置
 
 - **界面**
   - 浅色与深色主题，支持背景图片和界面缩放
@@ -110,6 +122,7 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 | Windows 10 / 11（x64） | `PaneSSH-<版本>-windows-x64.zip` | 免安装版，解压后运行 `PaneSSH.exe` |
 | macOS 13 及以上（Apple 芯片） | `PaneSSH-<版本>-arm64.dmg` | 打开后将 PaneSSH 拖入 Applications |
 | macOS 13 及以上（Intel 芯片） | `PaneSSH-<版本>-intel.dmg` | 同上 |
+| Android 8.0 及以上（arm64） | `PaneSSH-<版本>-android-arm64.apk` | 手机和平板通用，新版本需手动下载安装 |
 
 安装包未购买代码签名证书，首次运行时系统会拦截：
 
@@ -130,7 +143,7 @@ PaneSSH 是一款原生桌面 SSH / SFTP 客户端，支持 Windows 和 macOS，
 
 - 不需要注册账号，不收集使用数据
 - 每天向 GitHub 查询一次新版本，可在「更多 → 关于」中关闭
-- 密码、私钥和 API 密钥加密保存在本机，主密钥由系统钥匙串保管
+- 密码、私钥和 API 密钥加密保存在本机，主密钥由系统钥匙串（安卓为系统密钥库）保管
 - 使用 AI 助手时，提问内容和助手读取到的服务器输出会发送给所选的 AI 服务商
 
 ## 开发
