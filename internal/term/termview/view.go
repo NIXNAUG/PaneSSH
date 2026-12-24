@@ -139,6 +139,12 @@ type View struct {
 	ScrollOnKey bool
 	// Suggest completes the command typed at the shell's prompt.
 	Suggest Suggester
+	// AskPane asks what pane tmux shows at the cell x, y of the alternate
+	// screen, its active one for -1, with the text it keeps of it if text is
+	// set, and tells answer on the UI thread: the zero Pane when the screen is
+	// not tmux's. Nil without a way to ask.
+	AskPane func(x, y int, text bool, answer func(Pane, error))
+	back    backlog
 
 	// font
 	FontSize            float32
@@ -202,6 +208,9 @@ type View struct {
 	findQuery  string
 	findActive bool
 	findAt     time.Time // when the matches were found
+	findText   *vt.Terminal
+	// findWants keeps the text of a pane shown to be searched.
+	findWants bool
 }
 
 func New(t Target, fontSize float32) *View {
@@ -312,13 +321,13 @@ func (v *View) gutterW() float32 { return float32(v.gutterCells()) * v.CellW }
 // The scrollbar is drawn in the right padding: thin at rest, wide under
 // the pointer, and its thumb never shorter than barMinThumb.
 const (
-	barThin, barWide = 4, 8
-	barMinThumb      = 16
+	barThin, barWide = 6, 8
+	barMinThumb      = 28
 )
 
 // ScrollBar returns the scrollbar's strip and thumb in the element's box,
-// as last drawn; ok is false without a scrollback (and on the alternate
-// screen, which has none).
+// as last drawn; ok is false without a scrollback, as on the alternate
+// screen unless tmux keeps one of the pane it shows there (backlog).
 func (v *View) ScrollBar() (track, thumb ui.Rect, ok bool) {
 	s := &v.Snap
 	if s.Scrollback <= 0 || v.w <= 0 || v.h <= 0 {
@@ -365,9 +374,16 @@ func (v *View) cellAt(x, y float32) vt.Pos {
 	if v.CellW == 0 {
 		return vt.Pos{Line: v.First}
 	}
-	row := int(math.Floor(float64((y - Pad) / v.CellH)))
-	row = max(0, min(row, v.Rows-1))
-	return vt.Pos{Line: v.First + row, Col: v.colAt(x)}
+	col, row := v.inPane(v.colAt(x), v.rowAt(y))
+	return vt.Pos{Line: v.First + row, Col: col}
+}
+
+// rowAt is the row at y in the element's box, within the grid's.
+func (v *View) rowAt(y float32) int {
+	if v.CellH == 0 {
+		return 0
+	}
+	return max(0, min(int(math.Floor(float64((y-Pad)/v.CellH))), v.Rows-1))
 }
 
 // colAt is the column at x in the element's box, within the grid's.
@@ -443,11 +459,12 @@ func (v *View) dragScrolls(s *vt.Snapshot) bool {
 // dragExtend puts the end of a selection drag at the row the view scrolled
 // past, at the pointer's column.
 func (v *View) dragExtend() {
-	line := v.First
+	row := 0
 	if v.dragScroll > 0 {
-		line = v.First + v.Rows - 1
+		row = v.Rows - 1
 	}
-	v.SelB = vt.Pos{Line: line, Col: v.colAt(v.dragX)}
+	col, row := v.inPane(v.colAt(v.dragX), row)
+	v.SelB = vt.Pos{Line: v.First + row, Col: col}
 	v.Selected = v.SelA != v.SelB || v.Selected
 }
 
@@ -526,7 +543,7 @@ func (v *View) SelectedText() string {
 	if v.block.on {
 		return v.blockText()
 	}
-	return v.target.Terminal().Text(a, b)
+	return v.text().Text(a, b)
 }
 
 // findEvery is how often at most the matches are found again as output
@@ -537,13 +554,15 @@ const findEvery = 150 * time.Millisecond
 // at most every findEvery for the same query. It returns how long until
 // the output that came in since may be searched, 0 for none.
 func (v *View) UpdateFind(query string, active bool, now time.Time) time.Duration {
-	t := v.target.Terminal()
+	t := v.text()
 	gen := t.Generation()
-	if !active || query == "" {
-		v.Matches, v.findQuery, v.findActive = nil, "", false
+	v.findWants = active && query != ""
+	if !v.findWants {
+		v.Matches, v.findQuery, v.findActive, v.findText = nil, "", false, nil
 		return 0
 	}
-	if v.findActive && query == v.findQuery {
+	other := v.findActive && t != v.findText
+	if v.findActive && query == v.findQuery && !other {
 		if gen == v.findGen {
 			return 0
 		}
@@ -552,9 +571,12 @@ func (v *View) UpdateFind(query string, active bool, now time.Time) time.Duratio
 		}
 	}
 	v.Matches = t.Find(query, false)
-	v.findGen, v.findQuery, v.findActive, v.findAt = gen, query, true, now
+	v.findGen, v.findQuery, v.findActive, v.findAt, v.findText = gen, query, true, now, t
 	if v.Current >= len(v.Matches) {
 		v.Current = max(len(v.Matches)-1, 0)
+	}
+	if other && v.showing() {
+		v.ShowMatch(v.Current)
 	}
 	return 0
 }
@@ -565,12 +587,13 @@ func (v *View) ShowMatch(i int) {
 		return
 	}
 	v.Current = i
-	v.Offset = v.target.Terminal().OffsetFor(v.Matches[i].Line, v.Offset)
+	v.Offset = v.text().OffsetFor(v.Matches[i].Line, v.Offset)
 }
 
 // rowMatches marks the cells of the matches on line in cols columns: 1
-// for a match, 2 for the current one. It is nil without any.
-func (v *View) rowMatches(line, cols int) []uint8 {
+// for a match, 2 for the current one. It is nil without any. The line starts
+// at the column at.
+func (v *View) rowMatches(line, at, cols int) []uint8 {
 	// The matches are in order, and do not span lines.
 	i := sort.Search(len(v.Matches), func(i int) bool { return v.Matches[i].Line >= line })
 	if i == len(v.Matches) || v.Matches[i].Line != line {
@@ -584,7 +607,7 @@ func (v *View) rowMatches(line, cols int) []uint8 {
 		if i == v.Current {
 			mark = 2
 		}
-		for x := max(m.Col, 0); x < min(m.Col+m.Len, cols); x++ {
+		for x := max(m.Col, 0) + at; x < min(m.Col+m.Len+at, cols); x++ {
 			v.marks[x] = mark
 		}
 	}
@@ -605,6 +628,9 @@ func (v *View) Paint(p *ui.Painter, r ui.Rect, pal *theme.Terminal, focused bool
 		}
 		v.Cols, v.Rows, v.sized = cols, rows, true
 		v.target.Resize(cols, rows)
+		if v.back.alt {
+			v.startBack(true)
+		}
 		// The lines it pushed or reflowed are not output to hold still for.
 		v.pushed = -1
 	}
@@ -616,9 +642,13 @@ func (v *View) Paint(p *ui.Painter, r ui.Rect, pal *theme.Terminal, focused bool
 		v.Offset += pushed - v.pushed
 	}
 	v.pushed = pushed
+	if alt := t.Modes().AltScreen; alt != v.back.alt {
+		v.startBack(alt)
+	}
 	v.autoScroll(p)
 	t.SnapshotInto(&v.Snap, v.Offset)
 	snap := &v.Snap
+	v.paintBack(snap, p.Now())
 	if v.Highlighter != nil && (v.HighlightFullScreen || !snap.Modes.AltScreen) {
 		v.Highlighter.Apply(snap.Lines, v.HighlightOverride)
 	}
@@ -649,8 +679,7 @@ func (v *View) Paint(p *ui.Painter, r ui.Rect, pal *theme.Terminal, focused bool
 	for y, line := range snap.Lines {
 		ry := oy + float32(y)*ch
 		abs := snap.First + y
-		selFrom, selTo := v.rowSelection(abs, line)
-		marks := v.rowMatches(abs, snap.Cols)
+		selFrom, selTo, marks := v.rowMarks(y, abs, line)
 		// backgrounds
 		for x := 0; x < len(line.Cells) && x < snap.Cols; x++ {
 			c := line.Cells[x]
@@ -794,12 +823,14 @@ func (v *View) Paint(p *ui.Painter, r ui.Rect, pal *theme.Terminal, focused bool
 		p.Fill(ui.Rect{X: cx, Y: cy + ch - 1, W: w, H: 1}, pal.Foreground, 0)
 	}
 
-	// where the view is in the scrollback: shown scrolled up, or with the
-	// pointer on it
-	if _, thumb, ok := v.ScrollBar(); ok && (snap.Offset > 0 || v.BarHover || v.BarDrag) {
-		w, alpha := float32(barThin), float32(0.35)
-		if v.BarHover || v.BarDrag {
-			w, alpha = barWide, 0.5
+	// where the view is in the scrollback
+	if _, thumb, ok := v.ScrollBar(); ok {
+		w, alpha := float32(barThin), float32(0.32)
+		switch {
+		case v.BarHover || v.BarDrag:
+			w, alpha = barWide, 0.55
+		case snap.Offset > 0:
+			alpha = 0.45
 		}
 		p.Fill(ui.Rect{X: r.X + r.W - 2 - w, Y: r.Y + thumb.Y, W: w, H: thumb.H}, pal.Foreground.Alpha(alpha), w/2)
 	}
@@ -909,6 +940,7 @@ func (v *View) Send(b []byte) {
 	}
 	v.Selected = false
 	v.dragScroll = 0
+	v.back.turned = 0
 	v.target.Write(b) // refused while a paste waits for the server to take it
 }
 
@@ -916,7 +948,7 @@ func (v *View) Send(b []byte) {
 // at the bottom, and the user is not holding the key that keeps the mouse
 // for selecting text (Shift, or ⌥ too on macOS).
 func (v *View) reports(m vt.Modes, mods ui.Modifiers) bool {
-	if m.Mouse == vt.MouseOff || v.Offset != 0 {
+	if m.Mouse == vt.MouseOff || v.Offset != 0 || v.showing() {
 		return false
 	}
 	if mods&ui.Shift != 0 || runtime.GOOS == "darwin" && mods&ui.Alt != 0 {
@@ -1139,7 +1171,7 @@ func (v *View) InputFor(goos string, ev ui.InputEvent, cb clipboard) bool {
 			v.PasteClipboard(cb)
 			return true
 		case "selectAll":
-			snap := t.Snapshot(0)
+			snap := v.text().Snapshot(0)
 			v.SelA = vt.Pos{Line: snap.First - snap.Scrollback, Col: 0}
 			v.SelB = vt.Pos{Line: snap.First + snap.Rows - 1, Col: snap.Cols - 1}
 			v.Selected, v.block.on = true, false
@@ -1151,7 +1183,7 @@ func (v *View) InputFor(goos string, ev ui.InputEvent, cb clipboard) bool {
 			return true
 		}
 		if ev.Button == 0 && ev.Clicks <= 1 && ev.Mods&LinkMods() != 0 && v.OpenLink != nil {
-			if url, _, _ := t.LinkAt(v.cellAt(ev.X, ev.Y)); url != "" && ui.SafeToOpen(url) {
+			if url, _, _ := v.text().LinkAt(v.cellAt(ev.X, ev.Y)); url != "" && ui.SafeToOpen(url) {
 				v.OpenLink(url)
 				return true
 			}
@@ -1181,7 +1213,7 @@ func (v *View) InputFor(goos string, ev ui.InputEvent, cb clipboard) bool {
 		v.startBlock(ev)
 		switch {
 		case ev.Clicks == 2:
-			v.SelA, v.SelB = t.WordAt(p)
+			v.SelA, v.SelB = v.text().WordAt(p)
 			v.Selected = true
 		case ev.Clicks >= 3:
 			v.SelA, v.SelB = vt.Pos{Line: p.Line}, vt.Pos{Line: p.Line, Col: max(v.Cols-1, 0)}
@@ -1209,7 +1241,8 @@ func (v *View) InputFor(goos string, ev ui.InputEvent, cb clipboard) bool {
 		if v.BarHover {
 			return true
 		}
-		v.hoverLink(t, ev.X, ev.Y, ev.Mods)
+		v.hoverPane(ev.Time)
+		v.hoverLink(v.text(), ev.X, ev.Y, ev.Mods)
 		if v.held || !v.Selecting {
 			m := t.Modes()
 			btn := vt.MouseNone
@@ -1324,18 +1357,8 @@ func (v *View) InputFor(goos string, ev ui.InputEvent, cb clipboard) bool {
 		if lines == 0 {
 			return true
 		}
-		m := t.Modes()
-		if m.AltScreen {
-			// Full-screen programs scroll with the arrows, as xterm's
-			// alternateScroll.
-			k := ui.KeyDown
-			if lines < 0 {
-				k = ui.KeyUp
-			}
-			b, _ := EncodeKey(k, 0, m)
-			for range abs(lines) {
-				v.target.Write(b)
-			}
+		if t.Modes().AltScreen {
+			v.turn(lines, v.colAt(ev.X), v.rowAt(ev.Y), ev.Time)
 			return true
 		}
 		v.Offset = max(v.Offset-lines, 0)
@@ -1409,6 +1432,9 @@ func (v *View) hoverLink(t *vt.Terminal, x, y float32, mods ui.Modifiers) {
 		return
 	}
 	if url, a, b := t.LinkAt(v.cellAt(x, y)); url != "" && ui.SafeToOpen(url) {
+		if v.showing() {
+			a.Col, b.Col = a.Col+v.back.pane.X, b.Col+v.back.pane.X
+		}
 		v.Link = linkSpan{a, b, true}
 	}
 }

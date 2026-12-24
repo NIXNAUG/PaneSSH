@@ -654,6 +654,9 @@ func (a *App) termElement(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn
 	tv.CursorBlink = a.settings.TerminalCursorBlink
 	tv.LineNumbers, tv.Timestamps = a.settings.TerminalLineNumbers, a.settings.TerminalTimestamps
 	tv.ScrollOnKey = a.settings.TerminalScrollOnKey
+	if tv.AskPane == nil && !tv.Local {
+		tv.AskPane = a.askPane(cn)
+	}
 	tv.CursorStyle = vt.CursorBlock
 	switch a.settings.TerminalCursorStyle {
 	case settings.CursorBar:

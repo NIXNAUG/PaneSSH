@@ -78,5 +78,5 @@ func (v *View) rowSelection(n int, l vt.Line) (from, to int) {
 
 // blockText is the text of a block selection, a line a row.
 func (v *View) blockText() string {
-	return v.target.Terminal().BlockText(vt.BlockOf(v.SelA, v.SelB))
+	return v.text().BlockText(vt.BlockOf(v.SelA, v.SelB))
 }

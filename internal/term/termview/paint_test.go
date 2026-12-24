@@ -23,13 +23,13 @@ func TestRowMarks(t *testing.T) {
 	v := New(paintTarget{term}, 13)
 	v.UpdateFind("foo", true, time.Time{})
 	v.ShowMatch(1)
-	if got := v.rowMatches(0, 20); !slices.Equal(got[:12], []uint8{1, 1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 0}) {
+	if got := v.rowMatches(0, 0, 20); !slices.Equal(got[:12], []uint8{1, 1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 0}) {
 		t.Errorf("row 0 marks %v", got[:12])
 	}
-	if got := v.rowMatches(1, 20); !slices.Equal(got[:4], []uint8{1, 1, 1, 0}) {
+	if got := v.rowMatches(1, 0, 20); !slices.Equal(got[:4], []uint8{1, 1, 1, 0}) {
 		t.Errorf("row 1 marks %v", got[:4])
 	}
-	if v.rowMatches(2, 20) != nil {
+	if v.rowMatches(2, 0, 20) != nil {
 		t.Error("marks on a row without matches")
 	}
 	// Output streaming in is searched again at most every findEvery.
