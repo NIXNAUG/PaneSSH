@@ -22,7 +22,7 @@
 
 `internal/` 下的目录是层：`platform`、`ui`、`term`、`secret`、`remote`、`data`、`ai`、`app`。允许的依赖方向写在 `internal/layers_test.go` 里，新包放进对应的层，不要为了省事改允许的方向。
 
-`internal/app` 里的文件按前缀分组（`page_`、`settings_`、`host_`、`connect_`、`term_`、`files_`、`edit_`、`ai_`、`app_`）。文件名不要以 `_windows`、`_linux`、`_darwin` 结尾，除非它真的只给那个系统用，Go 会按文件名决定是否编译。
+`internal/app` 里的文件按前缀分组（`page_`、`settings_`、`host_`、`connect_`、`term_`、`files_`、`edit_`、`ai_`、`phone_`、`app_`）。文件名不要以 `_windows`、`_linux`、`_darwin` 结尾，除非它真的只给那个系统用，Go 会按文件名决定是否编译。
 
 多个地方都要用的控件放 `internal/ui/kit`，不要在页面里重写一份。
 
@@ -40,7 +40,8 @@
 - 设置项用 `settings_group.go` 里的 `row`、`toggle`、`choice`、`pick`，并登记到 `settings_search.go` 的 `settingEntries`，否则搜不到（有测试检查）。
 - 只有图标的按钮用 `kit.IconButton`，必须有 `Label`。
 - 分屏之间用 `kit.GutterSplit`：平时没有分隔线，鼠标移上去才出现。
-- 弹出的表单用 `kit.Sheet`，第一个输入框要自动获得焦点（`kit.FocusHold`）。
+- 弹出的表单用 `kit.Sheet`，第一个输入框要自动获得焦点（`kit.FocusHold`）。外面包 `kit.Modal`，宽度用 `kit.SheetWidth`，手机上才放得下、不被键盘挡住。
+- 手机和平板的界面在 `phone_` 开头的文件里，和电脑版用同一个 `App`，只重做排布，不另写一份逻辑。能点的地方高度不小于 44；只有右键才能打开的，手机上要能长按打开。改完用 `go run ./mobile` 看 350 宽的手机和 1280×800 的平板。
 
 ## 图标
 

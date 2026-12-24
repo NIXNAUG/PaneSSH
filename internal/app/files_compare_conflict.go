@@ -63,7 +63,7 @@ func (a *App) conflictView(c *ui.Context, cn *conn, m locales.Messages) {
 	}
 	tok := kit.Tokens(c)
 	w, h := c.Size()
-	kit.Sheet(ui.Modal(c.Key("conflict"), &fs.conflictOpen, func() {
+	kit.Sheet(kit.Modal(c.Key("conflict"), &fs.conflictOpen, func() {
 		ui.Column(c).Gap(theme.Space(3)).Width(min(float32(600), w-theme.Space(24))).Children(func() {
 			ui.Row(c).Gap(theme.Space(2)).AlignItems(ui.Center).Children(func() {
 				kit.SoftTile(c, icons.Warning, tok.Warning, 30)

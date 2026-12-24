@@ -11,6 +11,9 @@ import (
 	"panessh/locales"
 )
 
+// touchRow is the least height of what a finger chooses in a menu.
+const touchRow = 44
+
 // ActionBar draws acts gap apart, under key, unique in the app: as many
 // as fit in a row w wide less reserve, what the row's other parts keep,
 // and those that do not, from the last, as entries of a More menu after
@@ -78,6 +81,10 @@ func (s *Menus) ActionBar(c *ui.Context, key string, w, reserve, gap float32, ac
 type Menus struct {
 	Menu    DropMenu
 	Context ctxMenu
+	// Touch opens the context menus as a finger holds what has one, and
+	// makes the entries of all as high as a fingertip.
+	Touch          bool
+	pressX, pressY float32
 	// barWidths are how wide the actions an actionBar keeps drew last
 	// frame, by bar and action
 	barWidths map[string]float32
@@ -107,8 +114,14 @@ func (s *Menus) ContextMenu(el ui.Element, entries func() []MenuEntry) {
 func (s *Menus) contextMenuOr(el ui.Element, entries func() []MenuEntry, other func(ui.InputEvent) bool) {
 	b := el.Bounds()
 	el.HandleInput(func(ev ui.InputEvent) bool {
+		if s.Touch && ev.Kind == ui.InputPointerDown {
+			s.pressX, s.pressY = b.X+ev.X, b.Y+ev.Y
+		}
 		return other != nil && other(ev) || s.ContextPress(b, ev, entries)
 	})
+	if s.Touch && el.LongPressed() {
+		s.OpenContext(s.pressX, s.pressY, entries)
+	}
 	if el.Shortcut(ui.Shift, ui.KeyF10) {
 		s.OpenContext(b.X, b.Y+b.H, entries)
 	}
@@ -138,6 +151,18 @@ func (s *Menus) OpenContextIn(win int, x, y float32, entries func() []MenuEntry)
 	s.Menu = DropMenu{Key: ContextMenuKey, Sub: -1, Focus: 0}
 }
 
+// Veil takes the tap beside a menu open under a finger, which closes it and
+// does nothing else.
+func (s *Menus) Veil(c *ui.Context) {
+	if s.Touch {
+		ui.Overlay(c, func() {
+			if ui.Box(c.Key("menuveil")).Absolute().Left(0).Top(0).Right(0).Bottom(0).Clicked() {
+				s.CloseMenu()
+			}
+		})
+	}
+}
+
 // ContextMenuView shows the context menu open in the main window.
 func (s *Menus) ContextMenuView(c *ui.Context) { s.ContextMenuIn(c, 0) }
 
@@ -152,6 +177,7 @@ func (s *Menus) ContextMenuIn(c *ui.Context, win int) {
 	open := len(entries) > 0
 	if open {
 		tok := Tokens(c)
+		s.Veil(c)
 		ui.Overlay(c, func() {
 			at := ui.Box(c.Key("ctxat")).Absolute().Left(s.Context.x).Top(s.Context.y).Size(1, 1)
 			ui.PopoverBase(c.Key("ctxmenu:"+strconv.Itoa(s.Context.n)), at, &open, func(panel ui.Element) {
@@ -205,6 +231,7 @@ func (s *Menus) DropDown(c *ui.Context, key string, el ui.Element, disabled bool
 		return el
 	}
 	tok := Tokens(c)
+	s.Veil(c)
 	ui.PopoverBase(c.Key("menu:"+key), el, &open, func(panel ui.Element) {
 		panel.Margin(4, 0, 0, 0)
 		s.MenuPanel(c, tok, panel, entries(), 0, options...)
@@ -295,6 +322,9 @@ func (s *Menus) MenuPanel(c *ui.Context, tok theme.Tokens, panel ui.Element, ent
 func (s *Menus) MenuRow(c *ui.Context, tok theme.Tokens, e MenuEntry, i, level int, compactMenu ...bool) ui.Element {
 	row := ui.ButtonBase(c.Key("mi:"+strconv.Itoa(i))).Role(ui.RoleMenuItem).FillWidth().Justify(ui.Start).
 		Padding(6, 8).Gap(10).Radius(theme.RadiusSmall).FocusRing(false).Disabled(e.Disabled)
+	if s.Touch {
+		row.MinHeight(touchRow)
+	}
 	if !row.IsDisabled() {
 		row.Cursor(ui.CursorPointer)
 	}
@@ -306,7 +336,7 @@ func (s *Menus) MenuRow(c *ui.Context, tok theme.Tokens, e MenuEntry, i, level i
 		strong = 0.22
 	}
 	subOpen := level == 0 && e.Sub != nil && s.Menu.Sub == i
-	if level == 0 && row.Hovered() && s.Menu.Sub != i && !e.Disabled {
+	if level == 0 && !s.Touch && row.Hovered() && s.Menu.Sub != i && !e.Disabled {
 		// The pointer moves the submenu shown onto its entry's, or
 		// closes it over another.
 		s.Menu.Sub = -1
@@ -375,10 +405,35 @@ func (s *Menus) MenuRow(c *ui.Context, tok theme.Tokens, e MenuEntry, i, level i
 			ui.Icon(c, icons.Check.SVG).Size(14, 14).Shrink(0).TextColor(tok.Accent)
 		}
 		if e.Sub != nil {
-			ui.Icon(c, icons.Submenu.SVG).Size(14, 14).Shrink(0).TextColor(muted)
+			more := icons.Submenu
+			if s.Touch && subOpen {
+				more = icons.Collapse
+			}
+			ui.Icon(c, more.SVG).Size(14, 14).Shrink(0).TextColor(muted)
 		}
 	})
 	if e.Disabled {
+		return row
+	}
+	if e.Sub != nil && s.Touch {
+		// No room beside the menu: its entries open under it.
+		if row.Clicked() {
+			if s.Menu.Sub = i; subOpen {
+				s.Menu.Sub = -1
+			}
+			c.Invalidate()
+		}
+		if subOpen {
+			ui.Column(c.Key("sub:"+strconv.Itoa(i))).FillWidth().Padding(0, 0, 0, theme.Space(4)).Children(func() {
+				for j, sub := range e.Sub {
+					if sub.Sep {
+						ui.Box(c.Key("sep:"+strconv.Itoa(j))).Height(1).Margin(4, 8).Background(tok.Line)
+						continue
+					}
+					s.MenuRow(c, tok, sub, j, 1)
+				}
+			})
+		}
 		return row
 	}
 	if e.Sub != nil {

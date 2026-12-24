@@ -164,19 +164,7 @@ func (a *App) shellOpenServer(id string) {
 // when needed, and the view.
 func (a *App) shellFrame(c *ui.Context, m locales.Messages, tok theme.Tokens, clear bool) ui.Element {
 	w := a.winState
-	if w.shellTab < 0 || w.shellTab >= shellTabCount {
-		w.shellTab = shellMetricsTab
-	}
-	switch w.shellView {
-	case shellViewContent:
-		if w.ws.ActiveTab() == nil {
-			a.shellBack()
-		}
-	case shellViewServer:
-		if _, ok := a.host(w.shellHost); !ok {
-			a.shellBack()
-		}
-	}
+	a.settleShell()
 	return ui.Column(c.Key("shell")).Fill().TextColor(tok.Text).Children(func() {
 		a.shellTitleBar(c, m, tok, clear)
 		if a.showSecretsStatus() {
@@ -205,6 +193,25 @@ func (a *App) shellFrame(c *ui.Context, m locales.Messages, tok theme.Tokens, cl
 		})
 		a.shellKillView(c, m)
 	})
+}
+
+// settleShell leaves what is no longer there: a page that is none, a tab or
+// a server gone.
+func (a *App) settleShell() {
+	w := a.winState
+	if w.shellTab < 0 || w.shellTab >= shellTabCount {
+		w.shellTab = shellMetricsTab
+	}
+	switch w.shellView {
+	case shellViewContent:
+		if w.ws.ActiveTab() == nil {
+			a.shellBack()
+		}
+	case shellViewServer:
+		if _, ok := a.host(w.shellHost); !ok {
+			a.shellBack()
+		}
+	}
 }
 
 func (a *App) shellPageView(c *ui.Context, m locales.Messages, tok theme.Tokens) {

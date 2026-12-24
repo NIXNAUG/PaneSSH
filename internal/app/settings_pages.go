@@ -24,6 +24,9 @@ var languageNames = map[string]string{"en": "English", "zh-Hans": "简体中文"
 // licenseURL is the text of the license the app is under.
 const licenseURL = "https://www.gnu.org/licenses/agpl-3.0.html"
 
+// releasesURL is where the versions are.
+const releasesURL = "https://github.com/NIXNAUG/panessh/releases"
+
 // prefPage is a page of the settings, opened from the More page.
 type prefPage string
 
@@ -805,6 +808,16 @@ func (a *App) aboutPage(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 				}
 			})
 		}
+		if a.p.Phone { // no other app sees its folders
+			if a.kc.PasswordProtected() {
+				g.row(m.AboutSecrets(), m.SecretsMasterPassword(), func() {
+					if kit.Pill(c, m.ChangePasswordEllipsis(), false, false, false) {
+						a.withSecrets(func() { a.openMasterPassword(masterPwChange) })
+					}
+				})
+			}
+			return
+		}
 		folder("datadir", m.AboutDataFolder(), a.p.DataDir, m.OpenDataFolder(), false)
 		folder("logsdir", m.AboutLogsFolder(), a.p.LogsDir, m.OpenLogsFolder(), true)
 		a.storageRow(c, m, g)
@@ -822,6 +835,9 @@ func (a *App) aboutPage(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 		})
 	})
 	a.settingsSection(c, tok, m.AboutLinks(), func(g *settingsGroup) {
+		if a.p.Phone && g.open(m.UpdateCheck(), "", "") {
+			c.Services().OpenURL(releasesURL) // a phone installs what it downloads itself
+		}
 		g.row(m.License(), "", func() { ui.Link(c.Key("license"), "AGPL-3.0", licenseURL).FontSize(theme.Body) })
 	})
 }

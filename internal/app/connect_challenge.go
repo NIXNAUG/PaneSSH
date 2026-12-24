@@ -130,7 +130,7 @@ func (a *App) challengeView(c *ui.Context, m locales.Messages) {
 	title := m.ChallengeTitle(a.pv(target))
 	submit := false
 	kit.Sheet(kit.StickyModal(c, &a.challenging, func() {
-		ui.Column(c).Gap(14).Width(400).Children(func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 400)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				hostAvatar(c, tok, a.liveHost(r.conn.host), 36)
 				ui.Text(c, title).FontSize(theme.Title3).FontWeight(600).Shrink(1)

@@ -547,8 +547,8 @@ func (a *App) importView(c *ui.Context, m locales.Messages) {
 		return
 	}
 	tok := kit.Tokens(c)
-	kit.Sheet(ui.Modal(c, &a.importing, func() {
-		ui.Column(c).Gap(14).Width(760).Children(func() {
+	kit.Sheet(kit.Modal(c, &a.importing, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 760)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				kit.Tile(c, icons.Import, theme.Brand, 36)
 				ui.Column(c).Gap(1).Shrink(1).Grow(1).Children(func() {

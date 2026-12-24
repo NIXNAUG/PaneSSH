@@ -220,7 +220,9 @@ func (a *App) editorPane(c *ui.Context, cn *conn, ed *editState, tok theme.Token
 		})
 		return
 	}
-	a.editorTabs(c, cn, tok, m)
+	if !a.p.Phone || len(cn.ed.tabs) > 1 {
+		a.editorTabs(c, cn, tok, m)
+	}
 	if ed.img != nil {
 		a.imageView(c, ed, tok, m)
 		return
@@ -236,7 +238,7 @@ func (a *App) editorPane(c *ui.Context, cn *conn, ed *editState, tok theme.Token
 	}
 	a.readyComplete(cn, ed, tok)
 	v := editor.View(c.Key("ed:"+ed.path), ed.st).Grow(1).FillWidth().MinHeight(0)
-	if !ed.focused {
+	if !ed.focused && !a.p.Phone { // a phone's keyboard waits for a tap
 		v.Focus()
 		ed.focused = true
 	}

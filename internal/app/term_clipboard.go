@@ -390,8 +390,8 @@ func (a *App) oscAskView(c *ui.Context, m locales.Messages) {
 		return
 	}
 	tok := kit.Tokens(c)
-	kit.Sheet(ui.Modal(c, &ask.open, func() {
-		ui.Column(c).Gap(14).Width(440).Children(func() {
+	kit.Sheet(kit.Modal(c, &ask.open, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 440)).Children(func() {
 			kit.SheetTitle(c, m.Osc52AskTitle())
 			ui.Text(c, m.Osc52AskFrom(ask.host, a.oscPaneName(m, ask.pane))).FontSize(theme.Footnote).TextColor(tok.TextMuted)
 			ui.Text(c, m.Osc52AskBytes(strconv.Itoa(len(ask.data)))).FontSize(theme.Footnote).TextColor(tok.TextMuted)

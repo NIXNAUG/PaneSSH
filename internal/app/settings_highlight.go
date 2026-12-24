@@ -275,7 +275,7 @@ func (a *App) highlightView(c *ui.Context, m locales.Messages) {
 	tok := kit.Tokens(c)
 	r := &f.rule
 	kit.Sheet(kit.StickyModal(c, &a.hlEditing, func() {
-		ui.Column(c).Gap(16).Width(440).Children(func() {
+		ui.Column(c).Gap(16).Width(kit.SheetWidth(c, 440)).Children(func() {
 			title := m.HighlightAdd()
 			if f.index >= 0 {
 				title = m.HighlightEdit()

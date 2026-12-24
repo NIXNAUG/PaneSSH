@@ -143,7 +143,7 @@ func (a *App) costView(c *ui.Context, m locales.Messages) {
 	memory := humanSize(int64(q.memory) << 10)
 	passes := strconv.FormatUint(q.passes, 10)
 	kit.Sheet(kit.StickyModal(c, &a.costOpen, func() {
-		ui.Column(c).Gap(18).Width(440).Children(func() {
+		ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 440)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				kit.Tile(c, icons.Warning, tok.Warning, 36)
 				kit.SheetTitle(c, m.CostlyTitle())

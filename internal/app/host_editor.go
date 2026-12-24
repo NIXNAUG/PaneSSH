@@ -544,10 +544,10 @@ func (a *App) editorView(c *ui.Context, m locales.Messages) {
 	if a.form != nil && !a.form.page.on {
 		f := a.form
 		tok := kit.Tokens(c)
-		kit.Sheet(ui.Modal(c, &a.editing, func() {
+		kit.Sheet(kit.Modal(c, &a.editing, func() {
 			// The form scrolls between the title and the buttons when the
 			// window is too short for it.
-			ui.Column(c).Gap(18).Width(560).Shrink(1).MinHeight(0).Children(func() {
+			ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 560)).Shrink(1).MinHeight(0).Children(func() {
 				title := m.EditHost()
 				switch {
 				case f.promote != "":

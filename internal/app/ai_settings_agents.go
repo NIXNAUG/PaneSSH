@@ -208,8 +208,8 @@ func (a *App) acpSheet(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 		return
 	}
 	f := a.acpForm
-	kit.Sheet(ui.Modal(c.Key("acpconfig"), &a.acpOpen, func() {
-		ui.Column(c).Gap(theme.Space(3)).Width(480).Children(func() {
+	kit.Sheet(kit.Modal(c.Key("acpconfig"), &a.acpOpen, func() {
+		ui.Column(c).Gap(theme.Space(3)).Width(kit.SheetWidth(c, 480)).Children(func() {
 			kit.SheetTitle(c, m.AiACPConfigure())
 			ui.Text(c, m.AiACPConfigNote()).FontSize(theme.Footnote).FillWidth().TextColor(tok.TextMuted)
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {

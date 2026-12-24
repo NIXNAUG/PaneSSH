@@ -43,9 +43,7 @@ func (a *App) shellServerPage(c *ui.Context, m locales.Messages, tok theme.Token
 	if w != nil {
 		a.peekTmux(c, w)
 	}
-	if v.up {
-		c.After(time.Duration(session.MetricsInterval(a.settings.MetricsInterval)) * time.Second)
-	}
+	a.refreshMetrics(c, v)
 	shellPageWith(c, "shellserver:"+h.ID, func() {
 		hostBadge(c, tok, h, 48, v.st.State, v.known)
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
@@ -72,25 +70,37 @@ func (a *App) shellServerPage(c *ui.Context, m locales.Messages, tok theme.Token
 				kit.MenuSep}, a.shellHostEntries(m, h)...)
 		})
 	}, func() {
-		ui.Column(c).Gap(theme.Space(3)).FillWidth().Children(func() {
-			if !v.up {
-				a.serverOffline(c, m, tok, v)
-				return
-			}
-			a.serverGauges(c, m, tok, v)
-			a.metricsReasonLine(c, m, tok, v)
-			live := a.liveSessions(h.ID)
-			at := slices.IndexFunc(live, func(s liveSession) bool { return s.s == nil })
-			if at < 0 {
-				at = len(live)
-			}
-			a.serverSessions(c, m, tok, h, w, live[:at])
-			if live = live[at:]; len(live) > 0 {
-				sectionHead(c, "terms", m.ShellOpenTerminals(), icons.Terminal, tok.Accent, len(live))
-				a.sessionCards(c, m, tok, live)
-			}
-		})
+		ui.Column(c).Gap(theme.Space(3)).FillWidth().Children(func() { a.serverBody(c, m, tok, v, w) })
 	})
+}
+
+// refreshMetrics asks for a frame as the metrics of v are read again.
+func (a *App) refreshMetrics(c *ui.Context, v hostView) {
+	if v.up {
+		c.After(time.Duration(session.MetricsInterval(a.settings.MetricsInterval)) * time.Second)
+	}
+}
+
+// serverBody is the server's page under its title: the gauges, the tmux
+// sessions and the terminals open on it.
+func (a *App) serverBody(c *ui.Context, m locales.Messages, tok theme.Tokens, v hostView, w *hostWatch) {
+	h := v.h
+	if !v.up {
+		a.serverOffline(c, m, tok, v)
+		return
+	}
+	a.serverGauges(c, m, tok, v)
+	a.metricsReasonLine(c, m, tok, v)
+	live := a.liveSessions(h.ID)
+	at := slices.IndexFunc(live, func(s liveSession) bool { return s.s == nil })
+	if at < 0 {
+		at = len(live)
+	}
+	a.serverSessions(c, m, tok, h, w, live[:at])
+	if live = live[at:]; len(live) > 0 {
+		sectionHead(c, "terms", m.ShellOpenTerminals(), icons.Terminal, tok.Accent, len(live))
+		a.sessionCards(c, m, tok, live)
+	}
 }
 
 // serverOffline stands in for the page of a server not connected: what it
@@ -168,9 +178,13 @@ func (a *App) serverGauges(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 	if d, ok := diskOf(rd); ok {
 		add("disk", m.DisksSection(), fmtPct(d.Pct), a.fmtBytes(float64(d.UsedKB)*1024)+" / "+a.fmtBytes(float64(d.TotalKB)*1024), d.Pct, true, kit.GaugeColor(tok, d.Pct, true))
 	}
+	least := float32(170)
+	if a.p.Phone && !phoneWide(c) {
+		least = 140 // two beside each other
+	}
 	ui.Row(c.Key("gauges")).Wrap().Gap(theme.Space(2.5)).FillWidth().AlignItems(ui.Stretch).Children(func() {
 		for _, g := range cells {
-			ui.Column(c.Key(g.key)).Grow(1).Shrink(1).Basis(180).MinWidth(170).Padding(theme.Space(4)).Gap(theme.Space(2.5)).
+			ui.Column(c.Key(g.key)).Grow(1).Shrink(1).Basis(least + 10).MinWidth(least).Padding(theme.Space(4)).Gap(theme.Space(2.5)).
 				Radius(theme.RadiusCard).Background(tok.Inset).Children(func() {
 				ui.Row(c).FillWidth().Gap(theme.Space(2)).AlignItems(ui.Baseline).Children(func() {
 					ui.Text(c, g.label).FontSize(theme.Body).FontWeight(600).TextColor(tok.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
@@ -239,7 +253,10 @@ func (a *App) sessionCards(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 		return
 	}
 	width, _ := c.Size()
-	cols := max(int((width-2*theme.Space(5)+theme.Space(3))/(sessionCardWidth+theme.Space(3))), 1)
+	if a.p.Phone && phoneWide(c) {
+		width -= phoneRailWidth
+	}
+	cols := max(int((width-2*pageEdge(c)+theme.Space(3))/(sessionCardWidth+theme.Space(3))), 1)
 	cols = min(cols, len(live))
 	ui.Grid(c.Key("sessions")).Columns(cols).Gap(theme.Space(3)).FillWidth().Children(func() {
 		for _, s := range live {
@@ -268,7 +285,7 @@ func (a *App) sessionCard(c *ui.Context, m locales.Messages, tok theme.Tokens, s
 		b.Border(1, tok.Accent.Alpha(0.6))
 	}
 	if s.cn != nil {
-		b.Drag(dragSession{ID: s.cn.id})
+		a.drags(b, dragSession{ID: s.cn.id})
 	}
 	b.Children(func() {
 		ui.Row(c.Key("head")).Gap(theme.Space(2)).AlignItems(ui.Center).FillWidth().Children(func() {
@@ -296,6 +313,10 @@ func (a *App) sessionCard(c *ui.Context, m locales.Messages, tok theme.Tokens, s
 				kit.TintBadge(c, "done", icons.Check, tok.Accent, m.JobDone())
 			}
 			ui.Spacer(c)
+			if a.p.Phone { // one button leaves the name its room
+				a.MenuButton(c, "live:more:"+s.key(), kit.IconButton{Icon: icons.More, Label: m.MoreActions()}, func() []kit.MenuEntry { return a.liveEntries(m, s) })
+				return
+			}
 			if s.s == nil {
 				if (kit.IconButton{Icon: icons.Rename, Label: m.RenameTab(), Size: kit.Small}).Clicked(c, "rename") {
 					a.openTabRename(s.tab)

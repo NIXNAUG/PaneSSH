@@ -58,8 +58,8 @@ func (a *App) unlockModal(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	if !a.unlock.modal {
 		return
 	}
-	kit.Sheet(ui.Modal(c.Key("unlock-error"), &a.unlock.modal, func() {
-		ui.Column(c).Width(440).Gap(theme.Space(4)).Children(func() {
+	kit.Sheet(kit.Modal(c.Key("unlock-error"), &a.unlock.modal, func() {
+		ui.Column(c).Width(kit.SheetWidth(c, 440)).Gap(theme.Space(4)).Children(func() {
 			kit.SheetTitle(c, m.SecretsUnlockFailed())
 			ui.Text(c, m.SecretsUnlockSafety()).FontSize(theme.Body)
 			ui.Text(c, unlockErrorText(m, a.unlock.err)).FontSize(theme.Footnote).TextColor(tok.Danger)

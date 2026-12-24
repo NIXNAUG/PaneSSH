@@ -257,8 +257,8 @@ func (a *App) mcpSheet(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 		// Next frame when the count changes.
 		c.After(left - time.Duration(secs-1)*time.Second)
 	}
-	kit.Sheet(ui.Modal(c.Key("mcprisk"), &ask.open, func() {
-		ui.Column(c).Gap(14).Width(500).Children(func() {
+	kit.Sheet(kit.Modal(c.Key("mcprisk"), &ask.open, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 500)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				kit.Tile(c, icons.Warning, tok.Danger, 36)
 				kit.SheetTitle(c, m.McpRiskTitle())

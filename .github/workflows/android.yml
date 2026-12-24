@@ -1,0 +1,40 @@
+# 打包安卓版。推送 release- 开头的分支时自动运行，也可以手动运行：仓库页面 →
+# Actions → “打包安卓版” → Run workflow。跑完后在这次运行的页面底部下载。
+#
+# 这里没有发布用的签名密钥，得到的安装包用临时密钥签名，只能用来试。发布前要重新
+# 签名，方法见 docs/开发.md。
+name: 打包安卓版
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["release-**"]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      NDK: 27.1.12297006
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: 安装 Android SDK 和 NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;$NDK" "cmake;3.22.1" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+      - name: 打包
+        run: go tool mygo build -platform android/arm64 -o "$PWD/dist" ./mobile
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PaneSSH-android
+          path: dist/**/*.apk
+          if-no-files-found: error

@@ -201,8 +201,8 @@ func (a *App) editorsSheet(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 	if f == nil {
 		return
 	}
-	kit.Sheet(ui.Modal(c.Key("editors"), &a.edFormOpen, func() {
-		ui.Column(c).Gap(theme.Space(3)).Width(520).Children(func() {
+	kit.Sheet(kit.Modal(c.Key("editors"), &a.edFormOpen, func() {
+		ui.Column(c).Gap(theme.Space(3)).Width(kit.SheetWidth(c, 520)).Children(func() {
 			kit.SheetTitle(c, m.ExternalEditors())
 			ui.Text(c, m.ExternalEditorsSheetNote()).FontSize(theme.Footnote).FillWidth().TextColor(tok.TextMuted)
 			ui.Text(c, m.ExternalEditorsYours()).FontSize(theme.Footnote).FontWeight(600).TextColor(tok.TextMuted)

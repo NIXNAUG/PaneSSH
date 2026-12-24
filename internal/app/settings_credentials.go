@@ -545,8 +545,8 @@ func (a *App) credView(c *ui.Context, m locales.Messages) {
 	if a.credForm != nil {
 		f := a.credForm
 		tok := kit.Tokens(c)
-		kit.Sheet(ui.Modal(c, &a.credEditing, func() {
-			ui.Column(c).Gap(18).Width(500).Children(func() {
+		kit.Sheet(kit.Modal(c, &a.credEditing, func() {
+			ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 500)).Children(func() {
 				title := m.EditCredential()
 				if f.isNew {
 					title = m.NewCredential()
@@ -803,8 +803,8 @@ func (a *App) credDeleteView(c *ui.Context, m locales.Messages) {
 		return
 	}
 	tok := kit.Tokens(c)
-	kit.Sheet(ui.Modal(c, &a.credDeleting, func() {
-		ui.Column(c).Gap(16).Width(440).Children(func() {
+	kit.Sheet(kit.Modal(c, &a.credDeleting, func() {
+		ui.Column(c).Gap(16).Width(kit.SheetWidth(c, 440)).Children(func() {
 			kit.SheetTitle(c, m.DeleteCredential())
 			ui.Text(c, m.DeleteCredentialInUse(cr.Name, hostNames(users))).FontSize(theme.Body)
 			choices := a.rebindChoices(m, id)

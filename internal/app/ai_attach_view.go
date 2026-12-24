@@ -83,7 +83,7 @@ func (a *App) aiAttachmentPreviewView(c *ui.Context, m locales.Messages, tok the
 	}
 	ww, wh := c.Size()
 	w, h := min(float32(960), max(0, ww-theme.Space(24))), min(float32(640), max(0, wh-theme.Space(48)))
-	kit.Sheet(ui.Modal(c.Key("aiattachmentpreview"), &p.open, func() {
+	kit.Sheet(kit.Modal(c.Key("aiattachmentpreview"), &p.open, func() {
 		ui.Column(c).Width(w).Gap(theme.Space(3)).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(theme.Space(2)).Children(func() {
 				ui.Text(c, p.file.name).FontSize(theme.Title3).FontWeight(600).SingleLine().Grow(1).Shrink(1).MinWidth(0)

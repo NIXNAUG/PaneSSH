@@ -176,8 +176,8 @@ func (a *App) SaveGroup(m locales.Messages) bool {
 func (a *App) groupView(c *ui.Context, m locales.Messages) {
 	if f := a.group; f != nil {
 		tok := kit.Tokens(c)
-		kit.Sheet(ui.Modal(c, &a.grouping, func() {
-			ui.Column(c).Gap(18).Width(460).Children(func() {
+		kit.Sheet(kit.Modal(c, &a.grouping, func() {
+			ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 460)).Children(func() {
 				title := m.NewGroup()
 				switch {
 				case f.old != "":

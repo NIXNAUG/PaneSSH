@@ -156,6 +156,9 @@ func (a *App) showTab(cn *conn, ed *editState) {
 	if w := ew.win; w != nil {
 		go w.Focus()
 	}
+	if a.p.Phone {
+		a.phone.editor = cn.id
+	}
 	a.invalidate()
 }
 
@@ -166,7 +169,7 @@ func (a *App) editorFor(from *conn, remote bool, dir string) (*conn, error) {
 	if cn := a.editorWin(from, remote); cn != nil {
 		return cn, nil
 	}
-	if a.p.OpenWindow == nil {
+	if a.p.OpenWindow == nil && !a.p.Phone {
 		return nil, errors.New("no window for the editor")
 	}
 	var cn *conn
@@ -323,6 +326,9 @@ func (a *App) stepTab(cn *conn, d int) {
 
 // openEditorWindow opens the window of an editor, off the frame.
 func (a *App) openEditorWindow(cn *conn) {
+	if a.p.Phone {
+		return // it shows in the one window there is (phone_editor.go)
+	}
 	ew := cn.ed
 	spec := WindowSpec{
 		Title:    ew.title,
@@ -559,6 +565,14 @@ func (a *App) editorWindowView(c *ui.Context, cn *conn) {
 		c.AddToast(t(m))
 	}
 	ew.toasts = nil
+	a.editorBody(c, cn, tok, m, func(ed *editState) { a.editorFrame(c, cn, ed, tok, m) })
+	a.ContextMenuIn(c, cn.id)
+}
+
+// editorBody is what an editor window holds, laid out by frame around the
+// file shown (nil for none), and the questions about its files.
+func (a *App) editorBody(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Messages, frame func(ed *editState)) {
+	ew := cn.ed
 	a.refreshForTransfers(c, cn)
 
 	var ed *editState
@@ -613,7 +627,7 @@ func (a *App) editorWindowView(c *ui.Context, cn *conn) {
 		a.loadImage(cn, ed)
 	}
 
-	a.editorFrame(c, cn, ed, tok, m)
+	frame(ed)
 
 	if ed != nil {
 		for _, t := range ew.tabs {
@@ -674,7 +688,6 @@ func (a *App) editorWindowView(c *ui.Context, cn *conn) {
 	a.withView(c, cn, tok, m)
 	a.transfersSheet(c, cn, tok, m)
 	a.extViews(c, cn, tok, m)
-	a.ContextMenuIn(c, cn.id)
 }
 
 // saveTreeWidth saves the width of an editor window's folders once it

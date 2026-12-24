@@ -1,0 +1,12 @@
+{
+  "name": "PaneSSH",
+  "identifier": "com.panessh.mobile",
+  "version": "26.3",
+  "icon": "icon.png",
+  "out": "../build",
+  "resources": ["../resources/licenses"],
+  "android": {
+    "adaptiveIcon": { "foreground": "icon.png", "background": "#C40D11" },
+    "splash": "#0E0E10"
+  }
+}

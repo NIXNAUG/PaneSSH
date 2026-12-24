@@ -17015,6 +17015,186 @@ func (msgs Messages) EditorCompletion() string {
 	return Catalog.Format(msgs.locale, "editorCompletion", nil)
 }
 
+// PhoneShowKeyboard says "Show keyboard"
+// in the language the app shows.
+func PhoneShowKeyboard() string { return In(i18n.Locale()).PhoneShowKeyboard() }
+
+// PhoneShowKeyboard says "Show keyboard"
+// in the language of msgs.
+func (msgs Messages) PhoneShowKeyboard() string {
+	return Catalog.Format(msgs.locale, "phoneShowKeyboard", nil)
+}
+
+// PhoneHideKeyboard says "Hide keyboard"
+// in the language the app shows.
+func PhoneHideKeyboard() string { return In(i18n.Locale()).PhoneHideKeyboard() }
+
+// PhoneHideKeyboard says "Hide keyboard"
+// in the language of msgs.
+func (msgs Messages) PhoneHideKeyboard() string {
+	return Catalog.Format(msgs.locale, "phoneHideKeyboard", nil)
+}
+
+// PhoneSelectText says "Select text"
+// in the language the app shows.
+func PhoneSelectText() string { return In(i18n.Locale()).PhoneSelectText() }
+
+// PhoneSelectText says "Select text"
+// in the language of msgs.
+func (msgs Messages) PhoneSelectText() string {
+	return Catalog.Format(msgs.locale, "phoneSelectText", nil)
+}
+
+// PhoneSelectHint says "Drag over the text to select it"
+// in the language the app shows.
+func PhoneSelectHint() string { return In(i18n.Locale()).PhoneSelectHint() }
+
+// PhoneSelectHint says "Drag over the text to select it"
+// in the language of msgs.
+func (msgs Messages) PhoneSelectHint() string {
+	return Catalog.Format(msgs.locale, "phoneSelectHint", nil)
+}
+
+// PhoneTypeSelected says "Type it"
+// in the language the app shows.
+func PhoneTypeSelected() string { return In(i18n.Locale()).PhoneTypeSelected() }
+
+// PhoneTypeSelected says "Type it"
+// in the language of msgs.
+func (msgs Messages) PhoneTypeSelected() string {
+	return Catalog.Format(msgs.locale, "phoneTypeSelected", nil)
+}
+
+// PhoneTextLarger says "Larger text"
+// in the language the app shows.
+func PhoneTextLarger() string { return In(i18n.Locale()).PhoneTextLarger() }
+
+// PhoneTextLarger says "Larger text"
+// in the language of msgs.
+func (msgs Messages) PhoneTextLarger() string {
+	return Catalog.Format(msgs.locale, "phoneTextLarger", nil)
+}
+
+// PhoneTextSmaller says "Smaller text"
+// in the language the app shows.
+func PhoneTextSmaller() string { return In(i18n.Locale()).PhoneTextSmaller() }
+
+// PhoneTextSmaller says "Smaller text"
+// in the language of msgs.
+func (msgs Messages) PhoneTextSmaller() string {
+	return Catalog.Format(msgs.locale, "phoneTextSmaller", nil)
+}
+
+// PhoneKeyUp says "Up"
+// in the language the app shows.
+func PhoneKeyUp() string { return In(i18n.Locale()).PhoneKeyUp() }
+
+// PhoneKeyUp says "Up"
+// in the language of msgs.
+func (msgs Messages) PhoneKeyUp() string {
+	return Catalog.Format(msgs.locale, "phoneKeyUp", nil)
+}
+
+// PhoneKeyDown says "Down"
+// in the language the app shows.
+func PhoneKeyDown() string { return In(i18n.Locale()).PhoneKeyDown() }
+
+// PhoneKeyDown says "Down"
+// in the language of msgs.
+func (msgs Messages) PhoneKeyDown() string {
+	return Catalog.Format(msgs.locale, "phoneKeyDown", nil)
+}
+
+// PhoneKeyLeft says "Left"
+// in the language the app shows.
+func PhoneKeyLeft() string { return In(i18n.Locale()).PhoneKeyLeft() }
+
+// PhoneKeyLeft says "Left"
+// in the language of msgs.
+func (msgs Messages) PhoneKeyLeft() string {
+	return Catalog.Format(msgs.locale, "phoneKeyLeft", nil)
+}
+
+// PhoneKeyRight says "Right"
+// in the language the app shows.
+func PhoneKeyRight() string { return In(i18n.Locale()).PhoneKeyRight() }
+
+// PhoneKeyRight says "Right"
+// in the language of msgs.
+func (msgs Messages) PhoneKeyRight() string {
+	return Catalog.Format(msgs.locale, "phoneKeyRight", nil)
+}
+
+// PhoneUndo says "Undo"
+// in the language the app shows.
+func PhoneUndo() string { return In(i18n.Locale()).PhoneUndo() }
+
+// PhoneUndo says "Undo"
+// in the language of msgs.
+func (msgs Messages) PhoneUndo() string {
+	return Catalog.Format(msgs.locale, "phoneUndo", nil)
+}
+
+// PhoneWrapLines says "Wrap lines"
+// in the language the app shows.
+func PhoneWrapLines() string { return In(i18n.Locale()).PhoneWrapLines() }
+
+// PhoneWrapLines says "Wrap lines"
+// in the language of msgs.
+func (msgs Messages) PhoneWrapLines() string {
+	return Catalog.Format(msgs.locale, "phoneWrapLines", nil)
+}
+
+// PhoneSaveFile says "Save to phone…"
+// in the language the app shows.
+func PhoneSaveFile() string { return In(i18n.Locale()).PhoneSaveFile() }
+
+// PhoneSaveFile says "Save to phone…"
+// in the language of msgs.
+func (msgs Messages) PhoneSaveFile() string {
+	return Catalog.Format(msgs.locale, "phoneSaveFile", nil)
+}
+
+// PhoneSaved says "{name} saved"
+// in the language the app shows.
+func PhoneSaved(name string) string { return In(i18n.Locale()).PhoneSaved(name) }
+
+// PhoneSaved says "{name} saved"
+// in the language of msgs.
+func (msgs Messages) PhoneSaved(name string) string {
+	return Catalog.Format(msgs.locale, "phoneSaved", map[string]any{"name": name})
+}
+
+// PhoneShareFile says "Share…"
+// in the language the app shows.
+func PhoneShareFile() string { return In(i18n.Locale()).PhoneShareFile() }
+
+// PhoneShareFile says "Share…"
+// in the language of msgs.
+func (msgs Messages) PhoneShareFile() string {
+	return Catalog.Format(msgs.locale, "phoneShareFile", nil)
+}
+
+// PhoneScreenOn says "Keep the screen on in a terminal"
+// in the language the app shows.
+func PhoneScreenOn() string { return In(i18n.Locale()).PhoneScreenOn() }
+
+// PhoneScreenOn says "Keep the screen on in a terminal"
+// in the language of msgs.
+func (msgs Messages) PhoneScreenOn() string {
+	return Catalog.Format(msgs.locale, "phoneScreenOn", nil)
+}
+
+// PhoneCloseTerminal says "Close terminal"
+// in the language the app shows.
+func PhoneCloseTerminal() string { return In(i18n.Locale()).PhoneCloseTerminal() }
+
+// PhoneCloseTerminal says "Close terminal"
+// in the language of msgs.
+func (msgs Messages) PhoneCloseTerminal() string {
+	return Catalog.Format(msgs.locale, "phoneCloseTerminal", nil)
+}
+
 // ExternalEditors says "External editors"
 // in the language the app shows.
 func ExternalEditors() string { return In(i18n.Locale()).ExternalEditors() }

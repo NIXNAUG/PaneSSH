@@ -335,8 +335,8 @@ func (a *App) askView(c *ui.Context, cn *conn, m locales.Messages) {
 		title, label, button, ic = m.PermissionsTitle(path.Base(ask.path)), m.ModeOctal(), m.Save(), icons.Chmod
 	}
 	tok := kit.Tokens(c)
-	kit.Sheet(ui.Modal(c.Key("ask"), &fs.askOpen, func() {
-		ui.Column(c).Gap(14).Width(360).Children(func() {
+	kit.Sheet(kit.Modal(c.Key("ask"), &fs.askOpen, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 360)).Children(func() {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 				kit.SoftTile(c, ic, tok.Accent, 30)
 				ui.Text(c, title).FontSize(theme.Title3).FontWeight(600).Shrink(1)
@@ -455,8 +455,8 @@ func (a *App) unsafeDstView(c *ui.Context, cn *conn, m locales.Messages) {
 	}
 	tok := kit.Tokens(c)
 	confirmed := false
-	kit.Sheet(ui.Modal(c.Key("unsafedst"), &fs.unsafeDstOpen, func() {
-		ui.Column(c).Gap(14).Width(440).Children(func() {
+	kit.Sheet(kit.Modal(c.Key("unsafedst"), &fs.unsafeDstOpen, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 440)).Children(func() {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 				kit.SoftTile(c, icons.Warning, tok.Warning, 30)
 				ui.Text(c, m.UnsafeUploadTitle()).FontSize(theme.Title3).FontWeight(600).Shrink(1)
@@ -611,8 +611,8 @@ func (a *App) transfersSheet(c *ui.Context, cn *conn, tok theme.Tokens, m locale
 	ts := trs.List()
 	n := countTransfers(ts)
 	active, paused, failed := n.active, n.paused, n.failed
-	kit.Sheet(ui.Modal(c, &fs.queueOpen, func() {
-		ui.Column(c.Key("transfers")).Gap(14).Width(720).Children(func() {
+	kit.Sheet(kit.Modal(c, &fs.queueOpen, func() {
+		ui.Column(c.Key("transfers")).Gap(14).Width(kit.SheetWidth(c, 720)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
 				kit.Tile(c, icons.Transfers, theme.Brand, 36)
 				ui.Column(c).Gap(2).Grow(1).Shrink(1).Children(func() {

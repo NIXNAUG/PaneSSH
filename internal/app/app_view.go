@@ -66,7 +66,12 @@ func (a *App) View(c *ui.Context) {
 		c.Root().Background(tok.Sidebar)
 	}
 	a.drawBackground(c, tok)
-	workspace := a.shellFrame(c, m, tok, clear)
+	var workspace ui.Element
+	if a.p.Phone {
+		workspace = a.phoneFrame(c, m, tok)
+	} else {
+		workspace = a.shellFrame(c, m, tok, clear)
+	}
 	// A sheet has its own focus outside the workspace. Leave its keys
 	// alone, while a workspace with no focused control keeps its shortcuts.
 	if w.tabKeys.digits != [10]bool{} && c.Root().FocusWithin() && !workspace.FocusWithin() {

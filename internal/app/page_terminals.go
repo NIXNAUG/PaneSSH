@@ -259,7 +259,7 @@ func (a *App) shellTerminalsPage(c *ui.Context, m locales.Messages, tok theme.To
 	}
 	ui.Column(c.Key("shellterminals")).Fill().MinHeight(0).Children(func() {
 		ui.Scroll(c.Key("shellscroll")).Grow(1).Shrink(1).MinHeight(0).FillWidth().
-			Padding(theme.Space(1), theme.Space(5), theme.Space(6), theme.Space(5)).Children(func() {
+			Padding(theme.Space(1), pageEdge(c), theme.Space(6), pageEdge(c)).Children(func() {
 			live, hosts := a.liveSessions(""), a.shellHosts()
 			of := map[string][]liveSession{}
 			for _, s := range live {
@@ -312,6 +312,9 @@ func runTitle(m locales.Messages, p runprogress.Progress) string {
 // liveEntries is the menu of an active session: its tab's when it is
 // open, and what can be done to its tmux session.
 func (a *App) liveEntries(m locales.Messages, s liveSession) []kit.MenuEntry {
+	if a.p.Phone {
+		return a.phoneLiveEntries(m, s)
+	}
 	var out []kit.MenuEntry
 	if s.s != nil {
 		out = a.tmuxEntries(m, s.h.ID, *s.s)
@@ -420,7 +423,8 @@ func (a *App) serverRow(c *ui.Context, m locales.Messages, tok theme.Tokens, h a
 	if !strings.HasSuffix(h.Target(), ":"+strconv.Itoa(h.Port)) {
 		detail += ":" + strconv.Itoa(h.Port)
 	}
-	b := kit.ListRow(c, tok, "server:"+h.ID, name+" "+detail).Radius(kit.GroupRadius).Drag(dragHost{h.ID})
+	b := kit.ListRow(c, tok, "server:"+h.ID, name+" "+detail).Radius(kit.GroupRadius)
+	a.drags(b, dragHost{h.ID})
 	if !b.Hovered() && !b.Pressed() {
 		b.Background(tok.Inset)
 	} else {
@@ -476,6 +480,9 @@ func (a *App) serverRow(c *ui.Context, m locales.Messages, tok theme.Tokens, h a
 // shellHostEntries is a server's menu, with its connection to the
 // dashboard first.
 func (a *App) shellHostEntries(m locales.Messages, h assets.Host) []kit.MenuEntry {
+	if a.p.Phone {
+		return a.phoneHostEntries(m, h)
+	}
 	out := a.hostEntries(m, h)
 	if isLocal(h.ID) {
 		return out

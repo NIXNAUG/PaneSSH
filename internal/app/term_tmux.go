@@ -519,7 +519,7 @@ func (a *App) tmuxFormView(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 		title, ic = m.TmuxNewSession(), icons.Tmux
 	}
 	kit.Sheet(kit.StickyModal(c, &d.formOpen, func() {
-		ui.Column(c).Gap(18).Width(400).Children(func() {
+		ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 400)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				kit.Tile(c, ic, theme.Brand, 36)
 				kit.SheetTitle(c, title)

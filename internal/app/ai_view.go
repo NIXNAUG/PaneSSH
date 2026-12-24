@@ -232,6 +232,7 @@ func (a *App) modelMenu(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mes
 	if !open {
 		return
 	}
+	a.Veil(c)
 	ui.PopoverBase(c.Key("menu:"+key), el, &open, func(panel ui.Element) {
 		panel.Margin(4, 0, 0, 0).Role(ui.RoleMenu).Width(modelMenuWidth).Padding(5).Radius(theme.RadiusCard).Background(tok.Inset).
 			Border(1, tok.GlassEdge).FocusGroup(ui.Vertical)
@@ -240,7 +241,9 @@ func (a *App) modelMenu(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mes
 			in := kit.TextInput(c.Key("q"), &cn.ai.query).Placeholder(m.AiSearchModels()).Label(m.AiSearchModels()).
 				FontSize(theme.Footnote).FillWidth().Margin(0, 0, 4, 0)
 			if a.Menu.Focus == 0 {
-				in.Focus()
+				if !a.p.Phone { // its keyboard would hide the models
+					in.Focus()
+				}
 				a.Menu.Focus = -1
 			}
 			typed := strings.TrimSpace(cn.ai.query)
@@ -467,7 +470,7 @@ func (a *App) aiComposer(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Me
 		}
 		a.aiApproval(c, cn, tok, m)
 		fill := tok.Inset
-		if !page {
+		if !page && !a.p.Phone { // a phone's is over the canvas, not in a pane
 			fill = tok.Fill
 		}
 		box := ui.Column(c.Key("aicompose")).FillWidth().Padding(theme.Space(2)).Gap(theme.Space(1.5)).Radius(20).Background(fill)
@@ -539,6 +542,9 @@ func (a *App) aiComposerInput(c *ui.Context, cn *conn, m locales.Messages) {
 			}
 			return true
 		}).Bind(&state.composerInput)
+	if a.p.Phone {
+		in.ReturnKey(ui.ReturnSend) // as the key does
+	}
 	if a.page == pageWorkspace && (hadFocus || a.focusReq == cn.id) {
 		in.Focus()
 		if a.focusReq == cn.id {
@@ -973,9 +979,9 @@ func (a *App) consentSheet(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 		return
 	}
 	ask := a.consent
-	kit.Sheet(ui.Modal(c.Key("aiconsent"), &ask.open, func() {
+	kit.Sheet(kit.Modal(c.Key("aiconsent"), &ask.open, func() {
 		a.aiSheetStop(c)
-		ui.Column(c).Gap(14).Width(420).Children(func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 420)).Children(func() {
 			kit.SheetTitle(c, m.AiConsentTitle())
 			ui.Text(c, m.AiConsentBody()).FontSize(theme.Body).FillWidth()
 			ui.Row(c).Gap(8).Children(func() {
@@ -1006,9 +1012,9 @@ func (a *App) fullSheet(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	if f == nil {
 		return
 	}
-	kit.Sheet(ui.Modal(c.Key("aifull"), &f.open, func() {
+	kit.Sheet(kit.Modal(c.Key("aifull"), &f.open, func() {
 		a.aiSheetStop(c)
-		ui.Column(c).Gap(14).Width(440).Children(func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 440)).Children(func() {
 			kit.SheetTitle(c, m.AiFullTitle())
 			ui.Text(c, m.AiFullBody()).FontSize(theme.Body).FillWidth()
 			box := kit.Checkbox(c.Key("aifullcheck"), &f.tick, m.AiFullCheck())

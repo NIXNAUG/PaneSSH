@@ -109,6 +109,10 @@ func (a *App) prefsView(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	}
 	title := prefItemOf(prefGroups(m), cur).title
 	ui.Column(c.Key("prefs")).Fill().MinHeight(0).Children(func() {
+		if a.p.Phone { // the top bar has the title
+			a.pageScroll(c, "prefpage:"+string(cur), func() { a.prefBody(c, m, tok, cur) })
+			return
+		}
 		ui.Row(c.Key("prefhead")).FillWidth().Shrink(0).Height(44).Center().Children(func() {
 			ui.Text(c, title).FontSize(theme.Title3).FontWeight(600).SingleLine()
 		})
@@ -133,7 +137,7 @@ func (a *App) pageScroll(c *ui.Context, key string, body func()) {
 		a.pageScrolls[key] = st
 	}
 	ui.Scroll(c.Key(key)).TrackScroll(st).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
-		ui.Column(c).FillWidth().Padding(theme.Space(1), theme.Space(5), theme.Space(8), theme.Space(5)).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).FillWidth().Padding(theme.Space(1), pageEdge(c), theme.Space(8), pageEdge(c)).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).FillWidth().MaxWidth(pageWidth).Gap(theme.Space(5)).Children(body)
 		})
 	})
@@ -172,7 +176,9 @@ func (a *App) prefBody(c *ui.Context, m locales.Messages, tok theme.Tokens, p pr
 		a.prefServers(c, m, tok)
 	case prefCredentials:
 		a.credentialsSection(c, m, tok)
-		a.localKeysSection(c, m, tok, &s, &changed)
+		if !a.p.Phone { // it has no keys but those saved in PaneSSH
+			a.localKeysSection(c, m, tok, &s, &changed)
+		}
 	case prefProxies:
 		a.proxiesSection(c, m, tok)
 	case prefKnownHosts:

@@ -316,7 +316,11 @@ func (a *App) restoreBackup(m locales.Messages, p backupPayload) error {
 		}
 	}
 
-	if err := a.ApplySettings(mergeSettings(a.settings, p.Settings)); err != nil {
+	next := mergeSettings(a.settings, p.Settings)
+	if a.p.Phone {
+		phoneKeeps(&next, a.settings)
+	}
+	if err := a.ApplySettings(next); err != nil {
 		// The providers keep the endpoints their keys belong to.
 		if len(dropped) > 0 {
 			err = errors.Join(err, a.kc.Apply(dropped))
@@ -678,13 +682,16 @@ func (a *App) restoreDone(m locales.Messages, f *backupForm, p backupPayload, er
 // backupSection is the settings' backup page.
 func (a *App) backupSection(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	a.settingsSection(c, tok, "", func(g *settingsGroup) {
-		if g.open(m.ExportBackup(), "", "") && a.p.SaveFile != nil {
+		if !a.p.Phone && g.open(m.ExportBackup(), "", "") && a.p.SaveFile != nil {
 			a.openExport()
 		}
 		if g.open(m.RestoreBackup(), "", "") && a.p.PickFile != nil {
 			a.pickBackup(m)
 		}
 	})
+	if a.p.Phone { // it takes its servers from a computer's backup
+		return
+	}
 	a.settingsSection(c, tok, "", func(g *settingsGroup) {
 		if g.open(m.ImportSSHConfig(), "", "") {
 			a.OpenImport(m, "")
@@ -700,7 +707,7 @@ func (a *App) backupView(c *ui.Context, m locales.Messages) {
 	}
 	tok := kit.Tokens(c)
 	kit.Sheet(kit.StickyModal(c, &a.backingUp, func() {
-		ui.Column(c).Gap(18).Width(460).Children(func() {
+		ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 460)).Children(func() {
 			title, sub := m.ExportBackup(), ""
 			if f.restore {
 				title, sub = m.RestoreBackup(), f.name

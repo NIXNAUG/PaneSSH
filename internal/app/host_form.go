@@ -59,9 +59,13 @@ func (a *App) shellHostForm(c *ui.Context, m locales.Messages, tok theme.Tokens)
 	if f.auth == "" {
 		f.auth = a.authLabel(m, f.orig)
 	}
-	shellPageWith(c, "hostform", func() {
+	head := func() {
 		ui.Text(c, title).FontSize(theme.Title2).FontWeight(600).SingleLine().Grow(1).Shrink(1).MinWidth(0).TextAlign(ui.Center)
-	}, func() {
+	}
+	if a.p.Phone {
+		head = nil // the top bar has it
+	}
+	shellPageWith(c, "hostform", head, func() {
 		ui.Column(c.Key("formbody")).Gap(theme.Space(3)).FillWidth().Children(func() {
 			for i, text := range []string{f.err, f.secret.err} {
 				if text != "" {

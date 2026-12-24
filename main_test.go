@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"runtime"
 	"testing"
 
@@ -37,6 +39,24 @@ func TestAppMenuLeavesAppShortcuts(t *testing.T) {
 		}
 	}
 	walk(appMenu().Items())
+}
+
+// TestPhoneVersion: the phone app is released with the desktop's version.
+func TestPhoneVersion(t *testing.T) {
+	version := func(file string) string {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var c struct{ Version string }
+		if err := json.Unmarshal(b, &c); err != nil {
+			t.Fatal(err)
+		}
+		return c.Version
+	}
+	if d, p := version("mygo.json"), version("mobile/mygo.json"); d != p {
+		t.Errorf("the desktop is %s and the phone %s", d, p)
+	}
 }
 
 func TestStartsInTray(t *testing.T) {

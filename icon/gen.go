@@ -10,13 +10,15 @@
 // macOS icon on Apple's grid (an 824px rounded square in 1024px, with its
 // shadow); resources/icon-dev.png, the same grid for mygo dev, which does
 // not ship; and icon/logo-ui.png, the logo the interface draws, which would
-// take long to decode from the full source at every launch.
+// take long to decode from the full source at every launch. mobile/icon.png is
+// the layer Android's launchers crop to their own shape.
 package main
 
 import (
 	"bytes"
 	"encoding/binary"
 	"image"
+	"image/color"
 	stddraw "image/draw"
 	"image/jpeg"
 	"image/png"
@@ -50,6 +52,9 @@ func main() {
 	if err := writePNG("resources/icon-dev.png", mac); err != nil {
 		log.Fatal(err)
 	}
+	if err := writePNG("mobile/icon.png", adaptive(logo)); err != nil {
+		log.Fatal(err)
+	}
 	small := image.NewRGBA(image.Rect(0, 0, uiSize, uiSize))
 	draw.CatmullRom.Scale(small, small.Bounds(), logo, logo.Bounds(), draw.Src, nil)
 	if err := writePNG("icon/logo-ui.png", small); err != nil {
@@ -58,6 +63,41 @@ func main() {
 	if err := writeICNS("icon/mac.icns", mac); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// adaptive draws logo for Android's launchers, which show the middle 72/108 of
+// it in a shape of theirs: its mark smaller, to stay inside a circle, on its
+// background to the edges.
+func adaptive(logo image.Image) *image.NRGBA {
+	const side, scale = 864, 0.74
+	art := image.NewNRGBA(image.Rect(0, 0, side, side))
+	draw.CatmullRom.Scale(art, art.Bounds(), logo, logo.Bounds(), draw.Src, nil)
+	// The background only changes from top to bottom: the left column has it.
+	back := func(y int) color.NRGBA { return art.NRGBAAt(4, min(max(y, 0), side-1)) }
+	mark := image.NewAlpha(art.Bounds()) // how much of each pixel is the mark
+	for y := range side {
+		b := float64(back(y).G)
+		for x := range side {
+			a := (float64(art.NRGBAAt(x, y).G) - b) / (255 - b)
+			if a < 0.06 {
+				a = 0 // the picture's noise
+			}
+			mark.SetAlpha(x, y, color.Alpha{A: uint8(math.Round(255 * min(a, 1)))})
+		}
+	}
+	small := image.NewAlpha(art.Bounds())
+	at := int(math.Round(side * (1 - scale) / 2))
+	draw.CatmullRom.Scale(small, image.Rect(at, at, side-at, side-at), mark, mark.Bounds(), draw.Src, nil)
+	out := image.NewNRGBA(art.Bounds())
+	for y := range side {
+		b := back(y)
+		for x := range side {
+			a := float64(small.AlphaAt(x, y).A) / 255
+			mix := func(v uint8) uint8 { return uint8(math.Round(float64(v)*(1-a) + 255*a)) }
+			out.SetNRGBA(x, y, color.NRGBA{mix(b.R), mix(b.G), mix(b.B), 255})
+		}
+	}
+	return out
 }
 
 // rounded draws logo into a superellipse (Apple's continuous corners) inset

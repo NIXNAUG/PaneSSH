@@ -27,6 +27,10 @@ func (a *App) watchNetwork() {
 	go a.p.WatchNetwork(ctx, a.networkChanged)
 }
 
+// NetworkChanged tells the app that the connections may be gone, as after a
+// phone had it stopped in the background.
+func (a *App) NetworkChanged() { a.networkChanged() }
+
 // networkChanged is told that the network changed, on any goroutine.
 func (a *App) networkChanged() {
 	a.post(a.retryOnNetwork)

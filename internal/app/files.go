@@ -398,8 +398,15 @@ type filesState struct {
 	open     *openAsk
 	openOpen bool
 	// with asks how to open a file and copies holds its local working copies.
-	with           *withAsk
-	withOpen       bool
+	with     *withAsk
+	withOpen bool
+	// trail are the folders a phone goes back through, crumbShown the one
+	// its path was last scrolled to, phoneList its rows, and saves the
+	// downloads it asks where to keep, by their transfer (phone_files.go).
+	trail          []string
+	crumbShown     string
+	phoneList      phoneList
+	saves          map[int]string
 	copies         localCopies
 	edits          []*extEdit
 	extWatchCancel context.CancelFunc
@@ -1742,6 +1749,11 @@ func (a *App) filesBody(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, 
 	if body.FocusWithin() && t.Focus != n.ID {
 		t.Focus = n.ID
 	}
+	a.filesSheets(c, cn, tok, m)
+}
+
+// filesSheets are what files pane cn asks and shows over its files.
+func (a *App) filesSheets(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Messages) {
 	a.askView(c, cn, m)
 	a.deleteView(c, cn, m)
 	a.unsafeDstView(c, cn, m)

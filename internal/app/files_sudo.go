@@ -147,8 +147,8 @@ func (a *App) sudoPromptView(c *ui.Context, m locales.Messages) {
 	}
 	tok := kit.Tokens(c)
 	title := m.SudoPromptTitle(a.pv(p.host.Target()))
-	kit.Sheet(ui.Modal(c, &a.sudoAsking, func() {
-		ui.Column(c).Gap(14).Width(380).Children(func() {
+	kit.Sheet(kit.Modal(c, &a.sudoAsking, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 380)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				hostAvatar(c, tok, a.liveHost(p.host), 36)
 				ui.Text(c, title).FontSize(theme.Title3).FontWeight(600).Shrink(1)

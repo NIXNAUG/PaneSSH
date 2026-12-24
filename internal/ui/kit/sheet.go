@@ -19,20 +19,45 @@ func Sheet(el ui.Element, tok theme.Tokens) ui.Element {
 	return tok.Lift.On(el)
 }
 
-// StickyModal is ui.Modal for a sheet holding typing or choices worth
+// sheetMargin is the least room beside a sheet, on both sides together, and
+// sheetPad its own padding (Sheet), likewise.
+const sheetMargin, sheetPad float32 = 40, 48
+
+// SheetWidth is the width of a sheet's content that wants w: less in a window
+// as narrow as a phone's.
+func SheetWidth(c *ui.Context, w float32) float32 {
+	width, _ := c.Size()
+	return max(min(w, width-sheetMargin-sheetPad), 0)
+}
+
+// modalPanel gives the panel of a dialog over back the look of ui.Modal, in
+// what the system's bars and keyboard leave of a phone's screen.
+func modalPanel(c *ui.Context, back, panel ui.Element) {
+	t := c.Theme()
+	w, h := c.Size()
+	top, right, bottom, left := c.SafeArea()
+	back.Background(ui.RGBA(0, 0, 0, 0.4)).Padding(top, right, bottom, left)
+	panel.Padding(t.Space(5)).Gap(t.Space(3)).Radius(t.Space(2.5)).Background(t.Background).
+		MaxWidth(w - sheetMargin).MaxHeight(h - top - bottom - sheetMargin)
+	panel.Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, 0.3))
+}
+
+// Modal is ui.Modal clear of a phone's keyboard.
+func Modal(c *ui.Context, open *bool, fn func()) ui.Element {
+	return ui.DialogBase(c, open, func(back, panel ui.Element) {
+		modalPanel(c, back, panel)
+		fn()
+	})
+}
+
+// StickyModal is Modal for a sheet holding typing or choices worth
 // keeping: a click on the dimmed window around it, easily a slip, leaves
 // it open, while Escape and its own buttons still close it.
 func StickyModal(c *ui.Context, open *bool, fn func()) ui.Element {
-	t := c.Theme()
-	w, h := c.Size()
 	missed := false
 	panel := ui.DialogBase(c, open, func(back, panel ui.Element) {
 		missed = back.Clicked()
-		// Modal's own look.
-		back.Background(ui.RGBA(0, 0, 0, 0.4))
-		panel.Padding(t.Space(5)).Gap(t.Space(3)).Radius(t.Space(2.5)).Background(t.Background).
-			MaxWidth(w - t.Space(10)).MaxHeight(h - t.Space(10))
-		panel.Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, 0.3))
+		modalPanel(c, back, panel)
 		fn()
 	})
 	if missed {
@@ -111,9 +136,10 @@ func NavSheet(c *ui.Context, key string, open *bool, width float32, missable boo
 	missed := false
 	ui.DialogBase(c.Key(key), open, func(back, panel ui.Element) {
 		missed = back.Clicked()
-		back.Background(ui.RGBA(0, 0, 0, 0.45))
+		top, right, bottom, left := c.SafeArea()
+		back.Background(ui.RGBA(0, 0, 0, 0.45)).Padding(top, right, bottom, left)
 		panel.Padding(0).Gap(0).Radius(26).Background(tok.Canvas).Border(1, tok.GlassEdge).Clip().
-			Width(min(width, w-theme.Space(10))).MaxHeight(h - theme.Space(16))
+			Width(min(width, w-theme.Space(10))).MaxHeight(h - top - bottom - theme.Space(16))
 		tok.Lift.On(panel)
 		panel.Children(func() {
 			ui.Row(c.Key("bar")).FillWidth().Height(64).Shrink(0).Padding(0, theme.Space(3.5)).Gap(theme.Space(2)).AlignItems(ui.Center).Children(func() {

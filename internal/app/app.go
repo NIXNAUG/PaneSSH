@@ -32,6 +32,9 @@ import (
 // Platform is what the app needs from the system, including an explicit
 // system keychain and a persistent data directory for encrypted secrets.
 type Platform struct {
+	// Phone lays the window out for a phone (phone.go): the servers, their
+	// metrics, terminals and files, one page at a time.
+	Phone bool
 	// Post asynchronously schedules a callback on the application UI thread,
 	// even with every window hidden; it must never run the callback inline.
 	// When nil, queued callbacks run before the next View frame (ui.Tester).
@@ -94,6 +97,10 @@ type Platform struct {
 	// SaveFile shows the system's save dialog, at path to begin with; it
 	// may block. "" with no error is a cancel.
 	SaveFile func(title, path string) (string, error)
+	// SaveCopy asks where a copy of the file at path goes, under name, and
+	// says where it went, "" when canceled: what a download ends with on a
+	// phone, whose apps have no folders of their own to show.
+	SaveCopy func(path, name string) (string, error)
 	// PickFolder shows the system's open dialog for a folder, in start to
 	// begin with; it may block. "" with no error is a cancel.
 	PickFolder func(title, start string) (string, error)
@@ -240,6 +247,7 @@ type App struct {
 	termShared
 	filesShared
 	layoutKeep
+	phoneState
 }
 
 // New opens the app's data.
@@ -275,7 +283,11 @@ func (a *App) loadData() error {
 		if err := os.MkdirAll(p.DataDir, 0o700); err != nil {
 			errs = append(errs, err)
 		}
-		if s, err := settings.Load(path("settings.json")); err == nil {
+		file := path("settings.json")
+		if s, err := settings.Load(file); err == nil {
+			if _, err := os.Stat(file); p.Phone && errors.Is(err, os.ErrNotExist) {
+				phoneDefaults(&s)
+			}
 			a.settings = s
 		} else {
 			errs = append(errs, err)

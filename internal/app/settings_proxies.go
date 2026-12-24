@@ -277,8 +277,8 @@ func (a *App) proxyView(c *ui.Context, m locales.Messages) {
 		return
 	}
 	tok := kit.Tokens(c)
-	kit.Sheet(ui.Modal(c, &a.proxyEditing, func() {
-		ui.Column(c).Gap(18).Width(480).Children(func() {
+	kit.Sheet(kit.Modal(c, &a.proxyEditing, func() {
+		ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 480)).Children(func() {
 			title := m.EditProxy()
 			if f.isNew {
 				title = m.NewProxy()

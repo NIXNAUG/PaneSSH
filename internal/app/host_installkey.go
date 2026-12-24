@@ -262,8 +262,8 @@ func (a *App) installView(c *ui.Context, m locales.Messages) {
 			}
 		}
 	}
-	kit.Sheet(ui.Modal(c, &a.installing, func() {
-		ui.Column(c).Gap(16).Width(480).Children(func() {
+	kit.Sheet(kit.Modal(c, &a.installing, func() {
+		ui.Column(c).Gap(16).Width(kit.SheetWidth(c, 480)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				kit.Tile(c, icons.InstallKey, tok.Tint(h.ID), 36)
 				ui.Column(c).Gap(1).Shrink(1).Children(func() {

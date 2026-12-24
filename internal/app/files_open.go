@@ -229,8 +229,8 @@ func (a *App) withView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mess
 		return
 	}
 	name := sideBase(w.remote, w.path)
-	kit.Sheet(ui.Modal(c.Key("openwith"), &fs.withOpen, func() {
-		ui.Column(c).Gap(14).Width(380).Children(func() {
+	kit.Sheet(kit.Modal(c.Key("openwith"), &fs.withOpen, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 380)).Children(func() {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 				fileImage(c, entryIcon(sftpsvc.Entry{Name: name}), 30)
 				ui.Text(c, m.OpenWithTitle(shownName(name))).FontSize(theme.Title3).FontWeight(600).Shrink(1).MinWidth(0).SingleLine()

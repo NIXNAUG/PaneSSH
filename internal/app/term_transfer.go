@@ -597,8 +597,8 @@ func (a *App) xferAskView(c *ui.Context, m locales.Messages) {
 		return
 	}
 	tok := kit.Tokens(c)
-	kit.Sheet(ui.Modal(c, &ask.open, func() {
-		ui.Column(c).Gap(14).Width(440).Children(func() {
+	kit.Sheet(kit.Modal(c, &ask.open, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 440)).Children(func() {
 			if ask.mode == xferDownload {
 				kit.SheetTitle(c, m.TermXferReceiveTitle())
 				ui.Text(c, m.TermXferReceiveBody(ask.host, ask.proto)).FontSize(theme.Body)
@@ -793,8 +793,8 @@ func (a *App) xferDropView(c *ui.Context, m locales.Messages) {
 	}
 	rzPrimary := showRz && (!showTrz || a.settings.EffectiveDropProtocol() == settings.TermDropZmodem)
 	trzPrimary := showTrz && !rzPrimary
-	kit.Sheet(ui.Modal(c, &d.open, func() {
-		ui.Column(c).Gap(14).Width(440).Children(func() {
+	kit.Sheet(kit.Modal(c, &d.open, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 440)).Children(func() {
 			kit.SheetTitle(c, m.TermXferDropTitle(strconv.Itoa(len(d.files)), host))
 			ui.Text(c, m.TermXferDropBody()).FontSize(theme.Footnote).TextColor(tok.TextMuted)
 			ui.Text(c, m.TermXferDropCmd(preview)).FontSize(theme.Caption).TextColor(tok.TextMuted)

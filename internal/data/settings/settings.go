@@ -118,6 +118,8 @@ type Settings struct {
 	// font's own line and advance.
 	TerminalLineHeight int `json:"terminalLineHeight"`
 	TerminalCharWidth  int `json:"terminalCharWidth"`
+	// PhoneScreenOn keeps a phone's screen on while a terminal shows.
+	PhoneScreenOn bool `json:"phoneScreenOn,omitempty"`
 	// Privacy masks the IP addresses the app shows, for a screen share
 	// or a recording. What is typed in a form is shown as it is.
 	Privacy bool `json:"privacy,omitempty"`

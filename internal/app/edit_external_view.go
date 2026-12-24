@@ -112,8 +112,8 @@ func (a *App) extEditsSheet(c *ui.Context, cn *conn, tok theme.Tokens, m locales
 	if !v.open {
 		return
 	}
-	kit.Sheet(ui.Modal(c, &v.open, func() {
-		ui.Column(c.Key("extedits")).Gap(14).Width(600).Children(func() {
+	kit.Sheet(kit.Modal(c, &v.open, func() {
+		ui.Column(c.Key("extedits")).Gap(14).Width(kit.SheetWidth(c, 600)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
 				kit.Tile(c, icons.ExternalEdit, theme.Brand, 36)
 				ui.Column(c).Gap(2).Grow(1).Shrink(1).Children(func() {

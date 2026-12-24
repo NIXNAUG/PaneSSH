@@ -208,8 +208,8 @@ func (a *App) tabRenameView(c *ui.Context, m locales.Messages) {
 		return
 	}
 	tok := kit.Tokens(c)
-	kit.Sheet(ui.Modal(c, &a.renaming, func() {
-		ui.Column(c).Gap(18).Width(380).Children(func() {
+	kit.Sheet(kit.Modal(c, &a.renaming, func() {
+		ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 380)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				kit.Tile(c, icons.Rename, theme.Brand, 36)
 				kit.SheetTitle(c, m.RenameTab())

@@ -325,8 +325,8 @@ func (a *App) snippetView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.M
 	if !fs.snippetOpen {
 		return
 	}
-	kit.Sheet(ui.Modal(c, &fs.snippetOpen, func() {
-		ui.Column(c).Gap(14).Width(540).Children(func() {
+	kit.Sheet(kit.Modal(c, &fs.snippetOpen, func() {
+		ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 540)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				kit.Tile(c, icons.Follow, theme.Brand, 36)
 				kit.SheetTitle(c, m.FollowHowTo())

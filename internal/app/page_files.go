@@ -38,6 +38,10 @@ func (a *App) shellFilesPage(c *ui.Context, m locales.Messages, tok theme.Tokens
 			}
 		}
 		kit.Group(c, tok, "files", func() {
+			if a.p.Phone { // its own files are other apps'
+				rows(hosts, false)
+				return
+			}
 			local := kit.ListRow(c, tok, "shell:localfiles", m.Local()+" "+m.ShellLocalHint())
 			local.Children(func() {
 				ui.Box(c).Size(38, 38).Shrink(0).Radius(10).Background(tok.Fill).Center().Children(func() {
@@ -66,7 +70,8 @@ func (a *App) shellFilesPage(c *ui.Context, m locales.Messages, tok theme.Tokens
 // filesRow is a server of the page: a click shows its files.
 func (a *App) filesRow(c *ui.Context, m locales.Messages, tok theme.Tokens, h assets.Host) {
 	v := a.viewHost(h)
-	b := kit.ListRow(c, tok, "files:"+h.ID, a.shellHostLabel(h)+" "+a.pv(h.Target())).Drag(dragHost{h.ID})
+	b := kit.ListRow(c, tok, "files:"+h.ID, a.shellHostLabel(h)+" "+a.pv(h.Target()))
+	a.drags(b, dragHost{h.ID})
 	b.Children(func() {
 		hostBadge(c, tok, h, 38, v.st.State, v.known)
 		kit.RowTexts(c, tok, a.shellHostLabel(h), a.pv(h.Target()), func() {

@@ -277,6 +277,17 @@ func (a *App) terminalPage(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 	}
 
 	a.settleFocus(t)
+	a.findBar(c)
+	a.dropPreview = nil
+	// Keyed: the find bar above shows only while a terminal has the focus,
+	// and the panes must keep their state, and their fields the keys, as
+	// the focus moves between a terminal and another pane.
+	ui.Box(c.Key("panes")).Fill().Shrink(1).MinHeight(0).Padding(paneGap / 2).Children(func() { a.nodeView(c, t, t.Root, tok, m) })
+}
+
+// findBar is the bar looking for text in the focused terminal, while it is
+// asked for.
+func (a *App) findBar(c *ui.Context) {
 	cn := a.focused()
 	if cn == nil || cn.kind != layout.Terminal {
 		a.finding = false
@@ -298,11 +309,6 @@ func (a *App) terminalPage(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 			cn.tv.UpdateFind("", false, c.Now())
 		}
 	}
-	a.dropPreview = nil
-	// Keyed: the find bar above shows only while a terminal has the focus,
-	// and the panes must keep their state, and their fields the keys, as
-	// the focus moves between a terminal and another pane.
-	ui.Box(c.Key("panes")).Fill().Shrink(1).MinHeight(0).Padding(paneGap / 2).Children(func() { a.nodeView(c, t, t.Root, tok, m) })
 }
 
 func (a *App) ratio(n *layout.Node) *float32 {
@@ -572,7 +578,9 @@ func (a *App) termElement(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn
 	cn.drawn = a.frame
 	term := ui.Box(c.Key("term")).Grow(1).FillWidth().Focusable().FocusRing(false).Clip().
 		Cursor(ui.CursorText).Label(m.Terminal() + " " + cn.host.Label())
-	if a.focusReq == cn.id && a.page == pageWorkspace {
+	if a.p.Phone {
+		a.phoneTerm(c, cn, term, m)
+	} else if a.focusReq == cn.id && a.page == pageWorkspace {
 		tv.Blink.At = time.Time{}
 		term.Focus()
 		a.focusReq = 0
@@ -620,6 +628,11 @@ func (a *App) termElement(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn
 		tv.AppKey(ev)
 	})
 	term.HandleInput(func(ev ui.InputEvent) bool {
+		if a.p.Phone {
+			if taken, done := a.phoneTermInput(cn, ev, svc); done {
+				return taken
+			}
+		} else
 		// A left click gives the terminal the keyboard back. A right click
 		// must not: focusing here inserts the find bar and the tab dot
 		// before the next frame, which would move the menu's place.
@@ -634,18 +647,8 @@ func (a *App) termElement(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn
 		}
 		tv.Keys = termKeys(a.settings.Shortcuts)
 		tv.RightClick, tv.CopyOnSelect = rightClicks[a.settings.TerminalRightClick], a.settings.CopyOnSelect
-		tv.OpenLink = svc.OpenURL
-		tv.ZoomFont = a.stepTermFont
-		// While a transfer has the shell, Ctrl+C stops it and the other
-		// keys go nowhere.
-		if a.xferKey(cn, ev) {
-			return true
-		}
-		if a.disconnectedTermKey(cn, ev) {
-			return true
-		}
 		// A program reading the mouse takes the right click too.
-		return tv.Input(ev, svc) || a.ContextPress(tb, ev, entries)
+		return a.termInput(cn, ev, svc) || a.ContextPress(tb, ev, entries)
 	})
 	if term.Shortcut(ui.Shift, ui.KeyF10) {
 		a.OpenContext(tb.X, tb.Y, entries)
@@ -666,8 +669,19 @@ func (a *App) termElement(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn
 	}
 	tv.Clear = a.clearContent
 	tv.Highlighter, tv.HighlightOverride, tv.HighlightFullScreen = a.highlighter(), a.settings.Highlight.Override, a.settings.Highlight.FullScreen
-	a.suggestFrame(c, cn, has, tb, m)
+	if !a.p.Phone {
+		a.suggestFrame(c, cn, has, tb, m)
+	}
 	term.Draw(func(p *ui.Painter, r ui.Rect) { tv.Paint(p, r, pal, has) })
+}
+
+// termInput hands ev to the terminal cn, and reports whether it took it.
+func (a *App) termInput(cn *conn, ev ui.InputEvent, svc ui.Services) bool {
+	cn.tv.OpenLink = svc.OpenURL
+	cn.tv.ZoomFont = a.stepTermFont
+	// While a transfer has the shell, Ctrl+C stops it and the other keys go
+	// nowhere.
+	return a.xferKey(cn, ev) || a.disconnectedTermKey(cn, ev) || cn.tv.Input(ev, svc)
 }
 
 // termEntries are the context menu of a terminal pane n of tab t.

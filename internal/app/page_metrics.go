@@ -86,7 +86,7 @@ func (a *App) shellMetricsPage(c *ui.Context, m locales.Messages, tok theme.Toke
 			a.summaryCards(c, m, tok, hosts)
 		}
 		width, _ := c.Size()
-		width -= 2 * theme.Space(5)
+		width -= 2 * pageEdge(c)
 		a.eachGroup(c, m, tok, hosts, func(g hostGroup) {
 			// One under another at any width of the window, each as wide as
 			// the page: its rings, rates and lines keep their places.
@@ -107,7 +107,8 @@ func (a *App) shellMetricCard(c *ui.Context, m locales.Messages, tok theme.Token
 	tint := hostTint(tok, h)
 	b := ui.ButtonBase(c.Key("shell:metric:" + h.ID)).Label(name + " " + a.pv(h.Target())).Column().FillWidth().
 		Padding(cardPad).Gap(theme.Space(3)).Radius(kit.GroupRadius).AlignItems(ui.Stretch).Justify(ui.Start).
-		Cursor(ui.CursorPointer).Drag(dragHost{h.ID})
+		Cursor(ui.CursorPointer)
+	a.drags(b, dragHost{h.ID})
 	// The card fades from the server's color to the page's.
 	b.LinearGradient(ui.LinearGradient{From: kit.Mix(tok.Deep, tint, 0.2), To: tok.Deep, Angle: 115, End: 0.45}).Border(1, tok.GlassEdge)
 	if b.Hovered() {
@@ -490,7 +491,7 @@ func (a *App) jobLines(c *ui.Context, m locales.Messages, tok theme.Tokens, v ho
 			ui.Text(c, a.pv(s.Name)).FontSize(theme.Footnote).FontWeight(600).SingleLine().Shrink(1).MinWidth(0).MaxWidth(200)
 			kit.ThinBar(c, run.Done(), tok.Success, 7).Grow(1).MinWidth(20)
 			ui.Text(c, runTitle(m, run)).FontSize(theme.Footnote).FontWeight(700).TextColor(tok.Success).SingleLine().Shrink(0)
-			if run.Left != "" {
+			if width, _ := c.Size(); run.Left != "" && width >= 400 {
 				ui.Text(c, m.ShellTimeLeft(run.Left)).FontSize(theme.Footnote).TextColor(tok.TextMuted).SingleLine().Shrink(0)
 			}
 		})
@@ -560,7 +561,7 @@ func (a *App) gaugeTile(c *ui.Context, m locales.Messages, tok theme.Tokens, i i
 			sub = " "
 		}
 		ui.Text(c, sub).FontSize(theme.Footnote).SingleLine()
-		if i > 1 {
+		if i > 1 || size < 70 { // the button would lie on the label
 			return
 		}
 		label := m.ShellSwitchGauge()
@@ -585,9 +586,9 @@ func (a *App) gaugeTile(c *ui.Context, m locales.Messages, tok theme.Tokens, i i
 
 // rateTile is two rates, in and out, with their recent curves.
 func (a *App) rateTile(c *ui.Context, tok theme.Tokens, title string, in, out float64, ok bool, ins, outs []float64) {
-	ui.Row(c.Key("rate:"+title)).Grow(1).Shrink(1).Basis(0).MinHeight(0).FillWidth().Padding(theme.Space(2), theme.Space(3)).Gap(theme.Space(2)).
+	ui.Row(c.Key("rate:"+title)).Grow(1).Shrink(1).Basis(0).MinWidth(0).MinHeight(0).FillWidth().Clip().Padding(theme.Space(2), theme.Space(3)).Gap(theme.Space(2)).
 		Radius(theme.RadiusControl).Background(tok.Tile).AlignItems(ui.Stretch).Children(func() {
-		ui.Column(c).Shrink(0).Width(100).Justify(ui.Center).Gap(2).Children(func() {
+		ui.Column(c).Shrink(1).MinWidth(84).Width(100).Justify(ui.Center).Gap(2).Children(func() {
 			ui.Text(c, title).FontSize(theme.Footnote).FontWeight(600).TextColor(tok.TextMuted).SingleLine()
 			line := func(key string, ic *icons.Icon, col ui.Color, v float64) {
 				ui.Row(c.Key(key)).Gap(3).AlignItems(ui.Center).Children(func() {

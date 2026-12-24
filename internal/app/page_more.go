@@ -152,7 +152,7 @@ func (a *App) prefServers(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 		if g.act(icons.AddCircle, m.ShellAdd(), false, false) {
 			a.editHost(nil)
 		}
-		if g.act(icons.Import, m.ImportSSHConfig(), false, false) {
+		if !a.p.Phone && g.act(icons.Import, m.ImportSSHConfig(), false, false) {
 			a.OpenImport(m, "")
 		}
 	})

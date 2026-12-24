@@ -171,7 +171,7 @@ func (a *App) masterPasswordView(c *ui.Context, m locales.Messages) {
 		title, note, action = m.MasterPasswordSystemTitle(), m.MasterPasswordSystemNote(), m.MasterPasswordSystemTitle()
 	}
 	kit.Sheet(kit.StickyModal(c, &a.masterPwOpen, func() {
-		ui.Column(c).Gap(18).Width(420).Children(func() {
+		ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 420)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				kit.Tile(c, icons.Password, tok.TintAt(6), 36)
 				kit.SheetTitle(c, title)

@@ -20,18 +20,40 @@ import (
 // shellPage is a page of the dashboard: its large title and a scrolling
 // body.
 func (a *App) shellPage(c *ui.Context, key, title string, body func()) {
+	if a.p.Phone { // its top bar has the title
+		shellPageWith(c, key, nil, body)
+		return
+	}
 	shellPageWith(c, key, func() {
 		ui.Text(c, title).FontSize(theme.Large).FontWeight(700).SingleLine().Shrink(1).MinWidth(0)
 	}, body)
 }
 
-// shellPageWith is shellPage with head in the title's row.
+// pageEdge is the room at the sides of a page.
+func pageEdge(c *ui.Context) float32 {
+	if w, _ := c.Size(); w < 600 {
+		return theme.Space(3.5)
+	}
+	return theme.Space(5)
+}
+
+// drags makes el drag v, but on a phone, where holding it opens its menu.
+func (a *App) drags(el ui.Element, v any) ui.Element {
+	if a.p.Phone {
+		return el
+	}
+	return el.Drag(v)
+}
+
+// shellPageWith is shellPage with head in the title's row, nil for no row.
 func shellPageWith(c *ui.Context, key string, head, body func()) {
 	ui.Column(c.Key(key)).Fill().MinHeight(0).Children(func() {
-		ui.Row(c.Key("shellhead")).FillWidth().Shrink(0).Padding(theme.Space(1), theme.Space(6), theme.Space(3), theme.Space(6)).
-			Gap(theme.Space(3)).AlignItems(ui.Center).Children(head)
+		if head != nil {
+			ui.Row(c.Key("shellhead")).FillWidth().Shrink(0).Padding(theme.Space(1), theme.Space(6), theme.Space(3), theme.Space(6)).
+				Gap(theme.Space(3)).AlignItems(ui.Center).Children(head)
+		}
 		ui.Scroll(c.Key("shellscroll")).Grow(1).Shrink(1).MinHeight(0).FillWidth().
-			Padding(0, theme.Space(5), theme.Space(6), theme.Space(5)).Children(body)
+			Padding(0, pageEdge(c), theme.Space(6), pageEdge(c)).Children(body)
 	})
 }
 

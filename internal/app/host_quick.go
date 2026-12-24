@@ -236,8 +236,8 @@ func (a *App) quickView(c *ui.Context, m locales.Messages) {
 		return
 	}
 	tok := kit.Tokens(c)
-	kit.Sheet(ui.Modal(c, &a.quicking, func() {
-		ui.Column(c).Gap(18).Width(460).Children(func() {
+	kit.Sheet(kit.Modal(c, &a.quicking, func() {
+		ui.Column(c).Gap(18).Width(kit.SheetWidth(c, 460)).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 				kit.Tile(c, icons.Quick, theme.Brand, 36)
 				kit.SheetTitle(c, m.QuickConnect())

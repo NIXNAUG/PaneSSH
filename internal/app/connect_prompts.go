@@ -592,8 +592,8 @@ func (a *App) promptsView(c *ui.Context, m locales.Messages) {
 			title = m.PassphrasePromptTitle(a.pv(p.host.Target()))
 		}
 		tok := kit.Tokens(c)
-		kit.Sheet(ui.Modal(c, &a.prompting, func() {
-			ui.Column(c).Gap(14).Width(380).Children(func() {
+		kit.Sheet(kit.Modal(c, &a.prompting, func() {
+			ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 380)).Children(func() {
 				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 					hostAvatar(c, tok, a.liveHost(p.host), 36)
 					ui.Text(c, title).FontSize(theme.Title3).FontWeight(600).Shrink(1)
@@ -678,8 +678,8 @@ func (a *App) promptsView(c *ui.Context, m locales.Messages) {
 			name = a.failedHost(cn.host, k.err0).Label()
 		}
 		tok := kit.Tokens(c)
-		kit.Sheet(ui.Modal(c, &a.changingKey, func() {
-			ui.Column(c).Gap(14).Width(440).Children(func() {
+		kit.Sheet(kit.Modal(c, &a.changingKey, func() {
+			ui.Column(c).Gap(14).Width(kit.SheetWidth(c, 440)).Children(func() {
 				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 					kit.Tile(c, icons.HostKey, tok.Danger, 36)
 					kit.SheetTitle(c, m.HostKeyChangedTitle())
