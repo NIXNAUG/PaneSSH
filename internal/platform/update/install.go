@@ -35,6 +35,11 @@ func (u *Updater) Install(r *Release, reopen bool) (self bool, err error) {
 		return true, replaceFiles(path, r.file, u.target, filepath.Base(exe))
 	case MacARM, MacIntel:
 		return false, replaceBundle(path, r.file, u.target, reopen)
+	case Android:
+		if err := checkFile(path, r.file); err != nil {
+			return false, err
+		}
+		return false, u.hand(path)
 	}
 	return false, errors.New("update: nothing updates this copy")
 }

@@ -475,6 +475,7 @@ func TestPhoneTakesComputersBackup(t *testing.T) {
 	in := settings.Default()
 	in.TerminalFontSize, in.UIZoom, in.LocalKeys, in.KeepAliveSeconds = 22, 150, true, 77
 	in.FileEditor = settings.FileEditorSystem
+	in.Updates = settings.UpdateAuto
 	encoded, err := json.Marshal(backupPayload{Settings: in})
 	if err != nil {
 		t.Fatal(err)
@@ -491,7 +492,7 @@ func TestPhoneTakesComputersBackup(t *testing.T) {
 	if s.KeepAliveSeconds != 77 {
 		t.Errorf("keep-alive %d, want the computer's", s.KeepAliveSeconds)
 	}
-	if s.TerminalFontSize != want.TerminalFontSize || s.UIZoom != want.UIZoom || s.LocalKeys || s.FileEditor != want.FileEditor {
+	if s.TerminalFontSize != want.TerminalFontSize || s.UIZoom != want.UIZoom || s.LocalKeys || s.FileEditor != want.FileEditor || s.Updates != want.Updates {
 		t.Errorf("font %d, zoom %d, local keys %v, editor %q", s.TerminalFontSize, s.UIZoom, s.LocalKeys, s.FileEditor)
 	}
 }

@@ -122,7 +122,7 @@ PaneSSH 是一款原生 SSH / SFTP 客户端，支持 Windows 和 macOS，并提
 | Windows 10 / 11（x64） | `PaneSSH-<版本>-windows-x64.zip` | 免安装版，解压后运行 `PaneSSH.exe` |
 | macOS 13 及以上（Apple 芯片） | `PaneSSH-<版本>-arm64.dmg` | 打开后将 PaneSSH 拖入 Applications |
 | macOS 13 及以上（Intel 芯片） | `PaneSSH-<版本>-intel.dmg` | 同上 |
-| Android 8.0 及以上（arm64） | `PaneSSH-<版本>-android-arm64.apk` | 手机和平板通用，新版本需手动下载安装 |
+| Android 8.0 及以上（arm64） | `PaneSSH-<版本>-android-arm64.apk` | 手机和平板通用 |
 
 安装包未购买代码签名证书，首次运行时系统会拦截：
 

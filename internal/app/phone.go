@@ -84,6 +84,7 @@ func phoneKeeps(s *settings.Settings, cur settings.Settings) {
 	s.FileEditor, s.ExternalEditors = cur.FileEditor, cur.ExternalEditors
 	s.LocalKeys = cur.LocalKeys
 	s.PhoneScreenOn = cur.PhoneScreenOn
+	s.Updates, s.SkipUpdate = cur.Updates, cur.SkipUpdate
 }
 
 // A tablet, or a phone on its side, has room for more: from phoneWideFrom the

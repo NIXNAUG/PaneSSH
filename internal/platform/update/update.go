@@ -53,6 +53,7 @@ const (
 	Portable              // unpacked from the Windows archive
 	MacARM                // an app bundle, on Apple silicon
 	MacIntel
+	Android // a package, which the system installs over the app
 )
 
 // Asset is the name of the file of version that updates a copy of kind k.
@@ -66,12 +67,14 @@ func (k Kind) Asset(version string) string {
 		return "PaneSSH-" + version + "-arm64.dmg"
 	case MacIntel:
 		return "PaneSSH-" + version + "-intel.dmg"
+	case Android:
+		return "PaneSSH-" + version + "-android-arm64.apk"
 	}
 	return ""
 }
 
 // Kinds are the kinds a release has files for.
-var Kinds = []Kind{Installer, Portable, MacARM, MacIntel}
+var Kinds = []Kind{Installer, Portable, MacARM, MacIntel, Android}
 
 // Updater updates the running copy. Its methods may be called on any
 // goroutine; they block.
@@ -81,6 +84,8 @@ type Updater struct {
 	kind    Kind
 	target  string // the folder of the executable, or the app bundle
 	manual  bool   // the copy cannot replace itself where it is
+	// hand gives the package at path to Android's installer.
+	hand func(path string) error
 
 	api    string
 	key    ed25519.PublicKey
@@ -90,9 +95,6 @@ type Updater struct {
 // New is the updater of the running copy, of version, keeping what it
 // downloads in dir; nil where no release updates it, as a build from source.
 func New(version, dir string) *Updater {
-	if _, ok := parse(version); !ok || dir == "" {
-		return nil
-	}
 	exe, err := os.Executable()
 	if err != nil {
 		return nil
@@ -101,7 +103,30 @@ func New(version, dir string) *Updater {
 		exe = real
 	}
 	kind, target := detect(runtime.GOOS, runtime.GOARCH, exe)
-	if kind == None {
+	u := updater(version, dir, kind)
+	if u == nil {
+		return nil
+	}
+	u.target = target
+	// The installer asks for the rights it needs; the others are replaced by
+	// the app itself.
+	u.manual = kind != Installer && !writable(filepath.Dir(target), target, kind)
+	return u
+}
+
+// NewAndroid is New for the app on Android, which may not replace itself:
+// hand gives a package that was downloaded to the system's installer, which
+// asks the user.
+func NewAndroid(version, dir string, hand func(path string) error) *Updater {
+	u := updater(version, dir, Android)
+	if u != nil {
+		u.hand = hand
+	}
+	return u
+}
+
+func updater(version, dir string, kind Kind) *Updater {
+	if _, ok := parse(version); !ok || dir == "" || kind == None {
 		return nil
 	}
 	key, err := ParseKey(PublicKey, ed25519.PublicKeySize)
@@ -110,13 +135,7 @@ func New(version, dir string) *Updater {
 	}
 	t := netproxy.Transport().Clone()
 	t.ResponseHeaderTimeout = 30 * time.Second
-	return &Updater{
-		version: version, dir: dir, kind: kind, target: target,
-		// The installer asks for the rights it needs; the others are
-		// replaced by the app itself.
-		manual: kind != Installer && !writable(filepath.Dir(target), target, kind),
-		api:    api, key: key, client: &http.Client{Transport: t},
-	}
+	return &Updater{version: version, dir: dir, kind: kind, api: api, key: key, client: &http.Client{Transport: t}}
 }
 
 // detect tells how the copy whose executable is exe is installed, and what

@@ -408,3 +408,30 @@ func TestSwapAfterExit(t *testing.T) {
 		}
 	}
 }
+
+// TestAndroid: the package of a release goes to the system's installer once
+// it is the one signed, and one changed since does not.
+func TestAndroid(t *testing.T) {
+	g := &github{tag: "v2.5.0", files: map[string][]byte{Android.Asset("2.5.0"): []byte("the package"), Installer.Asset("2.5.0"): []byte("x")}}
+	u, key := newUpdater(t, g)
+	g.sign(t, key, "2.5.0")
+	var handed []string
+	u.kind, u.hand = Android, func(path string) error { handed = append(handed, path); return nil }
+	r, err := u.Check(context.Background())
+	if err != nil || r == nil || !r.CanInstall() {
+		t.Fatalf("Check = %v, %v", r, err)
+	}
+	if err := u.Download(context.Background(), r, func(int64, int64) {}); err != nil {
+		t.Fatal(err)
+	}
+	if self, err := u.Install(r, true); self || err != nil || len(handed) != 1 || filepath.Base(handed[0]) != "PaneSSH-2.5.0-android-arm64.apk" {
+		t.Fatalf("Install = %v, %v, handed %q", self, err, handed)
+	}
+	os.WriteFile(handed[0], []byte("not package"), 0o600)
+	if _, err := u.Install(r, true); !errors.Is(err, ErrSignature) || len(handed) != 1 {
+		t.Fatalf("a changed package: %v, handed %q", err, handed)
+	}
+	if NewAndroid("dev", t.TempDir(), u.hand) != nil || NewAndroid("2.4.0", t.TempDir(), u.hand) == nil {
+		t.Fatal("NewAndroid takes a release alone")
+	}
+}

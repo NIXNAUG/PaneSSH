@@ -25,6 +25,9 @@ import (
 // toast and a button in the top bar, which open a sheet with its notes; the
 // user updates from it, puts it off or skips the version. Set to update by
 // itself, the app downloads it and installs it as the user quits.
+//
+// A phone's system installs it over the app, once the user agrees there: the
+// app does not quit for it, and set to do so only downloads it by itself.
 
 // Updater finds, downloads and installs newer versions (update.Updater).
 // Its methods block and run off the UI thread.
@@ -156,7 +159,7 @@ func (a *App) updateOffered() *update.Release {
 func (a *App) updateNow() {
 	a.upNow, a.upErr = true, nil
 	switch {
-	case a.upReady:
+	case a.upReady && !a.p.Phone: // a phone may have cleared what was downloaded
 		a.quitToUpdate()
 	case !a.upDownloading:
 		a.downloadUpdate()
@@ -198,6 +201,10 @@ func (a *App) updateDownloaded(r *update.Release, err error) {
 		a.quitToUpdate()
 	case a.settings.Updates == settings.UpdateAuto && a.upTold != r.Version:
 		a.upTold = r.Version
+		if a.p.Phone {
+			a.updateToast(func(m locales.Messages) string { return m.PhoneUpdateReady(r.Version) }, locales.Messages.PhoneUpdateInstall, a.updateNow)
+			return
+		}
 		a.updateToast(func(m locales.Messages) string { return m.UpdateReady(r.Version) }, locales.Messages.UpdateInstall, a.updateNow)
 	}
 }
@@ -210,10 +217,32 @@ func (a *App) cancelUpdate() {
 	}
 }
 
+// phoneInstall gives the update downloaded to the phone's installer, which
+// shows over the app.
+func (a *App) phoneInstall() {
+	r := a.upNew
+	a.upInstalling = true
+	go func() {
+		_, err := a.p.Updates.Install(r, false)
+		if err != nil {
+			log.Printf("install the update: %v", err)
+		}
+		a.post(func() { a.upInstalling, a.upErr, a.upSheet = false, err, err != nil })
+	}()
+}
+
 // quitToUpdate quits the app, which installs the update on the way
 // (UpdateOnQuit).
 func (a *App) quitToUpdate() {
+	if a.p.Phone && a.minimizedNow() {
+		a.upNow = false // no installer shows for an app in the background: the sheet waits
+		return
+	}
 	a.upNow, a.upSheet = false, false
+	if a.p.Phone {
+		a.phoneInstall()
+		return
+	}
 	if a.p.Quit == nil {
 		return
 	}
@@ -311,8 +340,12 @@ func (a *App) updateSection(c *ui.Context, m locales.Messages, tok theme.Tokens)
 				a.checkUpdate(true)
 			}
 		})
+		auto := m.UpdateAuto()
+		if a.p.Phone {
+			auto = m.PhoneUpdateAuto()
+		}
 		g.choice("updates", m.UpdateHow(), "", []string{"", settings.UpdateAuto, settings.UpdateOff},
-			[]string{m.UpdateNotify(), m.UpdateAuto(), m.UpdateOff()}, &s.Updates, &changed)
+			[]string{m.UpdateNotify(), auto, m.UpdateOff()}, &s.Updates, &changed)
 	})
 	if !changed {
 		return
@@ -351,6 +384,10 @@ func (a *App) updateSheet(c *ui.Context, m locales.Messages) {
 	tok := kit.Tokens(c)
 	busy := a.upNow && a.upDownloading || a.upInstalling
 	open := true
+	install := m.UpdateInstall()
+	if a.p.Phone {
+		install = m.PhoneUpdateInstall()
+	}
 	kit.Sheet(kit.StickyModal(c, &open, func() {
 		ui.Column(c).Gap(theme.Space(4)).Width(kit.SheetWidth(c, 520)).MaxWidth(520).MinHeight(0).Shrink(1).Children(func() {
 			ui.Row(c).Gap(theme.Space(3)).AlignItems(ui.Center).Shrink(0).Children(func() {
@@ -385,19 +422,28 @@ func (a *App) updateSheet(c *ui.Context, m locales.Messages) {
 				if a.anyConnected() {
 					note = m.UpdateCloses()
 				}
-				if a.p.Updates.AsksAdmin() {
+				switch {
+				case a.p.Phone:
+					note = strings.TrimSpace(note + "\n" + m.PhoneUpdateAsks())
+				case a.p.Updates.AsksAdmin():
 					note = strings.TrimSpace(note + "\n" + m.UpdateAdmin())
 				}
 				if note != "" {
 					ui.Text(c, note).FontSize(theme.Footnote).TextColor(tok.TextMuted)
 				}
 			}
-			ui.Row(c).Gap(theme.Space(2)).AlignItems(ui.Center).Shrink(0).FillWidth().Children(func() {
+			buttons := ui.Row(c).Gap(theme.Space(2)).AlignItems(ui.Center).Shrink(0).FillWidth()
+			if a.p.Phone {
+				buttons.Wrap().Justify(ui.End) // three do not fit in some languages
+			}
+			buttons.Children(func() {
 				if !busy && kit.Pill(c, m.UpdateSkip(), false, false, false) {
 					open = false
 					a.skipUpdate(r.Version)
 				}
-				ui.Spacer(c)
+				if !a.p.Phone {
+					ui.Spacer(c)
+				}
 				switch {
 				case a.upInstalling:
 				case busy:
@@ -413,7 +459,7 @@ func (a *App) updateSheet(c *ui.Context, m locales.Messages) {
 							c.OpenURL(r.Page)
 							open = false
 						}
-					} else if kit.Pill(c, m.UpdateInstall(), true, false, false) {
+					} else if kit.Pill(c, install, true, false, false) {
 						// The sheet goes with the quit, not with this click.
 						a.post(a.updateNow)
 					}

@@ -239,3 +239,92 @@ func TestReleaseNotes(t *testing.T) {
 		}
 	}
 }
+
+// TestUpdateOnPhone: the system installs over the app, which stays open and
+// asks again when it did not; and a download the phone may have cleared is
+// asked for again.
+func TestUpdateOnPhone(t *testing.T) {
+	f, quits := &fakeUpdates{next: update.TestRelease("2.5.0", "Faster.")}, 0
+	a, tt := newPhoneApp(t, 360, 800, func(p *Platform) {
+		p.Version, p.Updates, p.Quit = "2.4.0", f, func() { quits++ }
+	})
+	m := locales.In("en")
+	a.openSettings(prefAbout)
+	tt.Frame()
+	mustClick(t, tt, m.UpdateCheckNow())
+	waitFor(t, tt, "the check", func() bool { return a.upSheet })
+	tt.Frame()
+	mustFind(t, tt, m.PhoneUpdateAsks())
+	if _, ok := tt.Find(m.UpdateAdmin()); ok {
+		t.Error("speaks of Windows on a phone")
+	}
+	f.instErr = errors.New("no installer")
+	mustClick(t, tt, m.PhoneUpdateInstall())
+	waitFor(t, tt, "the failure", func() bool { return a.upErr != nil && !a.upInstalling })
+	tt.Frame()
+	mustFind(t, tt, m.UpdateErrInstall("no installer"))
+	f.instErr = nil
+	mustClick(t, tt, m.PhoneUpdateInstall())
+	waitFor(t, tt, "the installer", func() bool { return len(f.installed) == 2 && !a.upInstalling })
+	if a.upErr != nil || a.upSheet || quits != 0 || f.downloads != 2 {
+		t.Errorf("error %v, sheet %v, quits %d, downloads %d", a.upErr, a.upSheet, quits, f.downloads)
+	}
+}
+
+// TestUpdateDownloadedOnPhone: set to do so, a phone downloads by itself, and
+// installs only when the user says so.
+func TestUpdateDownloadedOnPhone(t *testing.T) {
+	f := &fakeUpdates{next: update.TestRelease("2.5.0", "")}
+	a, tt := newPhoneApp(t, 360, 800, func(p *Platform) { p.Version, p.Updates = "2.4.0", f })
+	a.settings.Updates = settings.UpdateAuto
+	check(t, a, tt, false)
+	waitFor(t, tt, "the download", func() bool { return a.upReady })
+	tt.Frame()
+	mustFind(t, tt, locales.In("en").PhoneUpdateReady("2.5.0"))
+	if len(f.installed) != 0 {
+		t.Error("installed without being asked")
+	}
+}
+
+// TestUpdateSheetFitsPhone: the buttons of the sheet stay inside a narrow
+// phone's in every language.
+func TestUpdateSheetFitsPhone(t *testing.T) {
+	const width = 350
+	f := &fakeUpdates{next: update.TestRelease("26.4", "Faster.")}
+	a, tt := newPhoneApp(t, width, 800, func(p *Platform) { p.Version, p.Updates = "26.3", f })
+	for _, l := range settings.Languages {
+		tt.SetLocale(l)
+		a.settings.Language = l
+		check(t, a, tt, true)
+		tt.Frame()
+		m := locales.In(l)
+		for _, label := range []string{m.UpdateSkip(), m.UpdateLater(), m.PhoneUpdateInstall()} {
+			if r := mustFind(t, tt, label); r.X < 40 || r.X+r.W > width-40 {
+				t.Errorf("%s: %q from %v to %v", l, label, r.X, r.X+r.W)
+			}
+		}
+		a.upSheet = false
+		tt.Frame()
+	}
+}
+
+// TestUpdateWhileAway: Android shows no installer for an app the user left
+// while it downloaded: the sheet waits with its button.
+func TestUpdateWhileAway(t *testing.T) {
+	f := &fakeUpdates{next: update.TestRelease("2.5.0", ""), hold: make(chan struct{})}
+	a, tt := newPhoneApp(t, 360, 800, func(p *Platform) { p.Version, p.Updates = "2.4.0", f })
+	check(t, a, tt, true)
+	m := locales.In("en")
+	mustClick(t, tt, m.PhoneUpdateInstall())
+	waitFor(t, tt, "the download", func() bool { return a.upDownloading })
+	a.SetMinimized(true)
+	close(f.hold)
+	waitFor(t, tt, "the end of the download", func() bool { return a.upReady })
+	a.SetMinimized(false)
+	tt.Frame()
+	if len(f.installed) != 0 || !a.upSheet {
+		t.Fatalf("installed %v, sheet %v", f.installed, a.upSheet)
+	}
+	mustClick(t, tt, m.PhoneUpdateInstall())
+	waitFor(t, tt, "the installer", func() bool { return len(f.installed) == 1 })
+}

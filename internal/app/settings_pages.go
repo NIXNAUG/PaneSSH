@@ -835,8 +835,8 @@ func (a *App) aboutPage(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 		})
 	})
 	a.settingsSection(c, tok, m.AboutLinks(), func(g *settingsGroup) {
-		if a.p.Phone && g.open(m.UpdateCheck(), "", "") {
-			c.Services().OpenURL(releasesURL) // a phone installs what it downloads itself
+		if a.p.Phone && a.p.Updates == nil && g.open(m.UpdateCheck(), "", "") {
+			c.Services().OpenURL(releasesURL)
 		}
 		g.row(m.License(), "", func() { ui.Link(c.Key("license"), "AGPL-3.0", licenseURL).FontSize(theme.Body) })
 	})

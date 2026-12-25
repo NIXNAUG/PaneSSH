@@ -10,13 +10,16 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"panessh/internal/app"
+	"panessh/internal/platform/update"
 	"panessh/internal/secret/keychain"
 	"panessh/internal/ui/theme"
+	"panessh/mobile/apkinstall"
 )
 
 // postUI never runs fn inline: callers may still hold application locks.
@@ -65,9 +68,23 @@ func platform() app.Platform {
 			<-ctx.Done()
 			stop()
 		},
-		Awake: &screen{},
-		Quit:  mygo.App.Quit,
+		Awake:   &screen{},
+		Updates: updates(),
+		Quit:    mygo.App.Quit,
 	}
+}
+
+// updates updates the app from the releases; nil where it is no package of
+// Android's, as in a window on a computer.
+func updates() app.Updater {
+	dir, err := mygo.App.Path(mygo.PathCache)
+	if err != nil || runtime.GOOS != "android" || mygo.IsDev() {
+		return nil
+	}
+	if u := update.NewAndroid(mygo.App.Version(), filepath.Join(dir, "updates"), apkinstall.Open); u != nil {
+		return u
+	}
+	return nil
 }
 
 // screen is the hold that keeps the screen on, and with it the app running:

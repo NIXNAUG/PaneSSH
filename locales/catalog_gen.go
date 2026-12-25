@@ -17195,6 +17195,46 @@ func (msgs Messages) PhoneCloseTerminal() string {
 	return Catalog.Format(msgs.locale, "phoneCloseTerminal", nil)
 }
 
+// PhoneUpdateAuto says "Download automatically"
+// in the language the app shows.
+func PhoneUpdateAuto() string { return In(i18n.Locale()).PhoneUpdateAuto() }
+
+// PhoneUpdateAuto says "Download automatically"
+// in the language of msgs.
+func (msgs Messages) PhoneUpdateAuto() string {
+	return Catalog.Format(msgs.locale, "phoneUpdateAuto", nil)
+}
+
+// PhoneUpdateInstall says "Update"
+// in the language the app shows.
+func PhoneUpdateInstall() string { return In(i18n.Locale()).PhoneUpdateInstall() }
+
+// PhoneUpdateInstall says "Update"
+// in the language of msgs.
+func (msgs Messages) PhoneUpdateInstall() string {
+	return Catalog.Format(msgs.locale, "phoneUpdateInstall", nil)
+}
+
+// PhoneUpdateReady says "PaneSSH {version} is downloaded"
+// in the language the app shows.
+func PhoneUpdateReady(version string) string { return In(i18n.Locale()).PhoneUpdateReady(version) }
+
+// PhoneUpdateReady says "PaneSSH {version} is downloaded"
+// in the language of msgs.
+func (msgs Messages) PhoneUpdateReady(version string) string {
+	return Catalog.Format(msgs.locale, "phoneUpdateReady", map[string]any{"version": version})
+}
+
+// PhoneUpdateAsks says "Android will ask whether to install it. The first time, allow PaneSSH to install apps."
+// in the language the app shows.
+func PhoneUpdateAsks() string { return In(i18n.Locale()).PhoneUpdateAsks() }
+
+// PhoneUpdateAsks says "Android will ask whether to install it. The first time, allow PaneSSH to install apps."
+// in the language of msgs.
+func (msgs Messages) PhoneUpdateAsks() string {
+	return Catalog.Format(msgs.locale, "phoneUpdateAsks", nil)
+}
+
 // ExternalEditors says "External editors"
 // in the language the app shows.
 func ExternalEditors() string { return In(i18n.Locale()).ExternalEditors() }
