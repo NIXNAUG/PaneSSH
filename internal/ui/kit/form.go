@@ -100,12 +100,20 @@ func SideField(c *ui.Context, label string, fn func()) ui.Element {
 	})
 }
 
+// Literal has a phone's keyboard type in el what its keys say, for names,
+// addresses, commands and code: no capital at the start and no corrections.
+// It asks for the keyboard of web addresses, as some keyboards (vivo's) begin
+// any other text with a capital, asked not to or not.
+func Literal(el ui.Element) ui.Element {
+	return el.Keyboard(ui.KeyboardURL).Capitalize(ui.CapitalizeNone).Autocorrect(false)
+}
+
 func TextInput(c *ui.Context, value *string) ui.Element {
-	return ui.TextInput(c, value).Background(Tokens(c).Fill).Radius(theme.RadiusControl)
+	return Literal(ui.TextInput(c, value)).Background(Tokens(c).Fill).Radius(theme.RadiusControl)
 }
 
 func TextArea(c *ui.Context, value *string) ui.Element {
-	return ui.TextArea(c, value).Background(Tokens(c).Fill).Radius(theme.RadiusControl)
+	return Literal(ui.TextArea(c, value)).Background(Tokens(c).Fill).Radius(theme.RadiusControl)
 }
 
 // Combobox lights its options in the neutral tint the selects use,

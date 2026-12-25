@@ -123,7 +123,7 @@ func formRow(c *ui.Context, key, label string, control func()) {
 
 // formInput is a borderless input against the end of its row.
 func formInput(c *ui.Context, key, label, hint string, value *string) ui.Element {
-	return ui.TextInputBase(c.Key("f:"+key), value).Label(label).Placeholder(hint).FontSize(theme.Body).
+	return kit.Literal(ui.TextInputBase(c.Key("f:"+key), value)).Label(label).Placeholder(hint).FontSize(theme.Body).
 		TextAlign(ui.End).Grow(1).Shrink(1).MinWidth(80).Height(34)
 }
 

@@ -122,7 +122,8 @@ func (a *App) serverOffline(c *ui.Context, m locales.Messages, tok theme.Tokens,
 				text = m.ShellNotConnected()
 			}
 		}
-		ui.Text(c, text).FontSize(theme.Body).TextColor(tok.TextMuted).TextAlign(ui.Center).MaxWidth(560)
+		// As wide as the card, so that a long fingerprint breaks inside it.
+		ui.Text(c, text).FontSize(theme.Body).TextColor(tok.TextMuted).TextAlign(ui.Center).FillWidth().MinWidth(0).MaxWidth(560)
 		if !waiting && kit.Pill(c, m.ShellConnect(), true, false, false) {
 			a.openWatch(v.h.ID)
 		}

@@ -237,7 +237,7 @@ func (a *App) editorPane(c *ui.Context, cn *conn, ed *editState, tok theme.Token
 		ed.st.Theme, ed.dark, ed.clear = codeTheme(c, tok, clear), tok.Dark, clear
 	}
 	a.readyComplete(cn, ed, tok)
-	v := editor.View(c.Key("ed:"+ed.path), ed.st).Grow(1).FillWidth().MinHeight(0)
+	v := kit.Literal(editor.View(c.Key("ed:"+ed.path), ed.st)).Grow(1).FillWidth().MinHeight(0)
 	if !ed.focused && !a.p.Phone { // a phone's keyboard waits for a tap
 		v.Focus()
 		ed.focused = true

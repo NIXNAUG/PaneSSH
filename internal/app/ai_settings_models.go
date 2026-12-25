@@ -229,7 +229,7 @@ func (g *settingsGroup) fieldRow(label string, value *string, placeholder string
 	var in ui.Element
 	ui.Row(c).MinHeight(kit.RowHeight).Padding(theme.Space(1), theme.Space(4)).Gap(theme.Space(3)).AlignItems(ui.Center).FillWidth().Children(func() {
 		ui.Text(c, label).FontSize(theme.Body).SingleLine().Shrink(0)
-		in = ui.TextInputBase(c.Key("field:"+label), value).Label(label).Placeholder(placeholder).FontSize(theme.Body).
+		in = kit.Literal(ui.TextInputBase(c.Key("field:"+label), value)).Label(label).Placeholder(placeholder).FontSize(theme.Body).
 			TextAlign(ui.End).Grow(1).Shrink(1).MinWidth(60).Height(36).TextColor(tok.Text)
 		if more != nil {
 			more(in)

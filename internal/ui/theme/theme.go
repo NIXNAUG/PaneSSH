@@ -79,6 +79,7 @@ func Dense(base ui.Theme) *ui.Theme {
 // The type scale, in DIPs, after Apple's text styles on the Mac. The
 // custom build raises each step one size for easier reading.
 const (
+	KeyName  float32 = 11 // the long names on the keys under a phone's terminal
 	Caption  float32 = 13 // details, counts, secondary lines
 	Footnote float32 = 14 // pane headers, banners
 	Body     float32 = 15 // everything else

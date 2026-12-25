@@ -43,6 +43,9 @@ type phoneState struct {
 		// was last asked for beside a terminal.
 		split bool
 		side  layout.Kind
+		// short is that the keyboard of a phone on its side leaves room for
+		// a few lines: what is typed in has all of it.
+		short bool
 	}
 	// phoneKeyboardOn is the terminal that has the keyboard, 0 for none.
 	phoneKeyboardOn int
@@ -51,10 +54,11 @@ type phoneState struct {
 // The sizes of what a finger touches: the bars at the top and the bottom,
 // a button of the top bar and its icon.
 const (
-	phoneBarHeight = 56
-	phoneNavHeight = 60
-	phoneButton    = 44
-	phoneIcon      = 23
+	phoneBarHeight  = 56
+	phoneNavHeight  = 60
+	phoneButton     = 44
+	phoneIcon       = 23
+	phoneGestureBar = 16
 )
 
 // phoneFontSize is the terminal's size of text on a phone until the user
@@ -93,6 +97,10 @@ const (
 	phoneListWidth = 340
 )
 
+// phoneShortBelow is the height the keyboard has to leave for the bars to
+// show over what is typed in.
+const phoneShortBelow = 240
+
 func phoneWide(c *ui.Context) bool {
 	w, _ := c.Size()
 	return w >= phoneWideFrom
@@ -103,17 +111,25 @@ func (a *App) phoneFrame(c *ui.Context, m locales.Messages, tok theme.Tokens) ui
 	w := a.winState
 	w.Touch = true
 	a.settleShell()
-	width, _ := c.Size()
+	width, height := c.Size()
+	top, _, bottom, _ := c.SafeArea()
 	a.phone.split = width >= phoneSplitFrom
+	a.phone.short = bottom >= phoneKeyboardLeast && height-top-bottom < phoneShortBelow
 	if a.phoneCanBack() && c.Shortcut(0, ui.KeyBack) {
 		a.phoneBack()
 		c.Invalidate()
 	}
 	ed := a.phoneEditorConn()
 	a.phoneKeepAwake()
-	return ui.Row(c.Key("phone")).Fill().TextColor(tok.Text).Children(func() {
+	frame := ui.Row(c.Key("phone")).Fill().TextColor(tok.Text)
+	if width > height && bottom == 0 {
+		// Some phones on their side do not say that their gesture bar covers
+		// the bottom.
+		frame.PaddingBottom(phoneGestureBar)
+	}
+	return frame.Children(func() {
 		wide := phoneWide(c)
-		if _, _, bottom, _ := c.SafeArea(); wide && bottom < phoneKeyboardLeast {
+		if wide && bottom < phoneKeyboardLeast {
 			a.phoneRail(c, m, tok)
 		}
 		ui.Column(c.Key("phonepage")).Grow(1).Shrink(1).MinWidth(0).FillHeight().Children(func() {
@@ -124,12 +140,14 @@ func (a *App) phoneFrame(c *ui.Context, m locales.Messages, tok theme.Tokens) ui
 				a.phonePage(c, m, tok)
 			case beside:
 				ui.Row(c.Key("filesedit")).Fill().MinHeight(0).Children(func() {
-					ui.Column(c.Key("list")).Width(phoneListWidth).Shrink(0).FillHeight().Children(func() {
-						a.phone.split = false // the files alone
-						a.phonePage(c, m, tok)
-						a.phone.split = true
-					})
-					ui.Box(c.Key("line")).Width(1).Shrink(0).FillHeight().Background(tok.Line)
+					if !a.phone.short {
+						ui.Column(c.Key("list")).Width(phoneListWidth).Shrink(0).FillHeight().Children(func() {
+							a.phone.split = false // the files alone
+							a.phonePage(c, m, tok)
+							a.phone.split = true
+						})
+						ui.Box(c.Key("line")).Width(1).Shrink(0).FillHeight().Background(tok.Line)
+					}
 					ui.Column(c.Key("edit")).Grow(1).Shrink(1).MinWidth(0).FillHeight().Children(func() { a.phoneEditor(c, m, tok, ed, icons.Close) })
 				})
 			default:
@@ -146,7 +164,9 @@ func (a *App) phoneFrame(c *ui.Context, m locales.Messages, tok theme.Tokens) ui
 // phonePage is the page showing under its bar.
 func (a *App) phonePage(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	w := a.winState
-	a.phoneBar(c, m, tok)
+	if !a.phone.short {
+		a.phoneBar(c, m, tok)
+	}
 	if a.showSecretsStatus() {
 		a.secretsBanner(c, m, tok)
 	}
@@ -375,10 +395,17 @@ func (a *App) phoneNav(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 
 // phoneRail is the pages at the left of a tablet, whatever shows.
 func (a *App) phoneRail(c *ui.Context, m locales.Messages, tok theme.Tokens) {
-	ui.Column(c.Key("phonerail")).Width(phoneRailWidth).Shrink(0).FillHeight().Background(tok.Canvas).Padding(theme.Space(3), 0).Gap(theme.Space(2)).
+	tabs := a.phoneTabs(m)
+	_, height := c.Size()
+	top, _, bottom, _ := c.SafeArea()
+	pad, gap := theme.Space(3), theme.Space(2)
+	if n := float32(len(tabs)); height-max(top+bottom, phoneGestureBar) < n*phoneNavHeight+(n-1)*gap+2*pad {
+		pad, gap = theme.Space(1), 0 // a phone on its side
+	}
+	ui.Column(c.Key("phonerail")).Width(phoneRailWidth).Shrink(0).FillHeight().Background(tok.Canvas).Padding(pad, 0).Gap(gap).
 		AlignItems(ui.Stretch).KeepFocus().Role(ui.RoleTabList).Children(func() {
-		for _, t := range a.phoneTabs(m) {
-			a.phoneTabButton(c, tok, t).Height(phoneNavHeight).Shrink(0)
+		for _, t := range tabs {
+			a.phoneTabButton(c, tok, t).Height(phoneNavHeight).Shrink(1).MinHeight(phoneButton)
 		}
 	})
 	ui.Box(c.Key("phonerailline")).Width(1).Shrink(0).FillHeight().Background(tok.Line)

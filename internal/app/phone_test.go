@@ -348,6 +348,98 @@ func TestPhoneTablet(t *testing.T) {
 	}
 }
 
+// TestPhoneOnItsSide: a phone on its side shows every page at its left, and
+// with the keyboard up the terminal has lines to type in, in place of the bar,
+// which comes back with the keyboard gone.
+func TestPhoneOnItsSide(t *testing.T) {
+	srv, _ := startScript(t, "$ ")
+	a, tt := newPhoneApp(t, 800, 360)
+	const status, keyboard = 42, 225
+	tt.SetInsets(status, 0, 0, 36)
+	c := connected(t, a, tt, srv)
+	tt.Frame()
+	if r := mustFind(t, tt, "More"); r.Y+r.H > 360-phoneGestureBar {
+		t.Errorf("the last page is cut off at %v", r)
+	}
+	tap(t, tt, "Show keyboard")
+	tt.SetInsets(status, 0, keyboard, 36)
+	for range 3 {
+		tt.Frame()
+	}
+	if a.phoneKeyboardOn != c.id {
+		t.Fatal("the terminal lost the keyboard")
+	}
+	if b := a.paneBounds[c.id]; b.H < 40 {
+		t.Errorf("the terminal is %v high over the keyboard", b.H)
+	}
+	if r := mustFind(t, tt, "HOME"); r.Y+r.H > 360-keyboard {
+		t.Errorf("the keys are under the keyboard, at %v", r)
+	}
+	tt.SetInsets(status, 0, 0, 36)
+	tt.Frame()
+	tt.Frame()
+	mustFind(t, tt, "Hide keyboard")
+}
+
+// TestPhoneOnItsSideBeside: what is typed in beside a terminal keeps the
+// keyboard when it comes to show alone.
+func TestPhoneOnItsSideBeside(t *testing.T) {
+	srv, _ := startScript(t, "$ ")
+	a, tt := newPhoneApp(t, 800, 360)
+	c := connected(t, a, tt, srv)
+	tt.Frame()
+	tap(t, tt, "AI Assistant")
+	ai := a.tabPane(a.ws.ActiveTab(), layout.AI)
+	if ai == nil {
+		t.Fatal("no assistant")
+	}
+	r := a.paneBounds[ai.id]
+	tapAt(tt, r.X+r.W/2, r.Y+r.H-60)
+	if a.focused() != ai {
+		t.Fatal("the assistant does not take the focus")
+	}
+	tt.SetInsets(42, 0, 225, 0)
+	for range 3 {
+		tt.Frame()
+	}
+	tt.Type("hi")
+	tt.Frame()
+	if ai.ai.input != "hi" {
+		t.Errorf("typed %q: the keyboard went", ai.ai.input)
+	}
+	if _, ok := tt.Find("HOME"); ok {
+		t.Error("the terminal takes room from it")
+	}
+	tt.SetInsets(42, 0, 0, 0)
+	tt.Frame()
+	tt.Frame()
+	if a.paneBounds[c.id].W == 0 {
+		t.Error("the terminal does not come back")
+	}
+}
+
+// TestPhoneLongError: a fingerprint in the text of a failure breaks inside
+// the screen.
+func TestPhoneLongError(t *testing.T) {
+	srv, _ := startScript(t, "$ ")
+	a, tt := newPhoneApp(t, 360, 800)
+	h := addHost(t, a, srv, "box", "secret")
+	a.shellOpenServer(h.ID)
+	a.openWatch(h.ID)
+	waitFor(t, tt, "the question about its key", func() bool { return a.hostKey != nil })
+	a.askingKey = false
+	text, _ := a.connectText(en, a.viewHost(h), time.Now())
+	tt.Frame()
+	tt.Frame()
+	r, ok := tt.Find(text)
+	if !ok {
+		t.Fatalf("no error; texts %q", tt.Texts())
+	}
+	if r.X < 0 || r.X+r.W > 360 {
+		t.Errorf("the error goes from %v to %v", r.X, r.X+r.W)
+	}
+}
+
 // TestPhoneMenuHeld: holding a server opens its menu, and a tap beside the
 // menu only closes it.
 func TestPhoneMenuHeld(t *testing.T) {

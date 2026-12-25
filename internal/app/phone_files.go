@@ -118,7 +118,7 @@ func (a *App) phoneFilesWaiting(c *ui.Context, m locales.Messages, tok theme.Tok
 		if s.err != "" {
 			text = a.pv(m.ErrGeneric(securityText(m, s.err)))
 		}
-		ui.Text(c, text).FontSize(theme.Body).TextColor(tok.TextMuted).TextAlign(ui.Center)
+		ui.Text(c, text).FontSize(theme.Body).TextColor(tok.TextMuted).TextAlign(ui.Center).FillWidth().MinWidth(0)
 		switch {
 		case session.Classify(st.Err) == session.KindHostChanged:
 			if kit.Pill(c, m.HostKeyReview(), true, false, false) {

@@ -76,7 +76,19 @@ func (a *App) phoneContent(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 		return
 	}
 	ui.Row(c.Key("phonesplit")).Fill().MinHeight(0).Children(func() {
-		ui.Column(c.Key("main")).Grow(1).Shrink(1).MinWidth(0).FillHeight().Children(func() { a.phonePane(c, m, tok, t, cn) })
+		// In the room a keyboard leaves on a phone on its side, what is typed
+		// in shows alone. It stays where it is in the tree, or it would lose
+		// the keyboard.
+		inSide := a.focused() == side
+		if !a.phone.short || !inSide {
+			ui.Column(c.Key("main")).Grow(1).Shrink(1).MinWidth(0).FillHeight().Children(func() { a.phonePane(c, m, tok, t, cn) })
+		}
+		if a.phone.short {
+			if inSide {
+				ui.Column(c.Key("side")).Grow(1).Shrink(1).MinWidth(0).FillHeight().Children(func() { a.phonePane(c, m, tok, t, side) })
+			}
+			return
+		}
 		ui.Box(c.Key("line")).Width(1).Shrink(0).FillHeight().Background(tok.Line)
 		width, _ := c.Size()
 		ui.Column(c.Key("side")).Width(min(max(width*0.38, 320), 480)).Shrink(0).FillHeight().Children(func() {
@@ -235,7 +247,9 @@ func (a *App) phoneTermEntries(m locales.Messages, cn *conn, svc ui.Services) []
 func (a *App) phoneTerminal(c *ui.Context, m locales.Messages, tok theme.Tokens, t *layout.Tab, n *layout.Node, cn *conn) {
 	a.findBar(c)
 	pal := a.termPalette(tok)
-	ui.Column(c.Key("phoneterm:" + strconv.Itoa(cn.id))).Grow(1).Shrink(1).MinHeight(0).FillWidth().Background(pal.Background).Children(func() {
+	pane := ui.Column(c.Key("phoneterm:" + strconv.Itoa(cn.id))).Grow(1).Shrink(1).MinHeight(0).FillWidth().Background(pal.Background)
+	a.paneBounds[cn.id] = pane.Bounds()
+	pane.Children(func() {
 		a.termElement(c, t, n, cn, &pal, m)
 		a.xferBanner(c, cn, tok, m)
 		if st := cn.s.Status(); st.State != session.Connected {
@@ -253,7 +267,7 @@ func (a *App) phoneTerminal(c *ui.Context, m locales.Messages, tok theme.Tokens,
 // holds, and the keyboard.
 func (a *App) phoneTerm(c *ui.Context, cn *conn, term ui.Element, m locales.Messages) {
 	p := &a.phone.term
-	term.KeepFocus().Capitalize(ui.CapitalizeNone).Autocorrect(false)
+	kit.Literal(term.KeepFocus())
 	if a.focusReq == cn.id {
 		a.focusReq = 0 // the keyboard would hide half of what is there to read
 	}
@@ -441,7 +455,7 @@ func (a *App) phoneKeys(c *ui.Context, m locales.Messages, tok theme.Tokens, cn 
 		{icon: icons.Submenu, label: m.PhoneKeyRight(), do: key(ui.KeyRight), repeat: true},
 		{text: "PGDN", label: "Page Down", do: key(ui.KeyPageDown), repeat: true},
 	}}
-	if w := a.paneBounds[cn.id].W; w >= phoneOneRow {
+	if a.phone.short || a.paneBounds[cn.id].W >= phoneOneRow {
 		a.phoneKeyRows(c, tok, [][]phoneKeyDef{append(rows[0], rows[1]...)})
 		return
 	}
@@ -477,8 +491,11 @@ func (a *App) phoneKeyButton(c *ui.Context, tok theme.Tokens, k phoneKeyDef) {
 			return
 		}
 		size := theme.Caption
-		if utf8.RuneCountInString(k.text) < 3 {
+		switch n := utf8.RuneCountInString(k.text); {
+		case n < 3:
 			size = theme.Body
+		case n > 3: // eight keys share the width of a phone
+			size = theme.KeyName
 		}
 		ui.Text(c, k.text).FontSize(size).FontWeight(600).TextColor(fg).SingleLine()
 	})

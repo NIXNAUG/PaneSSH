@@ -56,7 +56,9 @@ func (a *App) phoneEditor(c *ui.Context, m locales.Messages, tok theme.Tokens, c
 		if ed == nil {
 			return
 		}
-		a.phoneEditorBar(c, m, tok, cn, ed, leave)
+		if !a.phone.short {
+			a.phoneEditorBar(c, m, tok, cn, ed, leave)
+		}
 		if ed.st != nil {
 			ed.st.NoFolding = true // its marks are for a mouse, as wide bars are
 			ed.st.Scrollbar = ui.ScrollbarStyle{TrackWidth: 5, ThumbWidth: 3}
@@ -115,7 +117,7 @@ func (a *App) phoneEditorKeys(c *ui.Context, m locales.Messages, tok theme.Token
 	text := func(s string) phoneKeyDef {
 		return phoneKeyDef{text: s, label: s, do: func() { ed.st.Insert(s) }}
 	}
-	a.phoneKeyRows(c, tok, [][]phoneKeyDef{{
+	rows := [][]phoneKeyDef{{
 		{text: "TAB", label: "Tab", do: run(editor.Tab)},
 		text("("), text(")"), text("["), text("]"), text("{"), text("}"), text(":"), text("="), text("_"),
 	}, {
@@ -125,5 +127,9 @@ func (a *App) phoneEditorKeys(c *ui.Context, m locales.Messages, tok theme.Token
 		{icon: icons.Expand, label: m.PhoneKeyUp(), do: run(editor.MoveUp), repeat: true},
 		{icon: icons.Collapse, label: m.PhoneKeyDown(), do: run(editor.MoveDown), repeat: true},
 		{icon: icons.Submenu, label: m.PhoneKeyRight(), do: run(editor.MoveRight), repeat: true},
-	}})
+	}}
+	if a.phone.short {
+		rows = [][]phoneKeyDef{append(rows[0], rows[1]...)}
+	}
+	a.phoneKeyRows(c, tok, rows)
 }
