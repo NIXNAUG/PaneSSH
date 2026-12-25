@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -24,6 +25,9 @@ import (
 // machine is a server whose commands run here, with a home folder of its own.
 func machine(t *testing.T) (*ssh.Client, string) {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("no sh")
+	}
 	home := t.TempDir()
 	srv, err := sshtest.Start("127.0.0.1:0", "demo", "secret")
 	if err != nil {
