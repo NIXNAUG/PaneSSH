@@ -17,7 +17,7 @@ $file = Join-Path $env:RUNNER_TEMP 'try.cer'
 Export-Certificate -Cert $cert -FilePath $file | Out-Null
 Import-Certificate -FilePath $file -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $sign = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" |
-    Sort-Object { [version]$_.Directory.Parent.Parent.Name } | Select-Object -Last 1
+    Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
 & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $copy | Out-Host
 if ($LASTEXITCODE -ne 0) { throw '签名失败' }
 
