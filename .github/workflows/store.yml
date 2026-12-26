@@ -28,14 +28,7 @@ jobs:
       - name: 认证工具检查
         shell: powershell
         continue-on-error: true
-        run: |
-          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
-          $package = (Get-ChildItem build\store\try\*.msix).FullName
-          & $kit reset
-          & $kit test -appxpackagepath $package -reportoutputpath "$PWD\build\store\report.xml"
-          [xml]$report = Get-Content build\store\report.xml
-          "总结果：$($report.REPORT.OVERALL_RESULT)"
-          foreach ($r in $report.SelectNodes('//TEST')) { "$($r.RESULT.InnerText.Trim())  $($r.NAME)" }
+        run: ./packaging/store/certify.ps1
       - uses: actions/upload-artifact@v7
         if: always()
         with:
