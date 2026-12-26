@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"panessh/internal/ai/agent"
 	"panessh/internal/ai/history"
 	"panessh/internal/ai/llm"
+	"panessh/locales"
 )
 
 func chatSummaries(t *testing.T, a *App, host string) []history.Summary {
@@ -219,5 +221,27 @@ func TestTempHostKeepsNoChats(t *testing.T) {
 	a, _ := newTestApp(t)
 	if a.keepsChats(&conn{host: a.localHost(localID), ai: &aiState{}}) {
 		t.Fatal("a host that is not saved keeps chats")
+	}
+}
+
+// TestReportAIContent: the menu of a conversation leads to where an answer
+// is reported, and takes nothing of the conversation along.
+func TestReportAIContent(t *testing.T) {
+	a, tt := newTestApp(t)
+	h := savedHost(t, a, "web", "127.0.0.1:1")
+	id, err := a.OpenAI(h.ID, openAt{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	m := locales.In("en")
+	for _, e := range a.chatEntries(a.conns[id], m) {
+		if e.Label == m.AiReport() {
+			e.Do()
+		}
+	}
+	tt.Frame()
+	if got := tt.OpenedURLs(); !slices.Equal(got, []string{aiReportURL}) {
+		t.Errorf("opened %q", got)
 	}
 }

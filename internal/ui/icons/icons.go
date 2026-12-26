@@ -213,6 +213,7 @@ var (
 	Plan           = load("list-check-3")
 	Compose        = ExternalEdit
 	Message        = load("chat-3-line")
+	Flag           = load("flag-line")
 	ChatOpen       = load("chat-history-line")
 	Sliders        = load("equalizer-2-line")
 	Hide           = Privacy

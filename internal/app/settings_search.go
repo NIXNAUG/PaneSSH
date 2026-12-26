@@ -207,6 +207,7 @@ var settingEntries = []settingEntry{
 	{prefAbout, locales.Messages.StorageLocation, icons.Disk, 3},
 	{prefAbout, locales.Messages.AboutSecrets, icons.Lock, 0},
 	{prefAbout, locales.Messages.AboutLinks, nil, 0},
+	{prefAbout, locales.Messages.PrivacyPolicy, icons.Lock, 0},
 	{prefAbout, locales.Messages.License, icons.Certificate, 5},
 }
 

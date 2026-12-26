@@ -8049,6 +8049,16 @@ func (msgs Messages) AboutLinks() string {
 	return Catalog.Format(msgs.locale, "aboutLinks", nil)
 }
 
+// PrivacyPolicy says "Privacy policy"
+// in the language the app shows.
+func PrivacyPolicy() string { return In(i18n.Locale()).PrivacyPolicy() }
+
+// PrivacyPolicy says "Privacy policy"
+// in the language of msgs.
+func (msgs Messages) PrivacyPolicy() string {
+	return Catalog.Format(msgs.locale, "privacyPolicy", nil)
+}
+
 // License says "License"
 // in the language the app shows.
 func License() string { return In(i18n.Locale()).License() }
@@ -18371,6 +18381,16 @@ func AiChatSettings() string { return In(i18n.Locale()).AiChatSettings() }
 // in the language of msgs.
 func (msgs Messages) AiChatSettings() string {
 	return Catalog.Format(msgs.locale, "aiChatSettings", nil)
+}
+
+// AiReport says "Report AI Content"
+// in the language the app shows.
+func AiReport() string { return In(i18n.Locale()).AiReport() }
+
+// AiReport says "Report AI Content"
+// in the language of msgs.
+func (msgs Messages) AiReport() string {
+	return Catalog.Format(msgs.locale, "aiReport", nil)
 }
 
 // AiChooseServer says "Choose a server"

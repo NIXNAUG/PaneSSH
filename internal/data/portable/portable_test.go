@@ -177,3 +177,40 @@ func TestSupported(t *testing.T) {
 		t.Fatalf("probe left files: %v", es)
 	}
 }
+
+func TestCopy(t *testing.T) {
+	root := t.TempDir()
+	src, dst := filepath.Join(root, "PaneSSH"), filepath.Join(root, "package", "data")
+	if err := Copy(src, dst); err != nil {
+		t.Fatalf("without data: %v", err)
+	}
+	if _, err := os.Stat(dst); err == nil {
+		t.Fatal("a copy of no data made a folder")
+	}
+	write(t, filepath.Join(src, "hosts.json"), "servers")
+	write(t, filepath.Join(src, "history", "a.json"), "chat")
+	write(t, filepath.Join(src, "logs", "app.log"), "log")
+	write(t, filepath.Join(src, lockFile), "")
+	if err := Copy(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	for rel, want := range map[string]string{"hosts.json": "servers", filepath.Join("history", "a.json"): "chat"} {
+		for _, dir := range []string{src, dst} {
+			if b, err := os.ReadFile(filepath.Join(dir, rel)); err != nil || string(b) != want {
+				t.Errorf("%s in %s: %q, %v", rel, dir, b, err)
+			}
+		}
+	}
+	for _, rel := range []string{lockFile, "logs"} {
+		if _, err := os.Stat(filepath.Join(dst, rel)); err == nil {
+			t.Errorf("%s was copied", rel)
+		}
+	}
+	write(t, filepath.Join(src, "hosts.json"), "newer")
+	if err := Copy(src, dst); !errors.Is(err, ErrOccupied) {
+		t.Errorf("onto data: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dst, "hosts.json")); string(b) != "servers" {
+		t.Errorf("the data there became %q", b)
+	}
+}

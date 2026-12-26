@@ -252,6 +252,10 @@ func (a *App) chatBarTrail(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 	})
 }
 
+// aiReportURL is where the user tells the developer of an answer that should
+// not have been given. Nothing of the conversation is in it.
+const aiReportURL = "https://github.com/NIXNAUG/PaneSSH/issues/new?title=AI%20content%20report"
+
 // openChatSheet shows settings page p as a sheet over the chat.
 func (a *App) openChatSheet(p prefPage) func() {
 	return func() { a.chatSheet, a.chatSheetOpen = p, true }
@@ -293,6 +297,7 @@ func (a *App) chatEntries(cn *conn, m locales.Messages) []kit.MenuEntry {
 		kit.MenuEntry{Icon: icons.Sliders, Label: m.AiChatSettings(), Do: a.openChatSheet(prefChat)},
 		kit.MenuEntry{Icon: icons.Magic, Label: m.AiSkillsPage(), Do: a.openChatSheet(prefSkills)},
 		kit.MenuEntry{Icon: icons.Robot, Label: m.AiBackend(), Sub: a.agentEntries(cn, m), SubWidth: 240})
+	out = append(out, kit.MenuEntry{Icon: icons.Flag, Label: m.AiReport(), Do: func() { a.svc.OpenURL(aiReportURL) }})
 	return append(out, kit.MenuSep, kit.MenuEntry{Icon: icons.Clear, Label: m.AiClearChat(), Danger: true, Disabled: cn.ai.running || empty, Do: func() {
 		if cn.ai.conv == "" {
 			a.ClearChat(cn.id)

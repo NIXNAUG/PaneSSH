@@ -171,6 +171,36 @@ func Move(src, dst string, wait time.Duration) error {
 	return nil
 }
 
+// Copy copies the data folder src to dst, which must not exist yet, and
+// leaves src as it is. It is whole or not at all. A missing src copies
+// nothing.
+func Copy(src, dst string) error {
+	if _, err := os.Stat(src); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	if _, err := os.Lstat(dst); !errors.Is(err, os.ErrNotExist) {
+		return errors.Join(ErrOccupied, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+		return err
+	}
+	tmp := dst + ".tmp"
+	if err := os.RemoveAll(tmp); err != nil {
+		return err
+	}
+	err := copyTree(src, tmp, lockFile, "logs", "updates")
+	if err == nil {
+		err = os.Rename(tmp, dst)
+	}
+	if err != nil {
+		os.RemoveAll(tmp)
+	}
+	return err
+}
+
 // vacate makes way for data at dst: a folder holding at most a lock no
 // copy holds, such as a copy that has just moved away leaves, is removed.
 func vacate(dst string) error {

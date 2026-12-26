@@ -24,6 +24,9 @@ var languageNames = map[string]string{"en": "English", "zh-Hans": "简体中文"
 // licenseURL is the text of the license the app is under.
 const licenseURL = "https://www.gnu.org/licenses/agpl-3.0.html"
 
+// privacyURL is what the app does with the user's data.
+const privacyURL = "https://github.com/NIXNAUG/PaneSSH/blob/main/PRIVACY.md"
+
 // releasesURL is where the versions are.
 const releasesURL = "https://github.com/NIXNAUG/panessh/releases"
 
@@ -838,6 +841,7 @@ func (a *App) aboutPage(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 		if a.p.Phone && a.p.Updates == nil && g.open(m.UpdateCheck(), "", "") {
 			c.Services().OpenURL(releasesURL)
 		}
+		g.row(m.PrivacyPolicy(), "", func() { ui.Link(c.Key("privacy"), "PRIVACY.md", privacyURL).FontSize(theme.Body) })
 		g.row(m.License(), "", func() { ui.Link(c.Key("license"), "AGPL-3.0", licenseURL).FontSize(theme.Body) })
 	})
 }

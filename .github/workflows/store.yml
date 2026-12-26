@@ -1,0 +1,47 @@
+# 打包微软商店版，并在 Windows 上试装、启动，再用微软的认证工具检查一遍。推送 store-
+# 开头的分支时自动运行，也可以手动运行：仓库页面 → Actions → “打包微软商店版” → Run
+# workflow。跑完后在这次运行的页面底部下载，里面的 .msix 就是上传到合作伙伴中心的文件。
+name: 打包微软商店版
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["store-**"]
+
+permissions:
+  contents: read
+
+jobs:
+  store:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: 打包
+        shell: powershell
+        run: ./packaging/store/pack.ps1
+      - name: 试装和启动
+        shell: powershell
+        run: ./packaging/store/try.ps1
+      - name: 认证工具检查
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          $package = (Get-ChildItem build\store\try\*.msix).FullName
+          & $kit reset
+          & $kit test -appxpackagepath $package -reportoutputpath "$PWD\build\store\report.xml"
+          [xml]$report = Get-Content build\store\report.xml
+          "总结果：$($report.REPORT.OVERALL_RESULT)"
+          foreach ($r in $report.SelectNodes('//TEST')) { "$($r.RESULT.InnerText.Trim())  $($r.NAME)" }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: PaneSSH-store
+          path: |
+            build/store/*.msix
+            build/store/report.xml
+            build/store/try/*.png
+          if-no-files-found: error

@@ -11,12 +11,14 @@
 // shadow); resources/icon-dev.png, the same grid for mygo dev, which does
 // not ship; and icon/logo-ui.png, the logo the interface draws, which would
 // take long to decode from the full source at every launch. mobile/icon.png is
-// the layer Android's launchers crop to their own shape.
+// the layer Android's launchers crop to their own shape, and
+// packaging/store/Assets has the pictures of the Microsoft Store's package.
 package main
 
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"image"
 	"image/color"
 	stddraw "image/draw"
@@ -25,6 +27,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"path/filepath"
 
 	"golang.org/x/image/draw"
 )
@@ -55,6 +58,9 @@ func main() {
 	if err := writePNG("mobile/icon.png", adaptive(logo)); err != nil {
 		log.Fatal(err)
 	}
+	if err := storeAssets("packaging/store/Assets", rounded(logo, 40, false)); err != nil {
+		log.Fatal(err)
+	}
 	small := image.NewRGBA(image.Rect(0, 0, uiSize, uiSize))
 	draw.CatmullRom.Scale(small, small.Bounds(), logo, logo.Bounds(), draw.Src, nil)
 	if err := writePNG("icon/logo-ui.png", small); err != nil {
@@ -63,6 +69,49 @@ func main() {
 	if err := writeICNS("icon/mac.icns", mac); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// storeAssets writes to dir the pictures AppxManifest.xml names, each in the
+// sizes Windows picks from: icon alone where it lists apps, and in the middle
+// of a tile.
+func storeAssets(dir string, icon image.Image) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	put := func(name string, w, h int, share float64) error {
+		img := image.NewNRGBA(image.Rect(0, 0, w, h))
+		side := int(math.Round(float64(min(w, h)) * share))
+		at := image.Pt((w-side)/2, (h-side)/2)
+		draw.CatmullRom.Scale(img, image.Rectangle{Min: at, Max: at.Add(image.Pt(side, side))}, icon, icon.Bounds(), draw.Src, nil)
+		return writePNG(filepath.Join(dir, name+".png"), img)
+	}
+	for _, scale := range []int{100, 125, 150, 200, 400} {
+		for _, a := range []struct {
+			name  string
+			w, h  int
+			share float64
+		}{
+			{"StoreLogo", 50, 50, 1},
+			{"Square44x44Logo", 44, 44, 1},
+			{"SmallTile", 71, 71, 0.66},
+			{"Square150x150Logo", 150, 150, 0.5},
+			{"Wide310x150Logo", 310, 150, 0.5},
+			{"LargeTile", 310, 310, 0.4},
+		} {
+			px := func(n int) int { return int(math.Round(float64(n*scale) / 100)) }
+			if err := put(fmt.Sprintf("%s.scale-%d", a.name, scale), px(a.w), px(a.h), a.share); err != nil {
+				return err
+			}
+		}
+	}
+	for _, n := range []int{16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256} {
+		for _, form := range []string{"", "_altform-unplated", "_altform-lightunplated"} {
+			if err := put(fmt.Sprintf("Square44x44Logo.targetsize-%d%s", n, form), n, n, 1); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // adaptive draws logo for Android's launchers, which show the middle 72/108 of

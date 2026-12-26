@@ -21,6 +21,7 @@ import (
 	"panessh/internal/platform/gtkfix"
 	"panessh/internal/platform/macfix"
 	"panessh/internal/platform/netwatch"
+	"panessh/internal/platform/store"
 	"panessh/internal/platform/update"
 	"panessh/internal/secret/keychain"
 	"panessh/internal/ui/theme"
@@ -38,7 +39,7 @@ func themeSource(m theme.Mode) mygo.ThemeSource {
 
 // platform is the app's hooks into MyGo.
 func platform() app.Platform {
-	return app.Platform{
+	p := app.Platform{
 		Post:           postUI,
 		ResolveStorage: storagePaths,
 		InstallStdLog:  true,
@@ -90,6 +91,12 @@ func platform() app.Platform {
 		Updates:        updates(),
 		Quit:           mygo.App.Quit,
 	}
+	if _, ok := store.Find(); ok {
+		// What the app writes to the registry stays in its package, where
+		// the system does not look for what starts at login.
+		p.OpenAtLogin, p.SetOpenAtLogin = nil, nil
+	}
+	return p
 }
 
 // updates updates this copy from the releases, nil when it is none of them.
@@ -97,6 +104,9 @@ func updates() app.Updater {
 	dir, err := mygo.App.Path(mygo.PathCache)
 	if err != nil || mygo.IsDev() {
 		return nil
+	}
+	if _, ok := store.Find(); ok {
+		return nil // the Store updates it
 	}
 	if u := update.New(mygo.App.Version(), filepath.Join(dir, "updates")); u != nil {
 		return u
@@ -127,6 +137,10 @@ func setupStorage() {
 	if err != nil || cerr != nil {
 		return
 	}
+	if d, ok := store.Find(); ok {
+		setupStore(d, filepath.Join(config, mygo.App.Name()))
+		return
+	}
 	dir, appData := filepath.Dir(exe), filepath.Join(config, mygo.App.Name())
 	// The copy that asked quits as this one starts: wait for its lock.
 	moveErr := portable.Apply(dir, appData, 15*time.Second)
@@ -152,6 +166,22 @@ func setupStorage() {
 			relaunch()
 			return nil
 		}}
+}
+
+// setupStore keeps the data of a copy from the Microsoft Store in the folder
+// of its package, in place of the user's application data (appData), where
+// Windows would redirect it. The first launch takes over the servers of a
+// copy from a release, which stay there too.
+func setupStore(d store.Dirs, appData string) {
+	if _, err := os.Stat(d.Data); errors.Is(err, os.ErrNotExist) {
+		if err := portable.Copy(appData, d.Data); err != nil {
+			log.Printf("panessh: taking over the data failed: %v", err)
+		}
+	}
+	mygo.App.SetPath(mygo.PathUserData, d.Data)
+	mygo.App.SetPath(mygo.PathCache, d.Cache)
+	mygo.App.SetPath(mygo.PathLogs, filepath.Join(d.Data, "logs"))
+	cacheDir = filepath.Join(d.Cache, "open")
 }
 
 func relaunch() { mygo.App.Relaunch(launch.RelaunchFlag) }
