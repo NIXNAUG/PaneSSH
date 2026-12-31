@@ -8,49 +8,97 @@ import (
 	"panessh/internal/ui/icons"
 )
 
-// GlowTile draws ic on a tile of tint, as Accents.Tile: two hues beside
-// tint's own across it, light along its top, a glow of its color under it,
-// and the icon in two tones.
-func GlowTile(p *ui.Painter, r ui.Rect, ic *icons.Icon, tint ui.Color) {
-	from, to := turnHue(tint, -12, 0.13), turnHue(tint, 16, 0.02)
-	radius := r.W * 0.30
-	p.Shadow(ui.Rect{X: r.X + r.W*0.08, Y: r.Y + r.H*0.10, W: r.W * 0.84, H: r.H * 0.86}, radius, 0, r.H*0.09, r.H*0.22, 0, to.Alpha(0.30))
-	p.FillGradient(r, ui.LinearGradient{From: from, To: to, Angle: 145}, radius)
-	white := ui.Hex("#FFFFFF")
-	// The light from above, and the edge it catches.
-	p.FillGradient(r, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
-		{Color: white.Alpha(0.22), At: 0}, {Color: white.Alpha(0), At: 0.6}, {Color: white.Alpha(0), At: 1}}}, radius)
-	p.Stroke(ui.Rect{X: r.X + 0.5, Y: r.Y + 0.5, W: r.W - 1, H: r.H - 1}, white.Alpha(0.18), radius-0.5, 1)
+// tileRadius is that of a tile's corners, for a side of 1.
+const tileRadius = 0.28
 
-	side := r.W * 0.66
-	at := ui.Rect{X: r.X + (r.W-side)/2, Y: r.Y + (r.H-side)/2, W: side, H: side}
-	shape, details := ic.Solid()
-	if shape == nil {
-		p.Icon(ic.SVG, at, white)
-		return
+// drawTile draws ic in white on a tile of tint, all one color.
+func drawTile(p *ui.Painter, r ui.Rect, ic *icons.Icon, tint ui.Color) {
+	p.Fill(r, tint, r.W*tileRadius)
+	raisedIcon(p, r, ic, tint)
+}
+
+// drawSoftTile is drawTile for what is not chosen: the icon in its tint, on
+// a wash of it.
+func drawSoftTile(p *ui.Painter, r ui.Rect, ic *icons.Icon, tint ui.Color) {
+	p.Fill(r, tint.Alpha(0.15), r.W*tileRadius)
+	softIcon(p, r, ic, tint)
+}
+
+// FlowTile is the light as Accents.Tile, in the colors beside tint's own.
+func FlowTile(c *ui.Context, el ui.Element, ic *icons.Icon, tint ui.Color, soft bool) {
+	colors := tileColors(tint)
+	at := flowAt{strength: 1, roam: roamOf(el), colors: palette{colors, colors}, moving: flowMoves(c)}
+	el.Draw(func(p *ui.Painter, r ui.Rect) {
+		at.radius = r.W * tileRadius
+		switch {
+		case soft && p.Accelerated():
+			at.strength = 0.22
+			at.draw(p, r)
+			softIcon(p, r, ic, tint)
+		case soft:
+			drawSoftTile(p, r, ic, tint)
+		case p.Accelerated():
+			at.draw(p, r)
+			raisedIcon(p, r, ic, tint)
+		default:
+			drawTile(p, r, ic, tint)
+		}
+	})
+}
+
+// tileIcon is where the icon goes on a tile, how large for a side of 1, and
+// what to draw of it: its shape, filled, and what is cut out of that, if
+// anything.
+func tileIcon(r ui.Rect, ic *icons.Icon, size float32) (at ui.Rect, shape, cut *ui.SVG) {
+	side := r.W * size
+	at = ui.Rect{X: r.X + (r.W-side)/2, Y: r.Y + (r.H-side)/2, W: side, H: side}
+	if shape, cut = ic.Solid(); shape == nil {
+		shape = ic.SVG
 	}
-	// A little shade of its own under the shape lifts it off the tile.
-	p.Icon(shape, ui.Rect{X: at.X, Y: at.Y + r.H*0.03, W: at.W, H: at.H}, turnHue(to, 0, -0.16).Alpha(0.35))
-	p.Icon(shape, at, white)
-	if details != nil {
-		p.Icon(details, at, turnHue(to, 0, -0.04))
+	return at, shape, cut
+}
+
+// raisedIcon draws ic in white over a soft shadow, on a tile of tint.
+func raisedIcon(p *ui.Painter, r ui.Rect, ic *icons.Icon, tint ui.Color) {
+	at, shape, cut := tileIcon(r, ic, 0.66)
+	shade := turnHue(tint, 14, -0.26)
+	// An icon has no blur: a few faint ones, each a little larger.
+	for i := range 4 {
+		grow := at.W * 0.022 * float32(i)
+		p.Icon(shape, ui.Rect{X: at.X - grow, Y: at.Y - grow + r.H*0.03, W: at.W + 2*grow, H: at.H + 2*grow}, shade.Alpha(0.11))
+	}
+	p.Icon(shape, at, ui.Hex("#FFFFFF"))
+	if cut != nil {
+		p.Icon(cut, at, turnHue(tint, 0, -0.06))
 	}
 }
 
-// softGlowTile is GlowTile for what is not chosen: the icon in its tint, on
-// a wash of it.
-func softGlowTile(p *ui.Painter, r ui.Rect, ic *icons.Icon, tint ui.Color) {
-	p.FillGradient(r, ui.LinearGradient{From: turnHue(tint, -12, 0.13).Alpha(0.12), To: tint.Alpha(0.20), Angle: 145}, r.W*0.30)
-	side := r.W * 0.62
-	at := ui.Rect{X: r.X + (r.W-side)/2, Y: r.Y + (r.H-side)/2, W: side, H: side}
-	shape, details := ic.Solid()
-	if shape == nil {
-		shape = ic.SVG
-	}
+func softIcon(p *ui.Painter, r ui.Rect, ic *icons.Icon, tint ui.Color) {
+	at, shape, cut := tileIcon(r, ic, 0.62)
 	p.Icon(shape, at, tint)
-	if details != nil {
-		p.Icon(details, at, ui.Hex("#FFFFFF").Alpha(0.92))
+	if cut != nil {
+		p.Icon(cut, at, ui.Hex("#FFFFFF").Alpha(0.92))
 	}
+}
+
+// tileColors are the light's colors for a tile of tint: tint, and what lies
+// to both sides of it on the wheel. On the way to green a warm tint keeps
+// close, where the next colors would be olive.
+func tileColors(tint ui.Color) hues {
+	h, s, l := hsl(tint)
+	on := 1.0
+	if h < 1 {
+		on = 0.45
+	}
+	if s > 0.3 { // neither glaring nor dusty, and a gray stays one
+		s = min(max(s, 0.72), 0.86)
+	}
+	var out hues
+	for i, by := range [6]struct{ turn, light float64 }{{0, 0.02}, {14 * on, 0.01}, {-20, 0.06}, {-36, 0.11}, {24 * on, 0.06}, {42 * on, 0.10}} {
+		c := ofHSL(h+by.turn/60, s, min(l+by.light, 0.68), 255)
+		out[i] = rgb{float64(c.R) / 255, float64(c.G) / 255, float64(c.B) / 255}
+	}
+	return out
 }
 
 // Swatch is a color to choose, of size, with a ring around it and a check on

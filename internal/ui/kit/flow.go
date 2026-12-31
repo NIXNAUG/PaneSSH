@@ -49,24 +49,25 @@ var flowingInk = sync.OnceValue(func() inkShader {
 
 type gaugeShader struct {
 	*shader.Shader
-	light                    lightUniforms
-	share, width, heat, pale shader.Uniform
+	light              lightUniforms
+	share, width, pale shader.Uniform
 }
 
 var flowingGauge = sync.OnceValue(func() gaugeShader {
 	s := shader.MustCompile(flowLight + flowGauge)
-	return gaugeShader{s, lightOf(s), s.Uniform("Share"), s.Uniform("Width"), s.Uniform("Heat"), s.Uniform("Pale")}
+	return gaugeShader{s, lightOf(s), s.Uniform("Share"), s.Uniform("Width"), s.Uniform("Pale")}
 })
 
 // flowRate is how many frames a second the light moves at: it is slow, and
 // more would only cost power.
-const flowRate = 30
+const flowRate = 20
 
 // flowAt is one drawing of the light.
 type flowAt struct {
 	radius, edge, strength, pale float32
 	area                         ui.Rect // what it flows over, the rectangle drawn unless set
 	roam                         roaming
+	colors                       palette
 	moving                       bool
 }
 
@@ -78,13 +79,13 @@ func flowMoves(c *ui.Context) bool { return c.WindowActive() && !c.Preferences()
 // Flow fills el, its corners rounded by radius, with flowing light. It
 // stands still unless moving is true and the window lets it (flowMoves).
 func Flow(c *ui.Context, el ui.Element, radius float32, moving bool) ui.Element {
-	at := flowAt{radius: radius, strength: 1, roam: roamOf(el), moving: moving && flowMoves(c)}
+	at := flowAt{radius: radius, strength: 1, roam: roamOf(el), colors: lightFill, moving: moving && flowMoves(c)}
 	return el.Draw(func(p *ui.Painter, r ui.Rect) { at.draw(p, r) })
 }
 
 // FlowEdge is Flow along the outline of el alone, over what is in it.
 func FlowEdge(c *ui.Context, el ui.Element, radius, width float32) ui.Element {
-	at := flowAt{radius: radius, edge: width, strength: 1, roam: roamOf(el), moving: flowMoves(c)}
+	at := flowAt{radius: radius, edge: width, strength: 1, roam: roamOf(el), colors: lightFill, moving: flowMoves(c)}
 	return el.DrawOver(func(p *ui.Painter, r ui.Rect) { at.draw(p, r) })
 }
 
@@ -95,7 +96,7 @@ func FlowEdge(c *ui.Context, el ui.Element, radius, width float32) ui.Element {
 // where it is.
 func FlowUnder(c *ui.Context, el ui.Element, strength, pale float32, still bool) ui.Element {
 	w, h := c.Size()
-	at := flowAt{strength: strength, pale: pale, area: ui.Rect{W: w, H: h}, roam: roamShared, moving: !still && flowMoves(c)}
+	at := flowAt{strength: strength, pale: pale, area: ui.Rect{W: w, H: h}, roam: roamShared, colors: lightUnder, moving: !still && flowMoves(c)}
 	return el.Draw(func(p *ui.Painter, r ui.Rect) { at.draw(p, r) })
 }
 
@@ -103,7 +104,7 @@ func FlowUnder(c *ui.Context, el ui.Element, strength, pale float32, still bool)
 func FlowFill(c *ui.Context, el ui.Element) func(p *ui.Painter, r ui.Rect, radius, strength float32) {
 	moving, roam := flowMoves(c), roamOf(el)
 	return func(p *ui.Painter, r ui.Rect, radius, strength float32) {
-		flowAt{radius: radius, strength: strength, roam: roam, moving: moving}.draw(p, r)
+		flowAt{radius: radius, strength: strength, roam: roam, colors: lightFill, moving: moving}.draw(p, r)
 	}
 }
 
@@ -111,7 +112,7 @@ func FlowFill(c *ui.Context, el ui.Element) func(p *ui.Painter, r ui.Rect, radiu
 func FlowMark(c *ui.Context, track ui.Element, moving bool) func(p *ui.Painter, r ui.Rect, radius float32) {
 	roam, moves := roamOf(track), moving && flowMoves(c)
 	return func(p *ui.Painter, r ui.Rect, radius float32) {
-		flowAt{radius: radius, strength: 1, roam: roam, moving: moves}.draw(p, r)
+		flowAt{radius: radius, strength: 1, roam: roam, colors: lightFill, moving: moves}.draw(p, r)
 	}
 }
 
@@ -130,8 +131,8 @@ func FlowGauge(c *ui.Context, el ui.Element, g Gauge) {
 			return
 		}
 		s := flowingGauge()
-		s.Draw(p, r, shader.Options{Values: s.light.set(s.NewValues(), roam, flowTime(p, moving)).
-			Float(s.share, share).Float(s.width, g.Width).Float(s.heat, heat).Float(s.pale, pale)})
+		s.Draw(p, r, shader.Options{Values: s.light.set(s.NewValues(), roam, lightGauge(float64(heat)), flowTime(p, moving)).
+			Float(s.share, share).Float(s.width, g.Width).Float(s.pale, pale)})
 	})
 }
 
@@ -172,7 +173,7 @@ func (flowingText) EffectMargin() ui.Point { return ui.Point{} }
 
 func (e flowingText) PaintEffect(p *ui.Painter, box ui.Rect, content *ui.Bitmap, inset ui.Point) {
 	s := flowingInk()
-	v := s.light.set(s.NewValues(), e.roam, flowTime(p, e.moving && p.Accelerated()))
+	v := s.light.set(s.NewValues(), e.roam, lightFill, flowTime(p, e.moving && p.Accelerated()))
 	s.Effect(shader.Options{Values: v.Float(s.tone, e.tone)}).
 		PaintEffect(p, box, content, inset)
 }
@@ -194,7 +195,7 @@ func (at flowAt) draw(p *ui.Painter, r ui.Rect) {
 		return
 	}
 	s := flowing()
-	s.Draw(p, r, shader.Options{Radius: corner, Values: s.light.set(s.NewValues(), at.roam, flowTime(p, at.moving)).
+	s.Draw(p, r, shader.Options{Radius: corner, Values: s.light.set(s.NewValues(), at.roam, at.colors, flowTime(p, at.moving)).
 		Float(s.edge, at.edge).Float(s.radius, corner).Float(s.strength, at.strength).Float(s.pale, at.pale).
 		Vec2(s.origin, r.X-area.X, r.Y-area.Y).Vec2(s.area, area.W, area.H)})
 }

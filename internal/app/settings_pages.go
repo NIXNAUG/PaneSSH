@@ -230,8 +230,6 @@ func (a *App) prefAppearance(c *ui.Context, m locales.Messages, tok theme.Tokens
 				s.UIFont, *changed = f, true
 			}
 		})
-		g.divider()
-		a.uiFontPreview(c, tok)
 	})
 	a.backgroundSection(c, m, tok, s, changed)
 	if c.Vibrancy() && !a.hasBackground() {
@@ -298,7 +296,7 @@ func (a *App) prefTerminal(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 		if s.Highlight.On {
 			on = m.StateOn()
 		}
-		if g.open(m.HighlightSection(), "", on, func() { kit.TintTile(c, icons.Highlight, tok.TintAt(5), tileSize) }) {
+		if g.open(m.HighlightSection(), "", on, func() { kit.Tile(c, icons.Highlight, tok.TintAt(5), tileSize) }) {
 			a.openSettings(prefHighlight)
 		}
 	})
@@ -363,7 +361,7 @@ func (a *App) prefTerminal(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 		g.pick("localshell", m.DefaultShell(), "", names, cur, func(i int) { s.LocalShell, *changed = a.shells[i].ID, true })
 	})
 	a.settingsSection(c, tok, "", func(g *settingsGroup) {
-		if g.open(m.TermXferSection(), "", "", func() { kit.TintTile(c, icons.Swap, tok.TintAt(7), tileSize) }) {
+		if g.open(m.TermXferSection(), "", "", func() { kit.Tile(c, icons.Swap, tok.TintAt(7), tileSize) }) {
 			a.openSettings(prefTransfer)
 		}
 	})
@@ -667,7 +665,7 @@ func (a *App) shortcutsPage(c *ui.Context, m locales.Messages, tok theme.Tokens)
 						a.toastError(m.ErrGeneric(err.Error()))
 					}
 				}
-			}, func() { kit.TintTile(c, ac.icon, tok.TintAt(i), tileSize) })
+			}, func() { kit.Tile(c, ac.icon, tok.TintAt(i), tileSize) })
 		}
 	})
 	if !custom {

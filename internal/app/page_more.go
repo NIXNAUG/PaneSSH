@@ -35,7 +35,7 @@ func (a *App) shellMorePage(c *ui.Context, m locales.Messages, tok theme.Tokens)
 				}
 				a.settingsSection(c, tok, g.title, func(sg *settingsGroup) {
 					for _, it := range g.items {
-						if sg.open(it.title, "", a.prefSummary(m, it.page), func() { kit.TintTile(c, it.icon, tok.TintAt(it.tint), tileSize) }) {
+						if sg.open(it.title, "", a.prefSummary(m, it.page), func() { kit.Tile(c, it.icon, tok.TintAt(it.tint), tileSize) }) {
 							a.openSettings(it.page)
 							c.Invalidate()
 						}
@@ -50,7 +50,7 @@ func (a *App) shellMorePage(c *ui.Context, m locales.Messages, tok theme.Tokens)
 func (a *App) moreTools(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	a.settingsSection(c, tok, m.ShellTools(), func(g *settingsGroup) {
 		tile := func(ic *icons.Icon, tint int) func() {
-			return func() { kit.TintTile(c, ic, tok.TintAt(tint), tileSize) }
+			return func() { kit.Tile(c, ic, tok.TintAt(tint), tileSize) }
 		}
 		if g.open(m.AiChatPage(), "", "", tile(icons.Sparkle, 3)) {
 			a.openChatPage()
@@ -148,7 +148,7 @@ func (a *App) prefServers(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 				if (kit.IconButton{Icon: icons.Delete, Label: m.Delete(), Danger: true}).Clicked(c, "server:del:"+h.ID) {
 					a.deleteID, a.deleting = h.ID, true
 				}
-			}, func() { hostGlyph(c, tok, h, tileSize) })
+			}, func() { hostAvatar(c, tok, h, tileSize) })
 		}
 		if g.act(icons.AddCircle, m.ShellAdd(), false, false) {
 			a.editHost(nil)

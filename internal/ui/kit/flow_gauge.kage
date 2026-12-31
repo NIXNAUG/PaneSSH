@@ -4,8 +4,6 @@
 var Share float
 // Width, in DIPs, is that of a ring's line; 0 draws a bar.
 var Width float
-// Heat is how red the light is, from 0 to 1.
-var Heat float
 // Pale is how much white is in the light.
 var Pale float
 
@@ -38,9 +36,7 @@ func arc(p vec2, r, share float) float {
 
 func Fragment(dst vec4, pos vec2) vec4 {
 	size := rectSize()
-	col := light(pos, size)
-	red := mix(vec3(0.95, 0.20, 0.40), vec3(1.00, 0.42, 0.30), smoothstep(0.3, 0.95, col.r))
-	col = mix(mix(col, red, Heat), vec3(1), Pale)
+	col := mix(light(pos, size), vec3(1), Pale)
 	all, full := 0.0, 0.0
 	if Width > 0 {
 		p, r := pos-size/2, (min(size.x, size.y)-Width)/2

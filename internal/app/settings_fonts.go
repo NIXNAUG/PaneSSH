@@ -116,18 +116,6 @@ func (a *App) fontPicker(c *ui.Context, key, label, def string, sel *string, cur
 	return *sel, true
 }
 
-// uiFontPreview and termFontPreview show the fonts in effect: a line of
-// the interface's, and a few of the terminal's, in its colors at its size,
-// CJK included.
-func (a *App) uiFontPreview(c *ui.Context, tok theme.Tokens) {
-	ui.Column(c.Key("uipreview")).FillWidth().Padding(10, 14).Children(func() {
-		el := ui.Text(c, "The quick brown fox jumps over the lazy dog · 敏捷的棕色狐狸 0123456789").FontSize(theme.Body).TextColor(tok.TextMuted)
-		if a.fonts.ui != "" {
-			el.Font(a.fonts.ui)
-		}
-	})
-}
-
 // spaceTerm sets the terminal's row height and cell width from the
 // settings.
 func (a *App) spaceTerm(tv *termview.View) {

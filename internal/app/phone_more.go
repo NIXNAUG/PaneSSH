@@ -55,7 +55,7 @@ func (a *App) phoneMore(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 				if kit.Switch(c.Key("phone:screenon"), &s.PhoneScreenOn).Label(m.PhoneScreenOn()).Changed() {
 					changed = true
 				}
-			}, func() { kit.TintTile(c, icons.Light, tok.TintAt(4), tileSize) })
+			}, func() { kit.Tile(c, icons.Light, tok.TintAt(4), tileSize) })
 			g.toggle("phone:reconnect", m.AutoReconnect(), "", &s.AutoReconnect, &changed)
 		})
 		for _, gr := range prefGroups(m) {
@@ -65,7 +65,7 @@ func (a *App) phoneMore(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 			}
 			a.settingsSection(c, tok, gr.title, func(g *settingsGroup) {
 				for _, it := range items {
-					if g.open(it.title, "", a.prefSummary(m, it.page), func() { kit.TintTile(c, it.icon, tok.TintAt(it.tint), tileSize) }) {
+					if g.open(it.title, "", a.prefSummary(m, it.page), func() { kit.Tile(c, it.icon, tok.TintAt(it.tint), tileSize) }) {
 						a.openSettings(it.page)
 						c.Invalidate()
 					}

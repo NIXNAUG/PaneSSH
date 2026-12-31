@@ -141,7 +141,7 @@ func (a *App) prefAgents(c *ui.Context, m locales.Messages, tok theme.Tokens, s 
 				if (kit.IconButton{Icon: icons.Disconnect, Label: m.McpDisconnect(), Danger: true}).Clicked(c, "mcp:drop:"+id) {
 					a.dropMCPSession(id)
 				}
-			}, func() { kit.TintTile(c, icons.Host, tok.TintAt(3), tileSize) })
+			}, func() { kit.Tile(c, icons.Host, tok.TintAt(3), tileSize) })
 		}
 	})
 }
@@ -192,7 +192,7 @@ func (a *App) skillSettings(c *ui.Context, m locales.Messages, tok theme.Tokens,
 						c.AddToast(ui.Toast{Title: m.SkillRemoved(t.name), Type: "success"})
 					}
 				}
-			}, func() { kit.TintTile(c, icons.Robot, tok.Tint(t.id), tileSize) })
+			}, func() { kit.Tile(c, icons.Robot, tok.Tint(t.id), tileSize) })
 		}
 		if g.act(icons.Download, m.SkillInstallAll(), false, !serving || found == 0) {
 			n, err := a.installSkills()

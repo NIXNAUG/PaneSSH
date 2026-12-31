@@ -19,9 +19,9 @@ type Accents struct {
 	// Knob draws the knob of a switch in r, a square when still, in color,
 	// turned by turn radians; nil draws the usual one.
 	Knob func(p *ui.Painter, r ui.Rect, turn float32, color ui.Color)
-	// Tile draws a tile of tint, a rounded square, with an icon on it; nil
-	// draws the usual one.
-	Tile func(p *ui.Painter, r ui.Rect, ic *icons.Icon, tint ui.Color)
+	// Tile draws a tile of tint on el, a square, with ic on it; soft is
+	// lightly tinted, with the icon in the tint. nil draws the usual one.
+	Tile func(c *ui.Context, el ui.Element, ic *icons.Icon, tint ui.Color, soft bool)
 	// Gauge draws g on el.
 	Gauge func(c *ui.Context, el ui.Element, g Gauge)
 	// Levels returns the colors of what tells of a low level and of a high
@@ -63,20 +63,6 @@ func ScallopKnob(p *ui.Painter, r ui.Rect, turn float32, c ui.Color) {
 	}
 	p.Shadow(ui.Rect{X: cx - r.W*0.45, Y: cy - r.H*0.45, W: r.W * 0.9, H: r.H * 0.9}, min(r.W, r.H)*0.45, 0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.25).Alpha(float32(c.A)/255))
 	p.FillPath(path.Close(), c)
-}
-
-// tile is a tile as the theme draws it, and false where it has none.
-func (a *Accents) tile(c *ui.Context, ic *icons.Icon, tint ui.Color, size float32) (ui.Element, bool) {
-	if a == nil || a.Tile == nil {
-		return ui.Element{}, false
-	}
-	return ui.Box(c).Size(size, size).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) { a.Tile(p, r, ic, tint) }), true
-}
-
-// OwnTiles reports whether the theme draws tiles its own way.
-func OwnTiles() bool {
-	a := accents.Load()
-	return a != nil && a.Tile != nil
 }
 
 // UseAccents has the controls drawn with a from here on; nil goes back to

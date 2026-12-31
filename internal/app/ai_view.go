@@ -1060,7 +1060,7 @@ func (a *App) aiApproval(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Me
 			where = m.AiWhereLocal()
 		}
 		ui.Row(c.Key("head")).FillWidth().Gap(theme.Space(2.5)).AlignItems(ui.Center).Children(func() {
-			kit.TintTile(c, icons.ModeAsk, tint, tileSize)
+			kit.Tile(c, icons.ModeAsk, tint, tileSize)
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
 				ui.Text(c, toolName(m, agent.ToolCard{Name: pr.Action.Tool})).FontSize(theme.Body).FontWeight(600).SingleLine()
 				ui.Text(c, where).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()

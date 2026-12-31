@@ -275,7 +275,7 @@ func (g *settingsGroup) mark(label string, lead []func()) func() {
 		return lead[0]
 	}
 	if mk, ok := settingMark(locales.In(g.c.Locale()), label); ok {
-		return func() { kit.TintTile(g.c, mk.icon, g.tok.TintAt(mk.tint), tileSize) }
+		return func() { kit.Tile(g.c, mk.icon, g.tok.TintAt(mk.tint), tileSize) }
 	}
 	return nil
 }

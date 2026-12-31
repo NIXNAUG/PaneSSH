@@ -387,7 +387,7 @@ func (a *App) proxiesSection(c *ui.Context, m locales.Messages, tok theme.Tokens
 				if (kit.IconButton{Icon: icons.Delete, Label: m.Delete(), Danger: true}).Clicked(c, "proxy:del:"+p.ID) {
 					a.runSecretAction(func() error { return a.DeleteProxy(p.ID) }, func(err error) { a.toastError(a.inUseText(m, err)) })
 				}
-			}, func() { kit.TintTile(c, icons.Proxy, tok.Tint(p.ID), tileSize) })
+			}, func() { kit.Tile(c, icons.Proxy, tok.Tint(p.ID), tileSize) })
 		}
 		if g.act(icons.AddCircle, m.NewProxy(), false, false) {
 			a.openProxyForm(nil, nil)

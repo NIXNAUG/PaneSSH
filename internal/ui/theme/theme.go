@@ -183,7 +183,7 @@ func makeLightTokens() Tokens {
 		Spacing:        SpaceUnit,
 		FontSize:       Body,
 		ScrollbarWidth: 8,
-		Canvas:         ui.Hex("#F5F5F7"),
+		Canvas:         ui.Hex("#ECEDF2"),
 		Inset:          ui.Hex("#FFFFFF"),
 		Deep:           ui.Hex("#FFFFFF"),
 		Tile:           ui.RGBA(0, 0, 0, 0.04),
@@ -279,7 +279,7 @@ func (t Tokens) Raised() Tokens {
 		t.Canvas, t.Inset = ui.Hex("#1C1C1E"), ui.Hex("#2C2C2E")
 		t.SurfaceHover, t.SurfacePressed = ui.Hex("#3A3A3D"), ui.Hex("#454548")
 	} else {
-		t.Canvas = ui.Hex("#F2F2F6")
+		t.Canvas = ui.Hex("#EFF0F4")
 	}
 	return t
 }

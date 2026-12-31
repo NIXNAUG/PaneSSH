@@ -517,7 +517,7 @@ func (a *App) settingResult(g *settingsGroup, m locales.Messages, it prefItem, h
 		}
 	}
 	row.Children(func() {
-		kit.TintTile(c, ic, tok.TintAt(tint), tileSize)
+		kit.Tile(c, ic, tok.TintAt(tint), tileSize)
 		kit.RowName(c, tok, label, "")
 		kit.Chevron(c, tok)
 	})

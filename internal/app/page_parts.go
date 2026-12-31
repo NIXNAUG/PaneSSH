@@ -64,23 +64,11 @@ func favoriteMark(c *ui.Context, tok theme.Tokens, h assets.Host) {
 	}
 }
 
-// hostBadge is a server's icon in its color on a wash of it, with how it
-// is connected as a dot on the corner when known.
+// hostBadge is hostAvatar with how the server is connected as a dot on the
+// corner when known.
 func hostBadge(c *ui.Context, tok theme.Tokens, h assets.Host, size float32, st session.State, known bool) {
-	ic, text := hostIcon(h)
-	tint := hostTint(tok, h)
 	ui.Box(c.Key("hostbadge")).Size(size, size).Shrink(0).Children(func() {
-		if ic != nil && kit.OwnTiles() {
-			kit.Tile(c, ic, tint, size)
-		} else {
-			ui.Box(c).Size(size, size).Radius(size*0.26).Background(tint.Alpha(0.2)).Border(1, tint.Alpha(0.16)).Center().Children(func() {
-				if ic != nil {
-					ui.Icon(c, ic.SVG).Size(size*0.58, size*0.58).TextColor(tint)
-					return
-				}
-				ui.Text(c, text).FontSize(size * 0.5).SingleLine().TextAlign(ui.Center)
-			})
-		}
+		hostAvatar(c, tok, h, size)
 		if known {
 			ui.Box(c).Absolute().Right(-2).Bottom(-2).Size(11, 11).Radius(5.5).Background(stateColor(tok, st)).Border(2, tok.Inset)
 		}

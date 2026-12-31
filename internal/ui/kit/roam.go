@@ -41,23 +41,93 @@ func (r roaming) wander(ch int64, t, step float64) float64 {
 }
 
 // lightUniforms are the variables of flow.kage.
-type lightUniforms struct{ spots, bend shader.Uniform }
+type lightUniforms struct{ hues, currents, tides, gleams shader.Uniform }
 
 func lightOf(s *shader.Shader) lightUniforms {
-	return lightUniforms{s.Uniform("Spots"), s.Uniform("Bend")}
+	return lightUniforms{s.Uniform("Hues"), s.Uniform("Currents"), s.Uniform("Tides"), s.Uniform("Gleams")}
 }
 
-// set puts the light where r has it at t.
-func (u lightUniforms) set(v *shader.Values, r roaming, t float64) *shader.Values {
-	var spots [12]float32
-	for i := range spots {
-		spots[i] = float32(0.5 + 1.6*r.wander(int64(i), t, 3.5))
+type rgb [3]float64
+
+func hexRGB(v uint32) rgb {
+	return rgb{float64(v>>16) / 255, float64(v>>8&0xFF) / 255, float64(v&0xFF) / 255}
+}
+
+func (c rgb) to(d rgb, t float64) rgb {
+	for i := range c {
+		c[i] += (d[i] - c[i]) * t
 	}
-	// The currents never stop, each at a pace that changes as it goes.
-	bend := func(ch int64, pace float64) float32 {
-		return float32(math.Remainder(pace*t+4*r.wander(ch, t, 5), 2*math.Pi))
+	return c
+}
+
+// hues are the colors of a light, as flow.kage lays them over each other.
+type hues [6]rgb
+
+func huesOf(v ...uint32) (h hues) {
+	for i := range h {
+		h[i] = hexRGB(v[i])
 	}
-	return v.Floats(u.spots, spots[:]...).Vec4(u.bend, bend(20, 0.55), bend(21, -0.47), bend(22, -0.8), bend(23, 0.7))
+	return h
+}
+
+func (h hues) to(d hues, t float64) hues {
+	for i := range h {
+		h[i] = h[i].to(d[i], t)
+	}
+	return h
+}
+
+// palette is two sets of colors: a light is somewhere between them, each of
+// its colors for itself, and wanders there.
+type palette struct{ from, to hues }
+
+var (
+	// lightUnder is for what is washed with the light.
+	lightUnder = palette{
+		huesOf(0x7B3FF0, 0xB93BE8, 0x2F7BFF, 0x18BDE6, 0xFF5FB0, 0xFF8A4A),
+		huesOf(0x5A4BF5, 0xD63FD0, 0x2A9BFF, 0x20D0D0, 0xF9507F, 0xFFB03A),
+	}
+	// lightFill is deeper, for white text on it.
+	lightFill = palette{
+		huesOf(0x7638EA, 0xB035E0, 0x2B70F5, 0x0FA0DA, 0xF54FA2, 0xF97A3C),
+		huesOf(0x5544EE, 0xCC38C6, 0x2488F0, 0x12AFD0, 0xF04474, 0xF58A28),
+	}
+
+	// Those of a gauge, by how full it is.
+	gaugeLow  = huesOf(0x5B6CF5, 0x6F7BF7, 0x3F8CFF, 0x2CC5E0, 0x8F5CF6, 0xB46CF2)
+	gaugeHalf = huesOf(0xA855F0, 0xC45BEA, 0x8B6CF8, 0xA070FF, 0xF062B8, 0xF77FA0)
+	gaugeHigh = huesOf(0xF2405A, 0xF2508C, 0xE8364F, 0xFF5A4A, 0xFF7A45, 0xFF9A4D)
+)
+
+// lightGauge is for a gauge: blue and violet, over pink to red with heat,
+// from 0 to 1.
+func lightGauge(heat float64) palette {
+	h := gaugeLow.to(gaugeHalf, min(heat*2, 1))
+	if heat > 0.5 {
+		h = gaugeHalf.to(gaugeHigh, min(heat*2-1, 1))
+	}
+	return palette{h, h}
+}
+
+// phase is how far current ch has come at t, at a pace of its own and never
+// evenly.
+func (r roaming) phase(ch int64, t, pace float64) float32 {
+	return float32(math.Mod(2*math.Pi*r.at(100+ch, 0)+pace*t+3*r.wander(ch, t, 6), 2*math.Pi))
+}
+
+// set puts the light where r has it at t, in colors of from.
+func (u lightUniforms) set(v *shader.Values, r roaming, from palette, t float64) *shader.Values {
+	var colors [18]float32
+	for i := range from.from {
+		c := from.from[i].to(from.to[i], min(max(0.5+r.wander(int64(40+i), t, 9), 0), 1))
+		for k := range c {
+			colors[3*i+k] = float32(c[k])
+		}
+	}
+	return v.Floats(u.hues, colors[:]...).
+		Floats(u.currents, r.phase(0, t, 0.45), r.phase(1, t, -0.39), r.phase(2, t, 0.63), r.phase(3, t, -0.57)).
+		Floats(u.tides, r.phase(10, t, 0.32), r.phase(11, t, -0.28), r.phase(12, t, 0.25), r.phase(13, t, 0.39), r.phase(14, t, -0.36)).
+		Floats(u.gleams, r.phase(20, t, 0.36), r.phase(21, t, 0.45))
 }
 
 // flowClock counts the seconds the light has moved for: it stops with the

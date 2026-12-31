@@ -232,7 +232,7 @@ func (a *App) summaryCards(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 	card := func(ic *icons.Icon, tint int, label, value, sub string, share float64) {
 		ui.Row(c.Key("sum:"+label)).Grow(1).Shrink(1).Basis(200).MinWidth(190).Padding(theme.Space(3.5), theme.Space(4)).Gap(theme.Space(3.5)).AlignItems(ui.Center).
 			Radius(theme.RadiusCard).Background(tok.Inset).Children(func() {
-			kit.TintTile(c, ic, tok.TintAt(tint), 44)
+			kit.Tile(c, ic, tok.TintAt(tint), 44)
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(theme.Space(1.5)).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Baseline).Gap(theme.Space(2)).Children(func() {
 					ui.Text(c, label).FontSize(theme.Footnote).TextColor(tok.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
@@ -374,14 +374,7 @@ const (
 func (a *App) fullCard(c *ui.Context, m locales.Messages, tok theme.Tokens, v hostView, name string, width float32) {
 	rd, wide := v.rd, width >= wideCard
 	ui.Row(c.Key("head")).Gap(theme.Space(3)).AlignItems(ui.Center).FillWidth().Children(func() {
-		if kit.OwnTiles() {
-			hostGlyph(c, tok, v.h, 46)
-		} else {
-			tint := hostTint(tok, v.h)
-			ui.Box(c).Size(48, 48).Shrink(0).Radius(24).Background(tint.Alpha(0.25)).Border(1, tint.Alpha(0.35)).Center().Children(func() {
-				hostGlyph(c, tok, v.h, 34)
-			})
-		}
+		hostAvatar(c, tok, v.h, 46)
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
 			ui.Row(c.Key("name")).Gap(theme.Space(1.5)).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				ui.Text(c, name).FontSize(theme.Title2).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
@@ -669,7 +662,7 @@ func (a *App) gpuLine(c *ui.Context, tok theme.Tokens, i int, g session.GPU) {
 func (a *App) compactCard(c *ui.Context, m locales.Messages, tok theme.Tokens, v hostView, name string) {
 	rd := v.rd
 	ui.Row(c.Key("head")).Gap(theme.Space(2)).AlignItems(ui.Center).FillWidth().Children(func() {
-		hostGlyph(c, tok, v.h, 26)
+		hostAvatar(c, tok, v.h, 26)
 		ui.Text(c, name).FontSize(theme.Title3).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
 		favoriteMark(c, tok, v.h)
 		if v.known {
@@ -740,22 +733,6 @@ func (a *App) compactCard(c *ui.Context, m locales.Messages, tok theme.Tokens, v
 		rate("I/O", rd.DiskWrite, float64(rd.DiskWriteTotal), rd.DiskRead, float64(rd.DiskReadTotal), rd.DiskIOOK)
 	})
 	a.metricsReasonLine(c, m, tok, v)
-}
-
-// hostGlyph is a server's icon in white on a disc of its color, or on the
-// theme's own tile.
-func hostGlyph(c *ui.Context, tok theme.Tokens, h assets.Host, size float32) {
-	if ic, _ := hostIcon(h); ic != nil && kit.OwnTiles() {
-		kit.Tile(c.Key("hostglyph"), ic, hostTint(tok, h), size)
-		return
-	}
-	ui.Box(c.Key("hostglyph")).Size(size, size).Shrink(0).Radius(size / 2).Background(hostTint(tok, h)).Center().Children(func() {
-		if ic, text := hostIcon(h); ic != nil {
-			ui.Icon(c, ic.SVG).Size(size*0.66, size*0.66).TextColor(ui.Hex("#FFFFFF"))
-		} else {
-			ui.Text(c, text).FontSize(size * 0.6).SingleLine()
-		}
-	})
 }
 
 func (a *App) shellEmptyHosts(c *ui.Context, m locales.Messages, tok theme.Tokens) {

@@ -24,7 +24,7 @@ import (
 func panelCard(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, tint ui.Color, title, note string, fn func()) {
 	ui.Column(c.Key(key)).FillWidth().Shrink(0).Radius(kit.GroupRadius).Background(tok.Inset).Padding(theme.Space(3.5)).Gap(theme.Space(3)).Children(func() {
 		ui.Row(c).Gap(theme.Space(2.5)).AlignItems(ui.Center).FillWidth().Children(func() {
-			kit.TintTile(c, ic, tint, 24)
+			kit.Tile(c, ic, tint, 24)
 			ui.Text(c, title).FontSize(theme.Body).FontWeight(600).Grow(1).Shrink(1).SingleLine()
 			if note != "" {
 				ui.Text(c, note).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()

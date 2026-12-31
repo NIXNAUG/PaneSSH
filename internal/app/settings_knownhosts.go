@@ -60,7 +60,7 @@ func (a *App) knownHostsPage(c *ui.Context, m locales.Messages, tok theme.Tokens
 		return
 	}
 	path := a.known.Path()
-	file := func() { kit.TintTile(c, icons.FileText, tok.TintAt(4), tileSize) }
+	file := func() { kit.Tile(c, icons.FileText, tok.TintAt(4), tileSize) }
 	a.settingsSection(c, tok, "", func(g *settingsGroup) {
 		g.row(m.KnownHostsFile(a.homePath(path)), "", func() {
 			if a.p.OpenPath != nil && kit.ClickIcon(c, "kh:folder", icons.OpenFile, m.OpenDataFolder()) {
@@ -96,7 +96,7 @@ func (a *App) knownHostsPage(c *ui.Context, m locales.Messages, tok theme.Tokens
 				if (kit.IconButton{Icon: icons.Delete, Label: m.RemoveHostKey(), Size: kit.Small, Danger: true}).Clicked(c, "kh:rm:"+strconv.Itoa(k.Line)) {
 					a.removeKnownKey(k)
 				}
-			}, func() { kit.TintTile(c, icons.HostKey, tok.TintAt(2), tileSize) })
+			}, func() { kit.Tile(c, icons.HostKey, tok.TintAt(2), tileSize) })
 		}
 		if shown == 0 {
 			g.empty(m.KnownHostsNoMatch())

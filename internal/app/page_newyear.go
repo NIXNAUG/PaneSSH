@@ -34,13 +34,14 @@ func (a *App) newYearCard(c *ui.Context, m locales.Messages) {
 	if !a.newYearShows(c.Now()) {
 		return
 	}
-	white := ui.Hex("#FFFFFF")
+	// The shadow keeps the words readable where the light is bright.
+	white, shade := ui.Hex("#FFFFFF"), ui.RGBA(0x2A, 0x0A, 0x5E, 0.55)
 	card := ui.Row(c.Key("newyear")).FillWidth().Shrink(0).Padding(theme.Space(4), theme.Space(3), theme.Space(4), theme.Space(5)).
 		Margin(0, 0, theme.Space(3), 0).Gap(theme.Space(3)).AlignItems(ui.Center).Radius(kit.GroupRadius)
 	a.skin().greeting(c, card, kit.GroupRadius).Children(func() {
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, m.NewYearTitle(strconv.Itoa(newYear))).FontSize(theme.Title2).FontWeight(700).TextColor(white)
-			ui.Text(c, m.NewYearWish()).FontSize(theme.Footnote).TextColor(white.Alpha(0.9))
+			ui.Text(c, m.NewYearTitle(strconv.Itoa(newYear))).FontSize(theme.Title2).FontWeight(700).TextColor(white).TextShadow(0, 1, 5, shade)
+			ui.Text(c, m.NewYearWish()).FontSize(theme.Footnote).TextColor(white).TextShadow(0, 1, 4, shade)
 		})
 		b := ui.ButtonBase(c.Key("newyear:close")).Label(m.Close()).Size(28, 28).Shrink(0).Radius(theme.Capsule).Center().
 			Cursor(ui.CursorPointer).Background(ui.RGBA(0, 0, 0, 0.18))

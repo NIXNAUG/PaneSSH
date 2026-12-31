@@ -69,9 +69,9 @@ func (a *App) prefChat(c *ui.Context, m locales.Messages, tok theme.Tokens, s *s
 			g.empty(m.AiConsentEmpty())
 		}
 		for _, id := range s.AIConsentHosts {
-			label, mark := id, func() { kit.TintTile(c, icons.Host, tok.TintAt(3), tileSize) }
+			label, mark := id, func() { kit.Tile(c, icons.Host, tok.TintAt(3), tileSize) }
 			if h, ok := a.host(id); ok {
-				label, mark = a.shellHostLabel(h), func() { hostGlyph(c, tok, h, tileSize) }
+				label, mark = a.shellHostLabel(h), func() { hostAvatar(c, tok, h, tileSize) }
 			}
 			g.row(label, "", func() {
 				if (kit.IconButton{Icon: icons.Delete, Label: m.AiForgetConsent(), Danger: true}).Clicked(c, "consent:"+id) {
@@ -333,7 +333,7 @@ func (a *App) prefSkills(c *ui.Context, m locales.Messages, tok theme.Tokens, s 
 				if (kit.IconButton{Icon: icons.Delete, Label: m.Delete(), Danger: true, Size: kit.Small}).Clicked(c, "skill:del:"+key) {
 					s.AISkills, *changed = slices.Delete(slices.Clone(s.AISkills), i, i+1), true
 				}
-			}, func() { kit.TintTile(c, icons.Magic, tok.TintAt(3), tileSize) })
+			}, func() { kit.Tile(c, icons.Magic, tok.TintAt(3), tileSize) })
 		}
 		if g.act(icons.AddCircle, m.AiSkillAdd(), false, len(s.AISkills) >= settings.MaxAISkills) {
 			a.openSkillForm(-1)
@@ -341,7 +341,7 @@ func (a *App) prefSkills(c *ui.Context, m locales.Messages, tok theme.Tokens, s 
 	})
 	a.settingsSection(c, tok, m.AiSkillsBuiltin(), func(g *settingsGroup) {
 		for _, k := range builtinSkills(m) {
-			g.row(k.Name, "", nil, func() { kit.TintTile(c, icons.SparkleLine, tok.TintAt(7), tileSize) })
+			g.row(k.Name, "", nil, func() { kit.Tile(c, icons.SparkleLine, tok.TintAt(7), tileSize) })
 		}
 	})
 }

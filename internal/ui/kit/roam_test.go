@@ -26,3 +26,25 @@ func TestRoaming(t *testing.T) {
 		t.Error("two controls move alike")
 	}
 }
+
+// A gauge is blue while it is empty and red when it is full, and no color of
+// it turns to a gray on the way.
+func TestGaugeLight(t *testing.T) {
+	for heat := 0.0; heat <= 1; heat += 0.05 {
+		for i, c := range lightGauge(heat).from {
+			if hi, lo := max(c[0], c[1], c[2]), min(c[0], c[1], c[2]); hi-lo < 0.35 {
+				t.Errorf("color %d at %.2f is gray: %v", i, heat, c)
+			}
+		}
+	}
+	for i, c := range lightGauge(0).from {
+		if c[2] <= c[0] {
+			t.Errorf("color %d of an empty gauge: %v", i, c)
+		}
+	}
+	for i, c := range lightGauge(1).from {
+		if c[0] < 0.9 || c[2] > c[0]-0.3 {
+			t.Errorf("color %d of a full gauge: %v", i, c)
+		}
+	}
+}

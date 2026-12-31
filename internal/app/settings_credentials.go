@@ -859,7 +859,7 @@ func (a *App) credentialsSection(c *ui.Context, m locales.Messages, tok theme.To
 				if (kit.IconButton{Icon: icons.Delete, Label: m.Delete(), Danger: true}).Clicked(c, "cred:del:"+cr.ID) {
 					a.askDeleteCred(m, cr.ID)
 				}
-			}, func() { kit.TintTile(c, ic, tok.TintAt(tint), tileSize) })
+			}, func() { kit.Tile(c, ic, tok.TintAt(tint), tileSize) })
 		}
 		if g.act(icons.AddCircle, m.NewCredential(), false, false) {
 			a.openCredForm(nil, nil)

@@ -44,7 +44,7 @@ var skins = []skin{
 		id: "flow", name: locales.Messages.ThemeFlow,
 		colors: flowColors,
 		accents: &kit.Accents{
-			Fill: kit.FlowFill, Knob: kit.ScallopKnob, Tile: kit.GlowTile, Ink: kit.FlowInk, Gauge: kit.FlowGauge, Curve: kit.FlowCurve,
+			Fill: kit.FlowFill, Knob: kit.ScallopKnob, Tile: kit.FlowTile, Ink: kit.FlowInk, Gauge: kit.FlowGauge, Curve: kit.FlowCurve,
 			// Cool and warm, to tell the two curves apart.
 			Rates:  func(theme.Tokens) (in, out ui.Color) { return ui.Hex("#5279F7"), ui.Hex("#E85C93") },
 			Levels: func(tok theme.Tokens) (low, high ui.Color) { return tok.Accent, tok.Danger },
@@ -53,7 +53,7 @@ var skins = []skin{
 			if tok.Dark {
 				kit.FlowUnder(c, el, 0.9, -0.76, still) // the top bar is lighter than the page
 			} else {
-				kit.FlowUnder(c, el, 0.9, 0.82, still) // brighter than the gray under it
+				kit.FlowUnder(c, el, 1, 0.72, still) // the cards stay the brightest
 			}
 		},
 		chosen: func(c *ui.Context, nav ui.Element, tok theme.Tokens, still bool) (func(p *ui.Painter, r ui.Rect, radius float32), ui.Color) {
@@ -72,6 +72,9 @@ func flowColors(tok theme.Tokens) theme.Tokens {
 	tok.Accent, tok.AccentHover, tok.AccentPressed = ui.Hex("#7A45F0"), ui.Hex("#8A5AF4"), ui.Hex("#6533D6")
 	if tok.Dark {
 		tok.Accent, tok.AccentHover, tok.AccentPressed = ui.Hex("#9068FF"), ui.Hex("#A07DFF"), ui.Hex("#7A4DF0")
+	}
+	if !tok.Dark {
+		tok.TextMuted = ui.Hex("#5A5963") // to be read on the colored background
 	}
 	tok.Selection, tok.Focus = tok.Accent.Alpha(0.25), tok.Accent.Alpha(0.5)
 	if tok.Dark {
