@@ -433,15 +433,25 @@ func (e *shellEnv) command(cmd syntax.Command) partial {
 		return better(e.block(c.Cond), e.block(c.Do))
 	case *syntax.ForClause:
 		g := e.block(c.Do)
-		if w, ok := c.Loop.(*syntax.WordIter); ok {
-			for _, item := range w.Items {
-				g = better(g, e.word(item).subst)
+		switch l := c.Loop.(type) {
+		case *syntax.WordIter:
+			// The loop sets its variable as an assignment does.
+			if l.Name != nil && dangerVar(l.Name.Value) {
+				g = better(g, unk("environment"))
 			}
+			for _, item := range l.Items {
+				g = better(g, e.assigned(item))
+			}
+		case *syntax.CStyleLoop:
+			g = better(g, e.arith(l))
 		}
 		return g
 	case *syntax.CaseClause:
 		g := e.word(c.Word).subst
 		for _, it := range c.Items {
+			for _, p := range it.Patterns {
+				g = better(g, e.word(p).subst)
+			}
 			g = better(g, e.block(it.Stmts))
 		}
 		return g
@@ -466,20 +476,12 @@ func (e *shellEnv) command(cmd syntax.Command) partial {
 		return e.stmt(c.Stmt)
 	case *syntax.DeclClause:
 		g := partial{cat: "read", risk: RiskReadOnly, prefix: "declare", why: "shell assignment"}
-		for _, a := range c.Args {
-			if a != nil && a.Value != nil {
-				g = better(g, e.word(a.Value).subst)
-			}
-		}
-		if dangerAssigns(c.Args) {
-			g = better(unk("environment"), g)
-		}
-		return g
+		return better(g, e.assigns(c.Args))
 	case *syntax.TestClause:
 		g := partial{cat: "read", risk: RiskReadOnly, prefix: "[[", why: "test"}
-		return better(g, e.nested(c.X))
+		return better(g, e.arith(c.X))
 	case *syntax.ArithmCmd, *syntax.LetClause:
-		return better(partial{cat: "read", risk: RiskReadOnly, prefix: "arith", why: "arithmetic"}, e.nested(c))
+		return better(partial{cat: "read", risk: RiskReadOnly, prefix: "arith", why: "arithmetic"}, e.arith(c))
 	default:
 		return unk("unsupported syntax")
 	}
@@ -652,7 +654,9 @@ func (e *shellEnv) part(p syntax.WordPart, b *strings.Builder, a *arg) {
 	case *syntax.Lit:
 		b.WriteString(n.Value)
 	case *syntax.SglQuoted:
-		b.WriteString(n.Value)
+		text, ok := unquoted(n)
+		b.WriteString(text)
+		a.ok = a.ok && ok
 	case *syntax.DblQuoted:
 		for _, c := range n.Parts {
 			e.part(c, b, a)
@@ -667,6 +671,8 @@ func (e *shellEnv) part(p syntax.WordPart, b *strings.Builder, a *arg) {
 			return
 		}
 		a.ok = false
+		// An index, a slice or a replacement can run a command as well.
+		a.subst = better(a.subst, e.param(n))
 		if n.Exp != nil && n.Exp.Word != nil {
 			inner := e.word(n.Exp.Word)
 			a.subst = better(a.subst, inner.subst)
@@ -688,7 +694,7 @@ func (e *shellEnv) part(p syntax.WordPart, b *strings.Builder, a *arg) {
 		a.subst = better(a.subst, inner)
 	case *syntax.ArithmExp:
 		a.ok = false
-		a.subst = better(a.subst, e.nested(n))
+		a.subst = better(a.subst, e.arith(n))
 	default:
 		a.ok = false
 	}
@@ -708,34 +714,10 @@ func (e *shellEnv) call(c *syntax.CallExpr) partial {
 	if len(args) == 0 {
 		// Bare assignments can change which code a later command runs.
 		g := partial{cat: "read", risk: RiskReadOnly, prefix: "assign", why: "assignment"}
-		for _, a := range c.Assigns {
-			if a != nil && a.Value != nil {
-				g = better(g, e.word(a.Value).subst)
-			}
-		}
-		if dangerAssigns(c.Assigns) {
-			g = better(unk("environment"), g)
-		}
-		return g
+		return better(g, e.assigns(c.Assigns))
 	}
-	g := e.gradeArgs(args)
-	if dangerAssigns(c.Assigns) {
-		// The command is still graded, so a visible critical stays critical.
-		g = better(unk("environment"), g)
-	}
-	return g
-}
-
-func dangerAssigns(as []*syntax.Assign) bool {
-	for _, a := range as {
-		if a == nil || a.Name == nil {
-			continue
-		}
-		if dangerVar(a.Name.Value) {
-			return true
-		}
-	}
-	return false
+	// The command is still graded, so a visible critical stays critical.
+	return better(e.gradeArgs(args), e.assigns(c.Assigns))
 }
 
 func (e *shellEnv) gradeArgs(args []arg) partial {

@@ -234,8 +234,8 @@ func winWithin(root, target string) bool {
 // no slash matches the last path segment (so "*.pem" matches anywhere).
 func sensitivePatterns(scope Scope) []string {
 	base := []string{
-		"/etc/shadow",
-		"/etc/gshadow",
+		"/etc/shadow*",
+		"/etc/gshadow*",
 		"/etc/sudoers",
 		"/etc/sudoers*",
 		"/etc/sudoers.d/**",
@@ -257,6 +257,22 @@ func sensitivePatterns(scope Scope) []string {
 		"**/.git-credentials",
 		"**/.config/gh/hosts.yml",
 		"/etc/ssl/private/**",
+		"/etc/ssh/ssh_host_*_key",
+		"/etc/krb5.keytab",
+		"/etc/NetworkManager/system-connections/**",
+		"/etc/wpa_supplicant/**",
+		"/etc/wireguard/**",
+		"/etc/openvpn/**",
+		"/etc/ipsec.secrets",
+		"/etc/ppp/*-secrets",
+		"/etc/kubernetes/*.conf",
+		"/etc/rancher/**",
+		"/etc/docker/config.json",
+		"/etc/pve/priv/**",
+		"/etc/mysql/debian.cnf",
+		"/www/server/panel/data/**",
+		"/www/server/panel/default.pl",
+		"/www/server/panel/config/config.json",
 	}
 	for _, p := range scope.Sensitive {
 		p = strings.TrimSpace(p)

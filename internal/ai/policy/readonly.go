@@ -5,7 +5,20 @@ import "strings"
 // Only verified option forms may retain the automatic read-only grant, since
 // familiar reader programs also have execution, output and configuration flags.
 func verifiedReadArgs(name string, args []arg) bool {
-	if name == "echo" || name == "printf" || anyArgsReader(name) {
+	if name == "printf" {
+		// -v sets a variable, PATH too, and runs what its index holds.
+		return len(args) < 2 || !strings.HasPrefix(strings.ReplaceAll(args[1].text, "\\", ""), "-v")
+	}
+	if name == "lsof" {
+		// -D writes its device cache to a file.
+		for _, a := range args[1:] {
+			if t := strings.ReplaceAll(a.text, "\\", ""); strings.HasPrefix(t, "-") && strings.Contains(t, "D") {
+				return false
+			}
+		}
+		return true
+	}
+	if name == "echo" || anyArgsReader(name) {
 		return true
 	}
 	if name == "ps" {

@@ -20,8 +20,11 @@ func interpVersion(name string, args []arg) bool {
 // serverOpts walks a server binary's options. letters in test only check
 // or describe the configuration, letters in flags are harmless with them,
 // letters in values take an argument and signal (if any) sends a signal to
-// the running server. Any other option or a bare operand is ok=false.
-func serverOpts(args []arg, test, flags, values string, signal byte) (testing bool, sig string, ok bool) {
+// the running server. Any other option or a bare operand is ok=false, and
+// so is a test with settings that are not the system's own files: a
+// configuration can load a module, which runs even in a test.
+func (e *shellEnv) serverOpts(args []arg, test, flags, values string, signal byte) (testing bool, sig string, ok bool) {
+	foreign := false
 	for i := 1; i < len(args); i++ {
 		if !args[i].ok || !strings.HasPrefix(args[i].text, "-") || args[i].text == "-" {
 			return false, "", false
@@ -42,8 +45,10 @@ func serverOpts(args []arg, test, flags, values string, signal byte) (testing bo
 					}
 					v = args[i].text
 				}
-				if c == signal {
+				if signal != 0 && c == signal {
 					sig = v
+				} else if !e.trustedRead(v) {
+					foreign = true
 				}
 				j = len(t)
 			default:
@@ -51,7 +56,7 @@ func serverOpts(args []arg, test, flags, values string, signal byte) (testing bo
 			}
 		}
 	}
-	return testing, sig, true
+	return testing, sig, !(testing && foreign)
 }
 
 func serverService(prefix string) partial {
@@ -61,7 +66,7 @@ func serverService(prefix string) partial {
 // gradeWebServer: a configuration test or version is read-only, a signal or
 // apachectl verb that starts, stops or reloads is Medium "service", and
 // anything else is Unknown.
-func gradeWebServer(name string, args []arg) partial {
+func (e *shellEnv) gradeWebServer(name string, args []arg) partial {
 	read := partial{cat: "read", risk: RiskReadOnly, prefix: name + " -t", why: name + " config test"}
 	if name != "nginx" && len(args) == 2 && args[1].ok {
 		switch args[1].text {
@@ -76,7 +81,7 @@ func gradeWebServer(name string, args []arg) partial {
 	if name != "nginx" {
 		test, flags, values, signal = "tSMvVlL", "h", "DfCceE", 'k'
 	}
-	testing, sig, ok := serverOpts(args, test, flags, values, signal)
+	testing, sig, ok := e.serverOpts(args, test, flags, values, signal)
 	switch {
 	case !ok:
 		return partial{cat: "unknown", risk: RiskUnknown, prefix: name, why: "unverified " + name + " arguments"}
@@ -91,13 +96,13 @@ func gradeWebServer(name string, args []arg) partial {
 
 // gradePHPFPM: -t, -v and -m are read-only, -i (phpinfo, which prints the
 // environment) is a sensitive read, and starting the daemon is a service.
-func gradePHPFPM(name string, args []arg) partial {
+func (e *shellEnv) gradePHPFPM(name string, args []arg) partial {
 	for _, a := range args[1:] {
 		if a.ok && a.text == "-i" {
 			return partial{cat: "sensitive-read", risk: RiskMedium, prefix: name + " -i", why: "phpinfo"}
 		}
 	}
-	testing, _, ok := serverOpts(args, "tvm", "h", "cypgd", 0)
+	testing, _, ok := e.serverOpts(args, "tvm", "h", "cypgd", 0)
 	switch {
 	case !ok:
 		return partial{cat: "unknown", risk: RiskUnknown, prefix: name, why: "unverified " + name + " arguments"}

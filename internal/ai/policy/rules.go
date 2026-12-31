@@ -538,7 +538,7 @@ func (e *shellEnv) core(name string, args []arg) partial {
 	case "awk", "gawk", "mawk", "nawk":
 		return e.gradeAwk(name, args)
 	case "nginx", "apachectl", "apache2ctl", "httpd":
-		return gradeWebServer(name, args)
+		return e.gradeWebServer(name, args)
 	case "atop":
 		return e.gradeAtop(args)
 	case "find":
@@ -570,7 +570,7 @@ func (e *shellEnv) core(name string, args []arg) partial {
 			return crit(name, "mkfs")
 		}
 		if strings.HasPrefix(name, "php-fpm") {
-			return gradePHPFPM(name, args)
+			return e.gradePHPFPM(name, args)
 		}
 		if g, ok := e.gradePkg(name, args); ok {
 			return g
@@ -861,7 +861,34 @@ func (e *shellEnv) gradeSed(args []arg) partial {
 			return sedUnk("sed -f")
 		case t == "-i" || t == "--in-place" || strings.HasPrefix(t, "--in-place=") || strings.HasPrefix(t, "-i"):
 			inPlace = true
-		case strings.HasPrefix(t, "-"):
+		case strings.HasPrefix(t, "--"):
+			if !sedLongFlag(t[2:]) {
+				return sedUnk("sed option")
+			}
+		case strings.HasPrefix(t, "-") && t != "-":
+			// Letters run together: -ni edits in place, and -ne takes a script.
+			for j := 1; j < len(t); j++ {
+				switch t[j] {
+				case 'n', 'E', 'r', 's', 'u', 'z', 'a':
+					continue
+				case 'i', 'I':
+					inPlace = true
+				case 'e':
+					script := t[j+1:]
+					if script == "" {
+						i++
+						if i >= len(args) || !args[i].ok {
+							return sedUnk("sed -e")
+						}
+						script = args[i].text
+					}
+					scripts = append(scripts, script)
+					sawScript = true
+				default:
+					return sedUnk("sed option")
+				}
+				break
+			}
 		default:
 			if !sawScript {
 				scripts = append(scripts, t)
@@ -875,8 +902,10 @@ func (e *shellEnv) gradeSed(args []arg) partial {
 	if len(scripts) == 0 {
 		g = better(g, sedUnk("sed"))
 	}
+	var reads []string
 	for _, sc := range scripts {
-		exec, outs, bad := scanSed(sc)
+		exec, outs, ins, bad := scanSed(sc)
+		reads = append(reads, ins...)
 		if bad || exec {
 			g = better(g, sedUnk("sed script"))
 			continue
@@ -901,7 +930,7 @@ func (e *shellEnv) gradeSed(args []arg) partial {
 		}
 	} else {
 		untrusted := false
-		for _, f := range files {
+		for _, f := range append(files, sedReads(reads)...) {
 			if f.ok && e.sensitive(f.text) {
 				g = better(g, e.sens(f.text))
 			} else if f.text != "-" && !e.trustedRead(f.text) {
@@ -924,6 +953,26 @@ func (e *shellEnv) gradeSed(args []arg) partial {
 	return g
 }
 
+// sedLongFlag is a long option of sed that only chooses how it reads. A
+// shortened name, which sed takes as well, is none.
+func sedLongFlag(name string) bool {
+	switch name {
+	case "quiet", "silent", "debug", "posix", "separate", "sandbox", "null-data", "zero-terminated",
+		"unbuffered", "regexp-extended", "follow-symlinks", "version", "help":
+		return true
+	}
+	return strings.HasPrefix(name, "line-length=")
+}
+
+// sedReads are the files a script's r and R commands print.
+func sedReads(names []string) []arg {
+	out := make([]arg, len(names))
+	for i, n := range names {
+		out[i] = arg{text: n, ok: true}
+	}
+	return out
+}
+
 func sedUnk(why string) partial {
 	u := unk(why)
 	u.prefix = "sed"
@@ -931,8 +980,8 @@ func sedUnk(why string) partial {
 }
 
 // scanSed walks one sed script. exec is the e command or the s///e flag.
-// files are w/W targets. bad means the script was not understood.
-func scanSed(s string) (exec bool, files []string, bad bool) {
+// files are w/W targets, reads are r/R sources. bad means the script was not understood.
+func scanSed(s string) (exec bool, files, reads []string, bad bool) {
 	i := 0
 	for i < len(s) {
 		i = sedSpace(s, i)
@@ -950,7 +999,7 @@ func scanSed(s string) (exec bool, files []string, bad bool) {
 		var ok bool
 		i, ok = skipSedAddr(s, i)
 		if !ok {
-			return false, nil, true
+			return false, nil, nil, true
 		}
 		i = sedSpace(s, i)
 		if i < len(s) && s[i] == '!' {
@@ -958,7 +1007,7 @@ func scanSed(s string) (exec bool, files []string, bad bool) {
 			i = sedSpace(s, i)
 		}
 		if i >= len(s) {
-			return false, nil, true
+			return false, nil, nil, true
 		}
 		cmd := s[i]
 		i++
@@ -977,21 +1026,28 @@ func scanSed(s string) (exec bool, files []string, bad bool) {
 			var ws []string
 			i, ex, ws, ok = sedSubst(s, i, cmd)
 			if !ok {
-				return false, nil, true
+				return false, nil, nil, true
 			}
 			if ex {
 				exec = true
 			}
 			files = append(files, ws...)
-		case 'a', 'c', 'i', 'r', 'R', ':', 'b', 't', 'T':
+		case 'a', 'c', 'i':
 			i = sedEOL(s, i)
+		case 'r', 'R':
+			start := i
+			i = sedEOL(s, i)
+			reads = append(reads, strings.TrimSpace(s[start:i]))
+		case ':', 'b', 't', 'T':
+			// GNU sed ends a label at a semicolon, and a command follows.
+			i = sedStop(s, i)
 		default:
 			if !strings.ContainsRune("dDnNpPhHgGxlqQz=", rune(cmd)) {
-				return false, nil, true
+				return false, nil, nil, true
 			}
 		}
 	}
-	return exec, files, false
+	return exec, files, reads, false
 }
 
 func sedSubst(s string, i int, cmd byte) (int, bool, []string, bool) {
@@ -1344,6 +1400,10 @@ func (e *shellEnv) gradeSystemctl(args []arg) partial {
 
 func (e *shellEnv) gradeService(args []arg) partial {
 	verb := ""
+	// A name with a slash is a script anywhere, not a service.
+	if len(args) > 1 && (!args[1].ok || strings.ContainsAny(args[1].text, "/\\")) {
+		return unk("service")
+	}
 	for _, a := range args[1:] {
 		if !a.ok {
 			continue
@@ -1358,6 +1418,10 @@ func (e *shellEnv) gradeService(args []arg) partial {
 		}
 	}
 	if verb == "status" {
+		// Any other word would be the action, and status its argument.
+		if len(args) != 3 || !args[2].ok || args[2].text != "status" {
+			return unk("service")
+		}
 		return partial{cat: "read", risk: RiskReadOnly, prefix: "service status", why: "service status"}
 	}
 	if verb == "" {
@@ -1685,11 +1749,25 @@ func (e *shellEnv) gradeKubectl(args []arg) partial {
 	switch verb {
 	case "get", "describe", "logs":
 		r := partial{cat: "read", risk: RiskReadOnly, prefix: "kubectl " + verb, why: "kubectl " + verb}
+		if verb != "logs" && kubeSecrets(rest[1:]) {
+			r = partial{cat: "sensitive-read", risk: RiskMedium, prefix: r.prefix, why: "cluster secrets", once: true}
+		}
 		return better(r, g)
 	default:
 		u := partial{cat: "unknown", risk: RiskUnknown, prefix: "kubectl " + verb, why: "unlisted command: kubectl " + verb}
 		return better(u, g)
 	}
+}
+
+// kubeSecrets reports whether kubectl get or describe may print the
+// cluster's secrets: they are named, or the arguments do not tell.
+func kubeSecrets(args []arg) bool {
+	for _, a := range args {
+		if !a.ok || strings.Contains(strings.ToLower(a.text), "secret") {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *shellEnv) gradeIP(args []arg) partial {
@@ -2021,6 +2099,13 @@ func (e *shellEnv) gradeSimple(name string, args []arg) (partial, bool) {
 		}
 		g.prefix = name
 		return g, true
+	}
+	if name == "test" || name == "[" {
+		for _, a := range args[1:] {
+			if hiddenCommand(a.text) {
+				return unk("command in a test"), true
+			}
+		}
 	}
 	if name == "cd" || name == "pushd" || name == "popd" || name == "test" || name == "[" {
 		return partial{cat: "read", risk: RiskReadOnly, prefix: name, why: name}, true
