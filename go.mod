@@ -10,7 +10,7 @@ require (
 	github.com/ebitengine/purego v0.11.1
 	github.com/egoist/mygo v0.11.1
 	github.com/mattn/go-runewidth v0.0.31
-	github.com/pkg/sftp v1.13.12
+	github.com/pkg/sftp v1.13.12 // not 1.13.13: its File.WriteTo ends without an error when the connection is lost
 	golang.org/x/crypto v0.58.0
 	golang.org/x/net v0.62.0
 	golang.org/x/sys v0.49.0
