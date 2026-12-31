@@ -40,6 +40,9 @@ func Tokens(c *ui.Context) theme.Tokens {
 // Tile is a rounded square of tint holding a white icon, like the macOS
 // sidebar's colored icons.
 func Tile(c *ui.Context, ic *icons.Icon, tint ui.Color, size float32) ui.Element {
+	if el, ok := accents.Load().tile(c, ic, tint, size); ok {
+		return el
+	}
 	return ui.Box(c).Size(size, size).Shrink(0).Radius(size * 0.28).Background(tint).Center().Children(func() {
 		ui.Icon(c, ic.SVG).Size(size*0.58, size*0.58).TextColor(ui.Hex("#FFFFFF"))
 	})
@@ -48,6 +51,9 @@ func Tile(c *ui.Context, ic *icons.Icon, tint ui.Color, size float32) ui.Element
 // SoftTile is a tile tinted lightly with the icon in the tint, for rows
 // that are not chosen.
 func SoftTile(c *ui.Context, ic *icons.Icon, tint ui.Color, size float32) ui.Element {
+	if OwnTiles() {
+		return ui.Box(c).Size(size, size).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) { softGlowTile(p, r, ic, tint) })
+	}
 	return ui.Box(c).Size(size, size).Shrink(0).Radius(size * 0.28).Background(tint.Alpha(0.15)).Center().Children(func() {
 		ui.Icon(c, ic.SVG).Size(size*0.58, size*0.58).TextColor(tint)
 	})
@@ -55,6 +61,9 @@ func SoftTile(c *ui.Context, ic *icons.Icon, tint ui.Color, size float32) ui.Ele
 
 // TintTile is a tile of a row: white on its color, lighter at the top.
 func TintTile(c *ui.Context, ic *icons.Icon, tint ui.Color, size float32) ui.Element {
+	if el, ok := accents.Load().tile(c, ic, tint, size); ok {
+		return el
+	}
 	return ui.Box(c).Size(size, size).Shrink(0).Radius(size * 0.26).
 		LinearGradient(ui.LinearGradient{From: Mix(tint, ui.Hex("#FFFFFF"), 0.22), To: tint, Angle: 180}).Center().Children(func() {
 		ui.Icon(c, ic.SVG).Size(size*0.62, size*0.62).TextColor(ui.Hex("#FFFFFF"))

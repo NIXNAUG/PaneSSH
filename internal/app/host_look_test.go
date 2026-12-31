@@ -9,7 +9,6 @@ import (
 	"panessh/internal/data/layout"
 	"panessh/internal/remote/session"
 	"panessh/internal/ui/icons"
-	"panessh/internal/ui/kit"
 	"panessh/internal/ui/theme"
 	"panessh/locales"
 )
@@ -158,8 +157,8 @@ func labelsOf(hosts []assets.Host) string {
 	return strings.Join(names, " ")
 }
 
-// TestHostAppearance sets a host's icon and color in the editor, and an
-// emoji instead; a host without either looks the same in every run.
+// TestHostAppearance sets a host's icon and color in the editor; one with
+// an emoji, which an earlier version let it have, keeps it; a host without either looks the same in every run.
 func TestHostAppearance(t *testing.T) {
 	a, tt := newTestApp(t)
 	m := locales.In("en")
@@ -187,18 +186,13 @@ func TestHostAppearance(t *testing.T) {
 		t.Error("tint is not the one chosen")
 	}
 
-	// An emoji instead, typed.
+	// An emoji, set in an earlier version.
+	got.Icon = "🚀"
+	if _, err := a.Store().Update(got); err != nil {
+		t.Fatal(err)
+	}
 	a.openEditor(&got)
 	tt.Frame()
-	tt.Advance(kit.FocusHoldFor) // the name field lets the keyboard go
-	tt.Frame()
-	mustClick(t, tt, "Emoji or text")
-	tt.Type("🚀")
-	tt.Frame()
-	tt.Frame()
-	if a.form.icon != "🚀" {
-		t.Fatalf("form icon %q", a.form.icon)
-	}
 	mustClick(t, tt, "Automatic color")
 	if !a.SaveForm(m) {
 		t.Fatalf("not saved: %q", a.form.err)

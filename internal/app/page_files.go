@@ -44,9 +44,13 @@ func (a *App) shellFilesPage(c *ui.Context, m locales.Messages, tok theme.Tokens
 			}
 			local := kit.ListRow(c, tok, "shell:localfiles", m.Local()+" "+m.ShellLocalHint())
 			local.Children(func() {
-				ui.Box(c).Size(38, 38).Shrink(0).Radius(10).Background(tok.Fill).Center().Children(func() {
-					ui.Icon(c, icons.LocalDisk.SVG).Size(20, 20).TextColor(tok.Accent)
-				})
+				if kit.OwnTiles() {
+					kit.Tile(c, icons.LocalDisk, tok.Accent, 38)
+				} else {
+					ui.Box(c).Size(38, 38).Shrink(0).Radius(10).Background(tok.Fill).Center().Children(func() {
+						ui.Icon(c, icons.LocalDisk.SVG).Size(20, 20).TextColor(tok.Accent)
+					})
+				}
 				kit.RowTexts(c, tok, m.Local(), m.ShellLocalHint(), nil)
 				ui.Icon(c, icons.OpenWith.SVG).Size(20, 20).Shrink(0).TextColor(tok.TextMuted)
 			})

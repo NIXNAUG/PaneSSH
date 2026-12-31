@@ -350,7 +350,7 @@ func (a *App) phoneTransfers(c *ui.Context, m locales.Messages, tok theme.Tokens
 			ui.Text(c, transferLabel(m, *now)).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine().Shrink(0)
 		})
 		if now.Total > 0 {
-			kit.ThinBar(c, float64(now.Bytes)/float64(now.Total), tok.Accent, 4).FillWidth()
+			kit.ThinBar(c, kit.Gauge{Share: float64(now.Bytes) / float64(now.Total), Color: tok.Accent}, 4).FillWidth()
 		}
 	})
 	if b.Clicked() {

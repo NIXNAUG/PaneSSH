@@ -1,50 +1,44 @@
 package main
 
-// Light flowing over violet: lavender, pink and peach drift across it, more
-// of them to the right, where no text is.
+// Colored light, moving at random: roam.go says where it is, and the
+// shaders only mix the colors that are there.
 
-var Phase float
-// Edge, in DIPs, leaves the light only along the outline, that wide, with
-// corners of Radius; 0 fills the rectangle.
-var Edge float
-var Radius float
+// Spots are the middles of the lights: blue, violet, pink, coral, orchid
+// and sky.
+var Spots [6]vec2
+// Bend is where the currents are that stir the lights.
+var Bend vec4
 
-func roundRect(p, half vec2, r float) float {
-	q := abs(p) - half + r
-	return length(max(q, 0)) + min(max(q.x, q.y), 0) - r
+// pull is how much of the color at p comes from the light at at.
+func pull(p, at vec2) float {
+	d := p - at
+	return exp(-dot(d, d)*7.0) + 0.004
 }
 
-func Fragment(dst vec4, pos vec2) vec4 {
-	size := rectSize()
+// stir moves p along the currents, large ones that carry smaller ones, as a
+// liquid is stirred: the lights in it are drawn into curls.
+func stir(p vec2) vec2 {
+	p += 0.20 * vec2(sin(p.y*4.1+Bend.x), sin(p.x*3.7+Bend.y))
+	p += 0.09 * vec2(sin(p.y*7.3+Bend.z+p.x*1.9), sin(p.x*6.7+Bend.w-p.y*2.3))
+	return p + 0.03*vec2(sin(p.y*12.1-Bend.y), sin(p.x*11.3-Bend.x))
+}
+
+// light is the color at pos in an area of size: a blend of all the lights,
+// by how near they are, with no line between them.
+func light(pos, size vec2) vec3 {
+	// From 0 to 1 across, and less down something flat, where the lights
+	// would be drawn out into stripes.
 	uv := pos / size
-	t := Phase
-	x := uv.x + 0.09*sin(uv.y*2.6+t*0.7) + 0.05*sin(uv.x*6.0-t*0.9)
-	y := uv.y + 0.18*sin(uv.x*4.0+t*0.5)
-
-	violet := vec3(0.47, 0.28, 0.90)
-	indigo := vec3(0.41, 0.31, 0.93)
-	lavender := vec3(0.71, 0.64, 0.98)
-	pink := vec3(0.95, 0.68, 0.87)
-	peach := vec3(0.93, 0.68, 0.56)
-
-	col := mix(violet, indigo, 0.5+0.5*sin(x*5.0-t*0.6))
-	room := smoothstep(0.35, 0.95, x)
-	if Edge > 0 {
-		room = 1
-	}
-	band := 0.5 + 0.5*sin(x*7.5+y*1.6-t*0.8)
-	col = mix(col, lavender, room*0.85*smoothstep(0.35, 1.0, band))
-	col = mix(col, pink, room*0.80*smoothstep(0.55, 1.0, 0.5+0.5*sin(x*6.2-y*1.9-t*0.55+1.7)))
-	col = mix(col, peach, room*0.65*smoothstep(0.72, 1.0, 0.5+0.5*sin(x*5.1+y*2.4-t*0.45+3.6)))
-	// A thin streak of light passes now and then.
-	s := fract(t*0.045) * 1.8 - 0.4
-	streak := exp(-pow((uv.x-0.25*uv.y-s)*9.0, 2.0))
-	col = mix(col, vec3(1), streak*0.22)
-
-	alpha := 1.0
-	if Edge > 0 {
-		d := -roundRect(pos-0.5*size, 0.5*size, Radius)
-		alpha = smoothstep(0.0, 0.6, d) * (1 - smoothstep(Edge-0.6, Edge+0.6, d))
-	}
-	return vec4(col*alpha, alpha)
+	uv.y = 0.5 + (uv.y-0.5)*clamp(size.y/size.x*1.6, 0.05, 1)
+	p := stir(uv)
+	a, b, c := pull(p, Spots[0]), pull(p, Spots[1]), pull(p, Spots[2])
+	d, e, f := pull(p, Spots[3]), pull(p, Spots[4]), pull(p, Spots[5])
+	sum := a*vec3(0.32, 0.52, 1.00) + b*vec3(0.54, 0.42, 1.00) + c*vec3(0.93, 0.39, 0.70)
+	sum += d*vec3(0.96, 0.44, 0.50) + e*vec3(0.80, 0.42, 0.96) + f*vec3(0.20, 0.57, 0.95)
+	col := sum / (a + b + c + d + e + f)
+	// Colors far apart blend to a gray, which looks dirty: the blend keeps
+	// its hue and gets back as much color as the lights have.
+	gray := vec3((col.r + col.g + col.b) / 3)
+	away := length(col - gray)
+	return clamp(gray+(col-gray)*clamp(0.42/max(away, 0.01), 1, 2.2), 0, 1)
 }

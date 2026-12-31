@@ -1,0 +1,38 @@
+// The light over a rectangle: follows flow.kage.
+
+// Edge, in DIPs, leaves the light only along the outline, that wide, with
+// corners of Radius; 0 fills the rectangle.
+var Edge float
+var Radius float
+// Strength is how much of what is under the light it covers.
+var Strength float
+// Pale is how much white is in the light, for one that brightens what is
+// under it, or below 0 how much black, for one that darkens it.
+var Pale float
+// Origin and Area, in DIPs, place the rectangle in a larger one the light
+// flows over as a whole.
+var Origin vec2
+var Area vec2
+
+func roundRect(p, half vec2, r float) float {
+	q := abs(p) - half + r
+	return length(max(q, 0)) + min(max(q.x, q.y), 0) - r
+}
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	size := rectSize()
+	col := light(pos+Origin, Area)
+	if Pale > 0 {
+		col = mix(col, vec3(1), Pale)
+	} else {
+		col *= 1 + Pale
+	}
+	alpha := Strength
+	if Edge > 0 {
+		d := -roundRect(pos-0.5*size, 0.5*size, Radius)
+		alpha *= smoothstep(0.0, 0.6, d) * (1 - smoothstep(Edge-0.6, Edge+0.6, d))
+	}
+	// Faint light has few steps between its colors: noise hides them.
+	n := fract(52.9829189*fract(dot(dst.xy, vec2(0.06711056, 0.00583715)))) - 0.5
+	return vec4(col*alpha+vec3(n/255*min(alpha*4, 1)), alpha)
+}

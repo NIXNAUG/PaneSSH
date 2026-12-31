@@ -1,0 +1,15 @@
+// The light in place of the color of text and icons: follows flow.kage.
+
+// Tone darkens the light below 0, for light backgrounds, and brightens it
+// above, for dark ones.
+var Tone float
+
+func ColorEffect(pos vec2, color vec4) vec4 {
+	col := light(pos, rectSize())
+	if Tone < 0 {
+		col *= 1 + Tone
+	} else {
+		col = mix(col, vec3(1), Tone)
+	}
+	return vec4(col, 1) * color.a
+}

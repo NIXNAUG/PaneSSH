@@ -347,9 +347,15 @@ func (g *settingsGroup) act(ic *icons.Icon, label string, danger, disabled bool)
 	}
 	b.Children(func() {
 		ui.Box(c).Size(tileSize, tileSize).Shrink(0).Center().Children(func() {
-			ui.Icon(c, ic.SVG).Size(20, 20).TextColor(col)
+			icon := ui.Icon(c, ic.SVG).Size(20, 20).TextColor(col)
+			if !danger {
+				kit.Ink(c, icon)
+			}
 		})
-		ui.Text(c, label).FontSize(theme.Body).TextColor(col).SingleLine()
+		text := ui.Text(c, label).FontSize(theme.Body).TextColor(col).SingleLine()
+		if !danger {
+			kit.Ink(c, text)
+		}
 	})
 	return b.Clicked() && !disabled
 }

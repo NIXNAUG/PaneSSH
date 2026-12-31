@@ -66,7 +66,7 @@ func meterRow(c *ui.Context, tok theme.Tokens, g gauge) {
 			ui.Text(c, g.label).FontSize(theme.Footnote).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 			ui.Text(c, g.text()).FontSize(theme.Footnote).FontWeight(600).TextColor(col).SingleLine()
 		})
-		kit.ThinBar(c, g.pct/100, col, 6).FillWidth()
+		kit.ThinBar(c, g.draw(tok, 0), 6).FillWidth()
 		if g.sub != "" {
 			ui.Text(c, g.sub).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()
 		}
@@ -278,6 +278,7 @@ func (a *App) netCard(c *ui.Context, m locales.Messages, tok theme.Tokens, rd se
 			panelNote(c, tok, m.NoData())
 			return
 		}
+		in, out := kit.RateColors(tok)
 		ui.Column(c).Gap(theme.Space(1)).FillWidth().Children(func() {
 			for _, n := range rd.NICs {
 				up, down := m.MetricsDash(), m.MetricsDash()
@@ -289,7 +290,7 @@ func (a *App) netCard(c *ui.Context, m locales.Messages, tok theme.Tokens, rd se
 						ic   *icons.Icon
 						col  ui.Color
 						text string
-					}{{icons.Sent, tok.Accent, up}, {icons.Received, tok.Success, down}} {
+					}{{icons.Sent, out, up}, {icons.Received, in, down}} {
 						ui.Row(c).Gap(2).Shrink(0).AlignItems(ui.Center).Children(func() {
 							ui.Icon(c, r.ic.SVG).Size(12, 12).TextColor(r.col)
 							ui.Text(c, r.text).FontSize(theme.Footnote).TextColor(r.col).SingleLine()

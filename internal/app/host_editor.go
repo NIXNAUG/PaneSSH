@@ -75,9 +75,8 @@ type hostForm struct {
 	newGroup            string
 	addingGroup         bool
 	// icon and color are the host's look as chosen (Host.Icon and
-	// Host.Color), "" for those picked from the address; emoji is the
-	// icon field's text
-	icon, color, emoji string
+	// Host.Color), "" for those picked from the address
+	icon, color string
 	// auth is the label chosen in the auth select (see authChoices),
 	// "" until the editor first shows
 	secret    credForm
@@ -216,9 +215,6 @@ func (a *App) openEditor(h *assets.Host) {
 		f.name, f.address, f.port = h.Name, h.Address, strconv.Itoa(h.Port)
 		f.user, f.group, f.favorite, f.cwdFollow = h.User, h.Group, h.Favorite, h.CwdFollow
 		f.icon, f.color = h.Icon, h.Color
-		if !strings.HasPrefix(h.Icon, assets.IconPrefix) {
-			f.emoji = h.Icon
-		}
 		f.metricsIdx = metricsIndex(h.Metrics)
 		f.exitCloseIdx = exitCloseIndex(h.ExitClose)
 		f.loadAntiIdle(*h)
@@ -580,7 +576,7 @@ func (a *App) editorView(c *ui.Context, m locales.Messages) {
 						kit.SideField(c, m.FieldPort(), func() { kit.TextInput(c.Key("f:port"), &f.port).Width(90) })
 						kit.SideField(c, m.FieldUser(), func() { kit.TextInput(c.Key("f:user"), &f.user).Placeholder("root") })
 						kit.SideField(c, m.FieldGroup(), func() { a.hostGroupField(c, m, f) })
-						kit.SideField(c, m.FieldAppearance(), func() { a.lookFields(c, m, tok, &f.icon, &f.emoji, &f.color, m.AutoIcon(), m.AutoColor()) })
+						kit.SideField(c, m.FieldAppearance(), func() { a.lookFields(c, m, hostTint(tok, f.look()), &f.icon, &f.color, m.AutoIcon(), m.AutoColor()) })
 
 						a.hostLoginFields(c, m, tok, f)
 

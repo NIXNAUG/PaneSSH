@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"panessh/internal/data/settings"
+	"panessh/internal/ui/kit"
 	"panessh/internal/ui/theme"
 	"panessh/locales"
 )
@@ -51,11 +52,11 @@ func TestSkins(t *testing.T) {
 // A theme's colors reach the interface as it is chosen, and leave with it.
 func TestSkinColors(t *testing.T) {
 	old := skins
-	t.Cleanup(func() { skins = old; theme.Recolor(nil) })
+	t.Cleanup(func() { skins = old; theme.Recolor(nil); kit.UseAccents(nil) })
 	red := ui.Hex("#C40D11")
 	skins = append(skins[:len(skins):len(skins)], skin{id: "red", name: locales.Messages.ThemeDefault,
 		colors: func(tok theme.Tokens) theme.Tokens { tok.Accent = red; return tok }})
-	plain := theme.LightTokens().Accent
+	plain := theme.Brand
 
 	a, _ := newTestApp(t)
 	for _, c := range []struct {

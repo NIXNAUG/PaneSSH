@@ -9005,26 +9005,6 @@ func (msgs Messages) FieldAppearance() string {
 	return Catalog.Format(msgs.locale, "fieldAppearance", nil)
 }
 
-// HostEmoji says "Emoji or text"
-// in the language the app shows.
-func HostEmoji() string { return In(i18n.Locale()).HostEmoji() }
-
-// HostEmoji says "Emoji or text"
-// in the language of msgs.
-func (msgs Messages) HostEmoji() string {
-	return Catalog.Format(msgs.locale, "hostEmoji", nil)
-}
-
-// EmojiPlaceholder says "🚀 or up to 4 characters"
-// in the language the app shows.
-func EmojiPlaceholder() string { return In(i18n.Locale()).EmojiPlaceholder() }
-
-// EmojiPlaceholder says "🚀 or up to 4 characters"
-// in the language of msgs.
-func (msgs Messages) EmojiPlaceholder() string {
-	return Catalog.Format(msgs.locale, "emojiPlaceholder", nil)
-}
-
 // AutoIcon says "Automatic icon"
 // in the language the app shows.
 func AutoIcon() string { return In(i18n.Locale()).AutoIcon() }

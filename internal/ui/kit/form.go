@@ -4,7 +4,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"panessh/internal/ui/icons"
@@ -129,7 +128,19 @@ func Combobox(c *ui.Context, selected *string, options []string) ui.Element {
 	return ui.Combobox(c, selected, options).Background(tok.Fill).Radius(theme.RadiusControl)
 }
 
-func Segmented(c *ui.Context, selected *int, disabled bool, labels ...string) ui.Element {
+// Choice is a segmented choice.
+type Choice struct {
+	ui.Element
+	dragged bool
+}
+
+// Changed reports a new choice, clicked or dragged to.
+func (s Choice) Changed() bool { return s.Element.Changed() || s.dragged }
+
+// Label names the choice.
+func (s Choice) Label(text string) Choice { return Choice{s.Element.Label(text), s.dragged} }
+
+func Segmented(c *ui.Context, selected *int, disabled bool, labels ...string) Choice {
 	return SegmentedWith(c, selected, disabled, labels, theme.Space(3), func(i int, col ui.Color) {
 		ui.Text(c, labels[i]).FontSize(theme.Footnote).FontWeight(500).TextColor(col).SingleLine()
 	})
@@ -138,25 +149,32 @@ func Segmented(c *ui.Context, selected *int, disabled bool, labels ...string) ui
 // SegmentedWith is the one look of a segmented choice: a capsule track
 // of the segments, the selected one raised on it. content draws segment i
 // in col; padX is a segment's horizontal padding.
-func SegmentedWith(c *ui.Context, selected *int, disabled bool, labels []string, padX float32, content func(i int, col ui.Color)) ui.Element {
+func SegmentedWith(c *ui.Context, selected *int, disabled bool, labels []string, padX float32, content func(i int, col ui.Color)) Choice {
 	tok := Tokens(c)
 	parts := ui.SegmentedBase(c, selected, len(labels))
 	parts.Track.Disabled(disabled)
+	dropped := -1 // where the mark was dragged to
 	Pointer(parts.Track).AlignItems(ui.Stretch).Padding(theme.Space(0.5)).Gap(theme.Space(0.5)).Radius(theme.Capsule).Background(tok.Fill).Children(func() {
+		mark := MarkOf(c, parts.Track)
+		paint, on := segmentMark(c, parts.Track, tok)
 		for i, label := range labels {
 			el := Pointer(parts.Segment(i)).Label(label).Padding(theme.Space(1), padX).Gap(theme.Space(1.5)).Radius(theme.Capsule).AlignItems(ui.Center)
-			col := tok.TextMuted
-			switch {
-			case i == *selected:
-				theme.Shadow(tok.Card).On(el.Background(tok.Inset))
-				col = tok.Text
-			case el.Hovered() && !el.IsDisabled():
+			col := Mix(tok.TextMuted, on, float64(mark.Over(el, i == *selected)))
+			if i == *selected {
+				if to, ok := mark.Show(el, i, paint); ok {
+					dropped = to
+				}
+			} else if el.Hovered() && !el.IsDisabled() {
 				el.Background(tok.Hover)
 			}
 			el.Children(func() { content(i, col) })
 		}
 	})
-	return parts.Track
+	changed := dropped >= 0 && dropped != *selected
+	if changed {
+		*selected = dropped
+	}
+	return Choice{parts.Track, changed}
 }
 
 func NumberDecimals(step float64) int {
@@ -288,7 +306,7 @@ func ValueSelect(c *ui.Context, selected *string, options []string) ui.Element {
 	case tr.Hovered():
 		tr.Background(tok.Hover)
 	}
-	tr.Children(func() {
+	Ink(c, tr).Children(func() {
 		ui.Text(c, *selected).FontSize(theme.Body).TextColor(tok.Accent).SingleLine().MaxWidth(300)
 		ui.Icon(c, icons.UpDown.SVG).Size(18, 18).TextColor(tok.Accent).Shrink(0)
 	})
@@ -326,21 +344,40 @@ func selectPopup(c *ui.Context, tok theme.Tokens, sel ui.SelectParts[string], cu
 func Switch(c *ui.Context, on *bool) ui.Element {
 	tok := Tokens(c)
 	sw := ui.SwitchBase(c, on).Size(switchW, switchH).Shrink(0).Radius(switchH / 2)
-	at := float32(0)
-	if *on {
-		at = 1
+	look := accents.Load()
+	wavy := look != nil && look.Knob != nil
+	const in = (switchH - knobH) / 2
+	wide := float32(knobW)
+	if wavy {
+		wide = knobH
 	}
-	pos := sw.Animate("knob", at, 160*time.Millisecond)
+	way := switchW - wide - 2*in // from off to on
+	lo, hi := float32(in), in+wide
+	if *on {
+		lo, hi = lo+way, hi+way
+	}
+	d := dropTo(sw, *on, lo, hi, dropAhead, dropBehind).within(in, switchW-in)
+	roll := ((d.lo+d.hi)/2 - in - wide/2) / way
+	pos := max(0, min(1, roll))
 	off := ui.Hex("#D9D9DE")
 	if tok.Dark {
 		off = ui.Hex("#48484C")
 	}
 	sw.Background(Mix(off, tok.Accent, float64(pos)))
+	fill := look.fill(c, sw)
 	sw.Draw(func(p *ui.Painter, r ui.Rect) {
-		in := (r.H - knobH) / 2
-		knob := ui.Rect{X: r.X + in + pos*(r.W-knobW-2*in), Y: r.Y + in, W: knobW, H: knobH}
-		p.Shadow(knob, knobH/2, 0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.22))
-		p.Fill(knob, ui.Hex("#FFFFFF"), knobH/2)
+		if fill != nil && pos > 0 {
+			fill(p, r, switchH/2, pos)
+		}
+		h := knobH * d.thin(wide)
+		knob := ui.Rect{X: r.X + d.lo, Y: r.Y + (r.H-h)/2, W: d.hi - d.lo, H: h}
+		white := ui.Hex("#FFFFFF")
+		if wavy {
+			look.Knob(p, knob, roll*math.Pi, white) // it rolls from one side to the other
+		} else {
+			p.Shadow(knob, h/2, 0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.22))
+			p.Fill(knob, white, h/2)
+		}
 	})
 	return Disable(sw, false)
 }

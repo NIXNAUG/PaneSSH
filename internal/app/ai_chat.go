@@ -238,7 +238,7 @@ func (a *App) chatBarLead(c *ui.Context, m locales.Messages, tok theme.Tokens, c
 			b := kit.Glass(ui.ButtonBase(c.Key("chat:history")).Label(m.AiChatHistory()).Tooltip(m.AiChatHistory()).Size(kit.BarButton, kit.BarButton).Shrink(0).
 				Radius(theme.Capsule).Center().Cursor(ui.CursorPointer), tok)
 			kit.HoverFill(b, tok)
-			return b.Children(func() { ui.Icon(c, icons.History.SVG).Size(22, 22).TextColor(tok.Accent) })
+			return b.Children(func() { kit.Ink(c, ui.Icon(c, icons.History.SVG).Size(22, 22).TextColor(tok.Accent)) })
 		})
 	}
 }
@@ -552,6 +552,9 @@ func (a *App) composerTools(c *ui.Context, cn *conn, tok theme.Tokens, m locales
 		b.Background(tok.AccentHover).Cursor(ui.CursorPointer)
 	default:
 		b.Background(tok.Accent).Cursor(ui.CursorPointer)
+	}
+	if !off {
+		kit.AccentFill(c, b, 17)
 	}
 	b.Children(func() { ui.Icon(c, icons.ArrowUp.SVG).Size(20, 20).TextColor(fg) })
 	if b.Clicked() && !off {

@@ -155,52 +155,51 @@ func colorNames(m locales.Messages) []string {
 	return []string{m.ColorGreen(), m.ColorOrange(), m.ColorTeal(), m.ColorPurple(), m.ColorIndigo(), m.ColorPink(), m.ColorRed(), m.ColorBlue()}
 }
 
-// lookFields are an appearance in a form: one of the app's icons or an
-// emoji, and a color, each back to the default with the pill autoIcon or
-// autoColor names (a host's are picked from its address).
-func (a *App) lookFields(c *ui.Context, m locales.Messages, tok theme.Tokens, icon, emoji, color *string, autoIcon, autoColor string) {
-	ui.Column(c).Gap(10).FillWidth().Children(func() {
-		ui.Row(c.Key("f:icons")).Wrap().Gap(2).FillWidth().Children(func() {
+// lookFields are an appearance in a form: one of the app's icons, and a
+// color, each back to the default with the pill autoIcon or autoColor names
+// (a host's are picked from its address). The icons are in tint, the color
+// as it is so far.
+func (a *App) lookFields(c *ui.Context, m locales.Messages, tint ui.Color, icon, color *string, autoIcon, autoColor string) {
+	const size = 34
+	// The pill is at the right, on a line of its own where the rest leaves
+	// no room for it.
+	auto := func(name string, value *string) {
+		ui.Row(c.Key("auto")).Grow(1).Justify(ui.End).Children(func() {
+			if kit.Pill(c, name, *value == "", false, false) {
+				*value = ""
+			}
+		})
+	}
+	ui.Column(c).Gap(14).Padding(4, 0).FillWidth().Children(func() {
+		ui.Row(c.Key("f:icons")).Wrap().Gap(10).AlignItems(ui.Center).FillWidth().Children(func() {
 			for _, hi := range icons.HostIcons {
 				on := *icon == assets.IconPrefix+hi.Key
-				if (kit.IconButton{Icon: hi.Icon, Label: iconName(m, hi.Key), Active: on, Toggle: true, Size: kit.Small}).Clicked(c, "f:icon:"+hi.Key) {
-					*icon, *emoji = assets.IconPrefix+hi.Key, ""
+				name := iconName(m, hi.Key)
+				b := ui.ButtonBase(c.Key("f:icon:"+hi.Key)).Label(name).Tooltip(name).Size(size, size).Shrink(0).Radius(size * 0.3).Cursor(ui.CursorPointer).Checked(on)
+				if b.Hovered() && !on {
+					b.Background(tint.Alpha(0.14))
 				}
-			}
-		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-			in := kit.TextInput(c.Key("f:emoji"), emoji).Placeholder(m.EmojiPlaceholder()).Label(m.HostEmoji()).Width(200).MinWidth(120)
-			if in.Changed() {
-				*icon = assets.IconText(*emoji)
-			}
-			ui.Spacer(c)
-			if kit.Pill(c, autoIcon, *icon == "", false, false) {
-				*icon, *emoji = "", ""
-			}
-		})
-		// The swatches stay on one line; the pill drops below them, still at
-		// the right, when a longer name does not fit beside them.
-		ui.Row(c.Key("f:colors")).Wrap().Gap(8).Justify(ui.End).AlignItems(ui.Center).FillWidth().Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-				names := colorNames(m)
-				for i, key := range theme.TintNames {
-					on := *color == key
-					sw := ui.ButtonBase(c.Key("f:color:"+key)).Label(names[i]).Tooltip(names[i]).Size(22, 22).Radius(theme.Capsule).
-						Background(tok.TintAt(i)).Cursor(ui.CursorPointer).Checked(on)
+				b.Children(func() {
 					if on {
-						sw.Border(2, tok.Text.Alpha(0.75))
-					} else if sw.Hovered() {
-						sw.Border(2, tok.Text.Alpha(0.25))
+						kit.Tile(c, hi.Icon, tint, size)
+					} else {
+						kit.SoftTile(c, hi.Icon, tint, size)
 					}
-					if sw.Clicked() {
-						*color = key
-					}
+				})
+				if b.Clicked() {
+					*icon = assets.IconPrefix + hi.Key
 				}
-			})
-			ui.Spacer(c)
-			if kit.Pill(c, autoColor, *color == "", false, false) {
-				*color = ""
 			}
+			auto(autoIcon, icon)
+		})
+		ui.Row(c.Key("f:colors")).Wrap().Gap(10).AlignItems(ui.Center).FillWidth().Children(func() {
+			names := colorNames(m)
+			for i, key := range theme.TintNames {
+				if kit.Swatch(c, "f:color:"+key, names[i], kit.Tokens(c).TintAt(i), 28, *color == key).Clicked() {
+					*color = key
+				}
+			}
+			auto(autoColor, color)
 		})
 	})
 }

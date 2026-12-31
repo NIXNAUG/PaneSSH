@@ -17,9 +17,18 @@ type skin struct {
 	// colors changes the colors of the interface, given those of the default
 	// theme, once for the light and once for the dark (Tokens.Dark).
 	colors func(theme.Tokens) theme.Tokens
-	// chosen fills b, the page chosen in the top bar, and returns the color
-	// of its label. still is set over a terminal, where nothing may move.
-	chosen func(c *ui.Context, b ui.Element, tok theme.Tokens, still bool) ui.Color
+	// accents draw the controls that are on or chosen, the main buttons, and
+	// the text and icons in the accent.
+	accents *kit.Accents
+	// backdrop draws on el, a part of a window behind its cards, over its
+	// fill: the top bar, or what is under it. It is left out where the user
+	// has a picture there. still is set beside a terminal, files or text
+	// being edited, where nothing may move by itself.
+	backdrop func(c *ui.Context, el ui.Element, tok theme.Tokens, still bool)
+	// chosen returns what paints the mark of the page chosen in nav, the
+	// pages of the top bar, and the color of its label. still is set over a
+	// terminal, where nothing may move by itself.
+	chosen func(c *ui.Context, nav ui.Element, tok theme.Tokens, still bool) (func(p *ui.Painter, r ui.Rect, radius float32), ui.Color)
 	// working draws over box, whose corners are rounded by radius, while the
 	// assistant works.
 	working func(c *ui.Context, box ui.Element, radius float32)
@@ -33,15 +42,51 @@ var skins = []skin{
 	{id: "default", name: locales.Messages.ThemeDefault},
 	{
 		id: "flow", name: locales.Messages.ThemeFlow,
-		chosen: func(c *ui.Context, b ui.Element, tok theme.Tokens, still bool) ui.Color {
-			kit.Flow(c, b, theme.Capsule, !still)
-			return tok.AccentText
+		colors: flowColors,
+		accents: &kit.Accents{
+			Fill: kit.FlowFill, Knob: kit.ScallopKnob, Tile: kit.GlowTile, Ink: kit.FlowInk, Gauge: kit.FlowGauge, Curve: kit.FlowCurve,
+			// Cool and warm, to tell the two curves apart.
+			Rates:  func(theme.Tokens) (in, out ui.Color) { return ui.Hex("#5279F7"), ui.Hex("#E85C93") },
+			Levels: func(tok theme.Tokens) (low, high ui.Color) { return tok.Accent, tok.Danger },
+		},
+		backdrop: func(c *ui.Context, el ui.Element, tok theme.Tokens, still bool) {
+			if tok.Dark {
+				kit.FlowUnder(c, el, 0.9, -0.76, still) // the top bar is lighter than the page
+			} else {
+				kit.FlowUnder(c, el, 0.9, 0.82, still) // brighter than the gray under it
+			}
+		},
+		chosen: func(c *ui.Context, nav ui.Element, tok theme.Tokens, still bool) (func(p *ui.Painter, r ui.Rect, radius float32), ui.Color) {
+			return kit.FlowMark(c, nav, !still), tok.AccentText
 		},
 		working: func(c *ui.Context, box ui.Element, radius float32) { kit.FlowEdge(c, box, radius, 2) },
 		greeting: func(c *ui.Context, card ui.Element, radius float32) ui.Element {
 			return kit.Flow(c, card, radius, true)
 		},
 	},
+}
+
+// flowColors has the violet of the light in place of the blue, for what is
+// too small to flow.
+func flowColors(tok theme.Tokens) theme.Tokens {
+	tok.Accent, tok.AccentHover, tok.AccentPressed = ui.Hex("#7A45F0"), ui.Hex("#8A5AF4"), ui.Hex("#6533D6")
+	if tok.Dark {
+		tok.Accent, tok.AccentHover, tok.AccentPressed = ui.Hex("#9068FF"), ui.Hex("#A07DFF"), ui.Hex("#7A4DF0")
+	}
+	tok.Selection, tok.Focus = tok.Accent.Alpha(0.25), tok.Accent.Alpha(0.5)
+	if tok.Dark {
+		tok.Selection, tok.Focus = tok.Accent.Alpha(0.4), tok.Accent.Alpha(0.6)
+	}
+	// A gray over the light would look dirty.
+	tok.Fill, tok.Hover, tok.Press = tok.Accent.Alpha(0.09), tok.Accent.Alpha(0.08), tok.Accent.Alpha(0.15)
+	if tok.Dark {
+		tok.Fill, tok.Hover, tok.Press = tok.Accent.Alpha(0.18), tok.Accent.Alpha(0.14), tok.Accent.Alpha(0.24)
+	}
+	tok.Tile = tok.Accent.Alpha(0.055)
+	if tok.Dark {
+		tok.Tile = tok.Accent.Alpha(0.11)
+	}
+	return tok
 }
 
 // firstSkin is the theme of a user who has not chosen one.
@@ -64,8 +109,27 @@ func skinOf(s settings.Settings) skin {
 
 func (a *App) skin() skin { return skinOf(a.settings) }
 
-// useSkin gives the interface the colors of the theme chosen.
-func (a *App) useSkin() { theme.Recolor(a.skin().colors) }
+// useSkin gives the interface the colors and the controls of the theme
+// chosen.
+func (a *App) useSkin() {
+	theme.Recolor(a.skin().colors)
+	kit.UseAccents(a.skin().accents)
+}
+
+// skinBackdrop draws the theme's backdrop on el, a part of the window.
+func (a *App) skinBackdrop(c *ui.Context, el ui.Element, tok theme.Tokens) {
+	content := a.winState.shellView == shellViewContent && !a.inSettings() && !a.shellFormOpen()
+	if draw := a.skin().backdrop; draw != nil && !a.hasBackground() {
+		draw(c, el, tok, content)
+	}
+}
+
+// editorBackdrop is skinBackdrop in an editor window.
+func (a *App) editorBackdrop(c *ui.Context, el ui.Element, tok theme.Tokens) {
+	if draw := a.skin().backdrop; draw != nil && !a.hasBackground() {
+		draw(c, el, tok, true)
+	}
+}
 
 // skinRow chooses the theme.
 func (g *settingsGroup) skinRow(key string, m locales.Messages, s *settings.Settings, changed *bool) {

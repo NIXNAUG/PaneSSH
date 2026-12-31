@@ -112,7 +112,10 @@ func (b IconButton) Show(c *ui.Context, key string) ui.Element {
 		ic = b.On
 	}
 	el.Children(func() {
-		ui.Icon(c, ic.SVG).Width(size).Height(size).TextColor(fg)
+		icon := ui.Icon(c, ic.SVG).Width(size).Height(size).TextColor(fg)
+		if fg == th.Accent && !b.Disabled {
+			Ink(c, icon)
+		}
 		if b.Badge != "" {
 			bg := th.Accent
 			if b.BadgeDanger {
@@ -181,7 +184,12 @@ func RoundButton(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, la
 	if accent {
 		fg = tok.Accent
 	}
-	b.Children(func() { ui.Icon(c, ic.SVG).Size(22, 22).TextColor(fg) })
+	b.Children(func() {
+		icon := ui.Icon(c, ic.SVG).Size(22, 22).TextColor(fg)
+		if accent {
+			Ink(c, icon)
+		}
+	})
 	return b.Clicked()
 }
 
@@ -190,7 +198,9 @@ func TextButton(c *ui.Context, tok theme.Tokens, key, label string) bool {
 	b := Glass(ui.ButtonBase(c.Key(key)).Label(label).Height(BarButton).Padding(0, theme.Space(4)).Shrink(0).
 		Radius(theme.Capsule).Center().Cursor(ui.CursorPointer), tok)
 	HoverFill(b, tok)
-	b.Children(func() { ui.Text(c, label).FontSize(theme.Body).FontWeight(600).TextColor(tok.Accent).SingleLine() })
+	b.Children(func() {
+		Ink(c, ui.Text(c, label).FontSize(theme.Body).FontWeight(600).TextColor(tok.Accent).SingleLine())
+	})
 	return b.Clicked()
 }
 
@@ -234,6 +244,7 @@ func labelButton(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, la
 		default:
 			b.Background(tok.Accent)
 		}
+		AccentFill(c, b, theme.Capsule)
 	case b.Pressed():
 		b.Background(tok.Accent.Alpha(0.28))
 	case b.Hovered():
@@ -245,10 +256,16 @@ func labelButton(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, la
 		b.Tooltip(name)
 	}
 	b.Children(func() {
-		ui.Icon(c, ic.SVG).Size(icon, icon).Shrink(0).TextColor(fg)
-		if label != "" {
-			ui.Text(c, label).FontSize(text).FontWeight(600).TextColor(fg).SingleLine()
+		in := ui.Row(c.Key("in")).AlignItems(ui.Center).Gap(theme.Space(1.5))
+		if !primary {
+			Ink(c, in)
 		}
+		in.Children(func() {
+			ui.Icon(c, ic.SVG).Size(icon, icon).Shrink(0).TextColor(fg)
+			if label != "" {
+				ui.Text(c, label).FontSize(text).FontWeight(600).TextColor(fg).SingleLine()
+			}
+		})
 	})
 	if label == "" {
 		b.Width(height).Padding(0).Center()
@@ -292,6 +309,7 @@ func PillButton(c *ui.Context, label string, primary, danger, disabled bool) (ui
 		default:
 			b.Background(tok.Accent)
 		}
+		AccentFill(c, b, theme.Capsule)
 	default:
 		if danger {
 			fg = tok.Danger

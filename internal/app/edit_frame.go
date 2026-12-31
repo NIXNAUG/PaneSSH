@@ -44,7 +44,9 @@ func (a *App) editorFrame(c *ui.Context, cn *conn, ed *editState, tok theme.Toke
 	ew := cn.ed
 	ui.Column(c.Key("editorwin")).Fill().TextColor(tok.Text).Children(func() {
 		a.editorBar(c, cn, ed, tok, m)
-		ui.Box(c.Key("edbody")).Grow(1).Shrink(1).FillWidth().MinHeight(0).Padding(paneGap / 2).Background(a.contentFill(tok.Canvas, canvasAlpha)).Children(func() {
+		under := ui.Box(c.Key("edbody")).Grow(1).Shrink(1).FillWidth().MinHeight(0).Padding(paneGap / 2).Background(a.contentFill(tok.Canvas, canvasAlpha))
+		a.editorBackdrop(c, under, tok)
+		under.Children(func() {
 			files := func() { a.editorCard(c, "edpane", tok, func() { a.editorPane(c, cn, ed, tok, m) }) }
 			if a.settings.EditorTreeHidden {
 				files()
@@ -82,8 +84,10 @@ func (a *App) toggleFolders() {
 func (a *App) editorBar(c *ui.Context, cn *conn, ed *editState, tok theme.Tokens, m locales.Messages) {
 	ew, bar := cn.ed, c.TitleBar()
 	width, _ := c.Size()
-	ui.Row(c.Key("edbar")).Height(max(bandHeight(c), shellBarHeight)).Shrink(0).FillWidth().Background(a.chromeFill(tok.Canvas)).AlignItems(ui.Center).
-		DragWindow().KeepFocus().Padding(0, toolbarTrail(bar), 0, bar.Left+theme.Space(4)).Gap(theme.Space(2)).Children(func() {
+	row := ui.Row(c.Key("edbar")).Height(max(bandHeight(c), shellBarHeight)).Shrink(0).FillWidth().Background(a.chromeFill(tok.Canvas)).AlignItems(ui.Center).
+		DragWindow().KeepFocus().Padding(0, toolbarTrail(bar), 0, bar.Left+theme.Space(4)).Gap(theme.Space(2))
+	a.editorBackdrop(c, row, tok)
+	row.Children(func() {
 		if kit.RoundButton(c, tok, "folders", icons.Folder, m.EditorShowFolders(), !a.settings.EditorTreeHidden) {
 			a.toggleFolders()
 		}

@@ -146,7 +146,7 @@ func formFold(c *ui.Context, tok theme.Tokens, key, title string, open *bool) bo
 		b.Background(tok.Hover)
 	}
 	b.Children(func() {
-		ui.Text(c, title).FontSize(theme.Body).FontWeight(500).TextColor(tok.Accent).SingleLine()
+		kit.Ink(c, ui.Text(c, title).FontSize(theme.Body).FontWeight(500).TextColor(tok.Accent).SingleLine())
 		ic := icons.Submenu
 		if *open {
 			ic = icons.Collapse
@@ -297,12 +297,13 @@ func (a *App) formAdvanced(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 		kit.RowLine(c, tok, "look", 18)
 		ui.Column(c.Key("form:look")).FillWidth().Padding(theme.Space(3), theme.Space(4), theme.Space(3), theme.Space(4.5)).Gap(theme.Space(2)).Children(func() {
 			ui.Text(c, m.FieldAppearance()).FontSize(theme.Body).SingleLine()
-			a.lookFields(c, m, tok, &f.icon, &f.emoji, &f.color, m.AutoIcon(), m.AutoColor())
+			a.lookFields(c, m, hostTint(tok, f.look()), &f.icon, &f.color, m.AutoIcon(), m.AutoColor())
 		})
 		kit.RowLine(c, tok, "all", 18)
 		b := kit.ListRow(c, tok, "form:all", m.ShellAllOptions()).MinHeight(52)
 		b.Children(func() {
-			ui.Text(c, m.ShellAllOptions()).FontSize(theme.Body).TextColor(tok.Accent).SingleLine().Grow(1)
+			kit.Ink(c, ui.Text(c, m.ShellAllOptions()).FontSize(theme.Body).TextColor(tok.Accent).SingleLine())
+			ui.Spacer(c)
 			kit.Chevron(c, tok)
 		})
 		if b.Clicked() {

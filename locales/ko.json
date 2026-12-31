@@ -887,8 +887,6 @@
   "moveToGroup": "그룹으로 이동",
   "noGroup": "그룹 없음",
   "fieldAppearance": "외관",
-  "hostEmoji": "이모지 또는 텍스트",
-  "emojiPlaceholder": "🚀 또는 최대 4자",
   "autoIcon": "자동 아이콘",
   "autoColor": "자동 색상",
   "iconServer": "서버",

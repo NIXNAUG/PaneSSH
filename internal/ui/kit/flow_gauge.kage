@@ -1,0 +1,56 @@
+// The light as a gauge, a ring or a bar: follows flow.kage.
+
+// Share is how much of the gauge is filled, from 0 to 1.
+var Share float
+// Width, in DIPs, is that of a ring's line; 0 draws a bar.
+var Width float
+// Heat is how red the light is, from 0 to 1.
+var Heat float
+// Pale is how much white is in the light.
+var Pale float
+
+const turn = 6.28318530718
+
+// over is how much of a pixel a shape covers, d away from its edge.
+func over(d float) float {
+	return clamp(0.5-d*1.5, 0, 1)
+}
+
+// bar is how far p is from a bar with round ends, w long from the left.
+func bar(p, size vec2, w float) float {
+	r := size.y / 2
+	return length(p-vec2(clamp(p.x, r, max(w-r, r)), r)) - r
+}
+
+// arc is how far p, from the middle, is from a line with round ends along
+// share of a circle, clockwise from the top.
+func arc(p vec2, r, share float) float {
+	at := atan2(p.x, -p.y)
+	if at < 0 {
+		at += turn
+	}
+	if at <= share*turn {
+		return abs(length(p)-r) - Width/2
+	}
+	end := share * turn
+	return min(length(p-vec2(0, -r)), length(p-r*vec2(sin(end), -cos(end)))) - Width/2
+}
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	size := rectSize()
+	col := light(pos, size)
+	red := mix(vec3(0.95, 0.20, 0.40), vec3(1.00, 0.42, 0.30), smoothstep(0.3, 0.95, col.r))
+	col = mix(mix(col, red, Heat), vec3(1), Pale)
+	all, full := 0.0, 0.0
+	if Width > 0 {
+		p, r := pos-size/2, (min(size.x, size.y)-Width)/2
+		all, full = over(abs(length(p)-r)-Width/2), over(arc(p, r, Share))
+	} else {
+		all, full = over(bar(pos, size, size.x)), over(bar(pos, size, max(size.x*Share, size.y)))
+	}
+	if Share <= 0 {
+		full = 0
+	}
+	alpha := max(all*0.2, full)
+	return vec4(col*alpha, alpha)
+}

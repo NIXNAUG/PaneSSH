@@ -315,15 +315,7 @@ func (a *App) highlightView(c *ui.Context, m locales.Messages) {
 				ui.Row(c.Key("hl:f:colors")).Wrap().Gap(6).AlignItems(ui.Center).FillWidth().Children(func() {
 					for _, i := range hlColors {
 						name := hlColorName(m, i)
-						on := r.Color == i
-						sw := ui.ButtonBase(c.Key("hl:f:color:"+strconv.Itoa(int(i)))).Label(name).Tooltip(name).Size(22, 22).Radius(theme.Capsule).
-							Background(pal.ANSI[i]).Cursor(ui.CursorPointer).Checked(on)
-						if on {
-							sw.Border(2, tok.Text.Alpha(0.75))
-						} else if sw.Hovered() {
-							sw.Border(2, tok.Text.Alpha(0.25))
-						}
-						if sw.Clicked() {
+						if kit.Swatch(c, "hl:f:color:"+strconv.Itoa(int(i)), name, pal.ANSI[i], 28, r.Color == i).Clicked() {
 							r.Color = i
 						}
 					}

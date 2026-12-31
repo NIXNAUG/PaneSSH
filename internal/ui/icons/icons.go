@@ -14,6 +14,7 @@ package icons
 
 import (
 	"embed"
+	"sync"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -25,6 +26,9 @@ var files embed.FS
 type Icon struct {
 	Name string // the Remix Icon name, as "folder-3-line"
 	SVG  *ui.SVG
+
+	solidOnce      sync.Once
+	shape, details *ui.SVG
 }
 
 var all = map[string]*Icon{}

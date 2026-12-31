@@ -887,8 +887,6 @@
   "moveToGroup": "移動到群組",
   "noGroup": "不群組",
   "fieldAppearance": "外觀",
-  "hostEmoji": "Emoji 或文字",
-  "emojiPlaceholder": "🚀 或最多 4 個字元",
   "autoIcon": "自動圖示",
   "autoColor": "自動顏色",
   "iconServer": "伺服器",

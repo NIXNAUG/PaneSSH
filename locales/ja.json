@@ -887,8 +887,6 @@
   "moveToGroup": "グループに移動",
   "noGroup": "グループなし",
   "fieldAppearance": "外観",
-  "hostEmoji": "絵文字またはテキスト",
-  "emojiPlaceholder": "🚀または4文字まで",
   "autoIcon": "アイコンを自動設定",
   "autoColor": "色を自動設定",
   "iconServer": "サーバー",

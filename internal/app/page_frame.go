@@ -170,8 +170,10 @@ func (a *App) shellFrame(c *ui.Context, m locales.Messages, tok theme.Tokens, cl
 		if a.showSecretsStatus() {
 			a.secretsBanner(c, m, tok)
 		}
-		ui.Column(c.Key("shellmain")).Grow(1).Shrink(1).MinWidth(0).MinHeight(0).FillWidth().
-			Background(a.contentFill(tok.Canvas, canvasAlpha)).Children(func() {
+		main := ui.Column(c.Key("shellmain")).Grow(1).Shrink(1).MinWidth(0).MinHeight(0).FillWidth().
+			Background(a.contentFill(tok.Canvas, canvasAlpha))
+		a.skinBackdrop(c, main, tok)
+		main.Children(func() {
 			switch {
 			case a.shellFormOpen():
 				a.shellHostForm(c, m, tok)
@@ -242,6 +244,7 @@ func (a *App) shellTitleBar(c *ui.Context, m locales.Messages, tok theme.Tokens,
 	if a.hasBackground() || !clear {
 		row.Background(a.chromeFill(tok.Canvas))
 	}
+	a.skinBackdrop(c, row, tok)
 	row.Children(func() {
 		// The two sides share the room left evenly, which keeps the pages in
 		// the middle while there is some.
@@ -387,18 +390,22 @@ func (a *App) shellBarTrail(c *ui.Context, m locales.Messages, tok theme.Tokens,
 func (a *App) shellNav(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	w := a.winState
 	labels := []string{m.ShellMetrics(), m.Terminal(), m.Sftp(), m.ShellMore()}
-	kit.Glass(ui.Row(c.Key("shellnav")).Shrink(0).Height(40).Padding(3).AlignItems(ui.Stretch).Radius(theme.Capsule), tok).Children(func() {
+	nav := kit.Glass(ui.Row(c.Key("shellnav")).Shrink(0).Height(40).Padding(3).AlignItems(ui.Stretch).Radius(theme.Capsule), tok)
+	nav.Children(func() {
+		mark := kit.MarkOf(c, nav)
+		next, dragged := -1, false // the page to go to, and whether the mark was dragged there
+		paint, on := func(p *ui.Painter, r ui.Rect, radius float32) { p.Fill(r, kit.NavChosen(tok), radius) }, tok.Accent
+		if chosen := a.skin().chosen; chosen != nil {
+			paint, on = chosen(c, nav, tok, w.shellView != shellViewPage || a.inSettings())
+		}
 		for i, label := range labels {
 			b := ui.ButtonBase(c.Key("shelltab:"+strconv.Itoa(i))).Label(label).Padding(0, theme.Space(4)).
 				Radius(theme.Capsule).AlignItems(ui.Center).Shrink(0).Cursor(ui.CursorPointer)
-			fg := tok.Text
+			fg := kit.Mix(tok.Text, on, float64(mark.Over(b, i == w.shellTab)))
 			switch {
 			case i == w.shellTab:
-				b.Background(kit.NavChosen(tok))
-				fg = tok.Accent
-				if chosen := a.skin().chosen; chosen != nil {
-					b.Background(ui.Transparent)
-					fg = chosen(c, b, tok, w.shellView != shellViewPage || a.inSettings())
+				if to, ok := mark.Show(b, i, paint); ok {
+					next, dragged = to, true
 				}
 			case b.Pressed():
 				b.Background(tok.Press)
@@ -408,13 +415,16 @@ func (a *App) shellNav(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 			b.Children(func() {
 				ui.Text(c, label).FontSize(theme.Body).FontWeight(600).TextColor(fg).SingleLine()
 			})
-			if b.Clicked() {
-				if a.shellFormOpen() {
-					a.editing = false
-				}
-				a.shellNavGo(i)
-				c.Invalidate()
+			if b.Clicked() && next < 0 {
+				next = i
 			}
+		}
+		if next >= 0 && (next != w.shellTab || !dragged) {
+			if a.shellFormOpen() {
+				a.editing = false
+			}
+			a.shellNavGo(next)
+			c.Invalidate()
 		}
 	})
 }

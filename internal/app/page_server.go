@@ -136,15 +136,14 @@ func (a *App) serverGauges(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 	rd := v.rd
 	type cell struct {
 		key, label, value, sub string
-		share                  float64
-		col                    ui.Color
+		level                  gauge
 	}
 	cells := []cell{}
-	add := func(key, label, value, sub string, pct float64, ok bool, col ui.Color) {
-		if !ok {
-			value, sub, pct = "—", "", 0
+	add := func(key, label, value, sub string, level gauge) {
+		if !level.ok {
+			value, sub = "—", ""
 		}
-		cells = append(cells, cell{key, label, value, sub, pct / 100, col})
+		cells = append(cells, cell{key, label, value, sub, level})
 	}
 	cpuSub := ""
 	if rd.CPUCount > 0 {
@@ -153,8 +152,8 @@ func (a *App) serverGauges(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 	if rd.TempOK {
 		cpuSub = strings.TrimPrefix(cpuSub+" · ", " · ") + a.fmtTemp(rd.Temp, 0)
 	}
-	add("cpu", "CPU", fmtPct(rd.CPU), cpuSub, rd.CPU, rd.CPUOK, kit.GaugeColor(tok, rd.CPU, rd.CPUOK))
-	add("mem", m.MemorySection(), fmtPct(rd.MemPct), a.fmtBytes(float64(rd.MemUsedKB)*1024)+" / "+a.fmtBytes(float64(rd.MemTotalKB)*1024), rd.MemPct, rd.MemOK, kit.GaugeColor(tok, rd.MemPct, rd.MemOK))
+	add("cpu", "CPU", fmtPct(rd.CPU), cpuSub, gauge{pct: rd.CPU, ok: rd.CPUOK})
+	add("mem", m.MemorySection(), fmtPct(rd.MemPct), a.fmtBytes(float64(rd.MemUsedKB)*1024)+" / "+a.fmtBytes(float64(rd.MemTotalKB)*1024), gauge{pct: rd.MemPct, ok: rd.MemOK})
 	for i, g := range rd.GPUs[:min(len(rd.GPUs), 4)] {
 		name, vram := "GPU", m.ShellVRAM()
 		if len(rd.GPUs) > 1 {
@@ -165,7 +164,7 @@ func (a *App) serverGauges(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 			sub = a.fmtTemp(float64(g.Temp), 0)
 		}
 		// A busy GPU is what a training wants: no warning color for its load.
-		add(fmt.Sprintf("gpu%d", i), name, fmtPct(float64(g.Util)), sub, float64(g.Util), g.UtilOK, tok.Success)
+		add(fmt.Sprintf("gpu%d", i), name, fmtPct(float64(g.Util)), sub, gauge{pct: float64(g.Util), ok: g.UtilOK, calm: true})
 		mem, pct := gpuMem(g)
 		switch {
 		case g.Shared && mem == "":
@@ -173,11 +172,11 @@ func (a *App) serverGauges(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 		case g.Shared:
 			mem += " · " + m.VramShared()
 		}
-		add(fmt.Sprintf("vram%d", i), vram, fmtPct(pct), mem, pct, g.MemOK, kit.GaugeColor(tok, pct, g.MemOK))
+		add(fmt.Sprintf("vram%d", i), vram, fmtPct(pct), mem, gauge{pct: pct, ok: g.MemOK})
 		cells[len(cells)-1].sub = mem
 	}
 	if d, ok := diskOf(rd); ok {
-		add("disk", m.DisksSection(), fmtPct(d.Pct), a.fmtBytes(float64(d.UsedKB)*1024)+" / "+a.fmtBytes(float64(d.TotalKB)*1024), d.Pct, true, kit.GaugeColor(tok, d.Pct, true))
+		add("disk", m.DisksSection(), fmtPct(d.Pct), a.fmtBytes(float64(d.UsedKB)*1024)+" / "+a.fmtBytes(float64(d.TotalKB)*1024), gauge{pct: d.Pct, ok: true})
 	}
 	least := float32(170)
 	if a.p.Phone && !phoneWide(c) {
@@ -191,7 +190,7 @@ func (a *App) serverGauges(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 					ui.Text(c, g.label).FontSize(theme.Body).FontWeight(600).TextColor(tok.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					ui.Text(c, g.value).FontSize(theme.Title1).FontWeight(700).SingleLine()
 				})
-				kit.ThinBar(c, g.share, g.col, 8).FillWidth()
+				kit.ThinBar(c, g.level.draw(tok, 0), 8).FillWidth()
 				sub := g.sub
 				if sub == "" {
 					sub = " "
@@ -390,7 +389,7 @@ func runLine(c *ui.Context, m locales.Messages, tok theme.Tokens, run runprogres
 				ui.Text(c, m.ShellTimeLeft(run.Left)).FontSize(theme.Footnote).TextColor(tok.TextMuted).SingleLine()
 			}
 		})
-		kit.ThinBar(c, run.Done(), tok.Success, 6).FillWidth()
+		kit.ThinBar(c, kit.Gauge{Share: run.Done(), Color: tok.Success}, 6).FillWidth()
 	})
 }
 

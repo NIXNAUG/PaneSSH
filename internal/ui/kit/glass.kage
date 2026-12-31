@@ -1,0 +1,46 @@
+package main
+
+// A drop of clear glass over what is drawn already: it magnifies it a
+// little, bends it along its edge, and shines there.
+
+// Lift, from 0 to 1, is how much of the glass there is.
+var Lift float
+// Milk is how much white is in it.
+var Milk float
+
+func roundRect(p, half vec2, r float) float {
+	q := abs(p) - half + r
+	return length(max(q, 0)) + min(max(q.x, q.y), 0) - r
+}
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	size := rectSize()
+	half := 0.5 * size
+	r := min(half.x, half.y)
+	p := pos - half
+	depth := -roundRect(p, half, r)
+	// The way out of the drop: from the line along its middle.
+	out := p - vec2(clamp(p.x, r-half.x, half.x-r), clamp(p.y, r-half.y, half.y-r))
+	out /= max(length(out), 0.001)
+
+	// A flat drop with a round edge: the steeper the glass, the further in
+	// it shows from.
+	steep := clamp(1-depth/(0.6*r), 0, 0.995)
+	bend := steep * steep * steep / sqrt(1-steep*steep)
+	pull := out * min(bend, 2) * r * 0.26 * Lift
+	at := half + p/(1+0.10*Lift)
+	// Glass spreads the colors apart where it bends them.
+	col := vec3(backdropSample(at-pull*0.86).r, backdropSample(at-pull).g, backdropSample(at-pull*1.14).b)
+	col = mix(col, vec3(1), Milk)
+
+	// The light comes from the top left: its glint is there and, through
+	// the glass, across from it; between them the edge is in shade.
+	facing := dot(out, vec2(-0.5, -0.866))
+	glint := facing * facing * facing * facing
+	edge := 1 - smoothstep(0.5, 1.8, depth)
+	col *= 1 - 0.16*(1-smoothstep(0.0, 0.35*r, depth))*(1-glint)
+	col += edge * (0.22 + 0.78*glint)
+	col += 0.16 * max(facing, 0) * (1 - smoothstep(0.0, 0.5*r, depth))
+	alpha := smoothstep(0.0, 1.0, depth) * Lift
+	return vec4(clamp(col, 0, 1)*alpha, alpha)
+}

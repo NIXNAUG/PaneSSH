@@ -103,8 +103,8 @@ type groupForm struct {
 	// is the group's own name, without it
 	parent, name string
 	// icon and color are the group's look (assets.GroupLook), "" for the
-	// folder; emoji is the text typed for its icon
-	icon, color, emoji string
+	// folder
+	icon, color string
 	// host is moved into the new group once it is made, when the sheet
 	// was opened from its menu
 	host string
@@ -116,9 +116,6 @@ func (a *App) openGroupForm(old, host string) {
 	if old != "" {
 		look := a.store.GroupLook(old)
 		f.icon, f.color = look.Icon, look.Color
-		if !strings.HasPrefix(look.Icon, assets.IconPrefix) {
-			f.emoji = look.Icon
-		}
 	}
 	a.group, a.grouping = f, true
 }
@@ -206,7 +203,11 @@ func (a *App) groupView(c *ui.Context, m locales.Messages) {
 						}
 					})
 					ui.Field(c, m.FieldAppearance(), func() {
-						a.lookFields(c, m, tok, &f.icon, &f.emoji, &f.color, m.GroupFolderIcon(), m.GroupDefaultColor())
+						tint, ok := tok.TintNamed(f.color)
+						if !ok {
+							tint = tok.TextMuted
+						}
+						a.lookFields(c, m, tint, &f.icon, &f.color, m.GroupFolderIcon(), m.GroupDefaultColor())
 					})
 				})
 				if f.err != "" {
