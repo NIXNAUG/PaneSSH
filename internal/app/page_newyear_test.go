@@ -27,6 +27,20 @@ func TestNewYearGreeting(t *testing.T) {
 	if _, ok := tt.Find(title); !ok {
 		t.Fatal("no greeting")
 	}
+	off := a.Settings()
+	off.Skin = "default"
+	if err := a.ApplySettings(off); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find(title); ok {
+		t.Fatal("greets in a theme without a card for it")
+	}
+	off.Skin = "flow"
+	if err := a.ApplySettings(off); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if err := tt.Click("Close"); err != nil {
 		t.Fatal(err)
 	}

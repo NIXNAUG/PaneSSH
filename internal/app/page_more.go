@@ -74,7 +74,8 @@ func (a *App) moreQuick(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 		}
 		names[0] = m.LanguageAuto()
 		g.choice("more:lang", m.Language(), "", codes, names, &s.Language, &changed)
-		g.row(m.Theme(), "", func() {
+		g.skinRow("more:skin", m, &s, &changed)
+		g.row(m.ThemeMode(), "", func() {
 			if md, ok := a.themeSwitch(c, m); ok {
 				s.Theme, changed = md, true
 			}

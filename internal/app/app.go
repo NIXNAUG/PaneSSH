@@ -332,6 +332,7 @@ func (a *App) Start() {
 	a.reportStorageMove()
 	a.loadFonts()
 	a.probeDesktop()
+	a.useSkin()
 	if a.p.SetTheme != nil {
 		a.p.SetTheme(a.settings.Theme)
 	}

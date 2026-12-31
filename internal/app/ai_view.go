@@ -486,8 +486,8 @@ func (a *App) aiComposer(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Me
 		if paths := box.DroppedFiles(); len(paths) > 0 && !steering {
 			a.attachPaths(cn, paths)
 		}
-		if cn.ai.running && !drag {
-			kit.FlowEdge(c, box, 20, 2)
+		if working := a.skin().working; working != nil && cn.ai.running && !drag {
+			working(c, box, 20)
 		}
 		box.Border(1, edge).Children(func() {
 			if drag {

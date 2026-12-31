@@ -6,6 +6,7 @@ package theme
 import (
 	"math"
 	"slices"
+	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -132,10 +133,28 @@ type Tokens struct {
 }
 
 // LightTokens are the tokens of the light appearance. They and
-// DarkTokens are made once: views ask for them many times a frame.
-func LightTokens() Tokens { return lightTokens }
+// DarkTokens are made as the theme is chosen: views ask for them many times
+// a frame.
+func LightTokens() Tokens { return inUse.Load().light }
 
 var lightTokens, darkTokens = makeLightTokens(), makeDarkTokens()
+
+type palette struct{ light, dark Tokens }
+
+// inUse is the colors of the theme the user chose.
+var inUse atomic.Pointer[palette]
+
+func init() { Recolor(nil) }
+
+// Recolor puts the default theme's tokens through f from here on, for a
+// theme with colors of its own; nil goes back to the default ones.
+func Recolor(f func(Tokens) Tokens) {
+	p := palette{lightTokens, darkTokens}
+	if f != nil {
+		p = palette{f(p.light), f(p.dark)}
+	}
+	inUse.Store(&p)
+}
 
 func makeLightTokens() Tokens {
 	ink := ui.Hex("#1D1D1F")
@@ -194,7 +213,7 @@ func makeLightTokens() Tokens {
 }
 
 // DarkTokens are the tokens of the dark appearance.
-func DarkTokens() Tokens { return darkTokens }
+func DarkTokens() Tokens { return inUse.Load().dark }
 
 func makeDarkTokens() Tokens {
 	ink := ui.Hex("#F5F5F7")

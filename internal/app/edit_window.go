@@ -75,6 +75,7 @@ type editState struct {
 	// dark and clear are the look the colors of the text were made for
 	// (codeTheme).
 	dark, clear bool
+	skin        string // the theme st.Theme was made for
 	// conflictOpen asks what to do with a file changed since it was read.
 	conflictOpen bool
 	// closeSaved closes the tab once the save asked for as it closed is

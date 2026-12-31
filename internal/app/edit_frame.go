@@ -233,8 +233,8 @@ func (a *App) editorPane(c *ui.Context, cn *conn, ed *editState, tok theme.Token
 			ui.Text(c, m.ErrGeneric(securityText(m, ed.err))).FontSize(theme.Footnote).TextColor(tok.Danger).Shrink(1).MinWidth(0)
 		})
 	}
-	if clear := a.hasBackground(); ed.st.Theme == nil || ed.dark != tok.Dark || ed.clear != clear {
-		ed.st.Theme, ed.dark, ed.clear = codeTheme(c, tok, clear), tok.Dark, clear
+	if clear := a.hasBackground(); ed.st.Theme == nil || ed.dark != tok.Dark || ed.clear != clear || ed.skin != a.skin().id {
+		ed.st.Theme, ed.dark, ed.clear, ed.skin = codeTheme(c, tok, clear), tok.Dark, clear, a.skin().id
 	}
 	a.readyComplete(cn, ed, tok)
 	v := kit.Literal(editor.View(c.Key("ed:"+ed.path), ed.st)).Grow(1).FillWidth().MinHeight(0)

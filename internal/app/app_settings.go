@@ -62,6 +62,9 @@ func (a *App) ApplySettings(s settings.Settings) error {
 			c.ai.dirty = true
 		}
 	}
+	if s.Skin != old.Skin {
+		a.useSkin()
+	}
 	if s.Theme != old.Theme && a.p.SetTheme != nil {
 		a.p.SetTheme(s.Theme)
 	}

@@ -50,6 +50,9 @@ type Settings struct {
 	// does not want to hear of.
 	Updates    string `json:"updates,omitempty"`
 	SkipUpdate string `json:"skipUpdate,omitempty"`
+	// Skin is the theme chosen, light or dark as Theme says: one of the
+	// app's skins, or "" for the one it comes with.
+	Skin string `json:"skin,omitempty"`
 	// NewYearSeen is the year whose greeting the user closed.
 	NewYearSeen int `json:"newYearSeen,omitempty"`
 	// ServerSort orders the dashboard's servers by name: "", the default,

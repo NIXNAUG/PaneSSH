@@ -15,7 +15,8 @@ import (
 // The New Year edition: a greeting over the metrics until the user closes
 // it, and light that flows over it, over the page chosen in the top bar and
 // around the assistant's input while it works. Nothing moves over a
-// terminal.
+// terminal. The light is a theme of its own (skins.go), and the
+// greeting shows in the themes that have a card for it.
 
 // newYear is the year greeted.
 const newYear = 2027
@@ -25,7 +26,7 @@ const newYear = 2027
 var newYearUntil = time.Date(newYear, time.March, 1, 0, 0, 0, 0, time.Local)
 
 func (a *App) newYearShows(now time.Time) bool {
-	return a.settings.NewYearSeen < newYear && now.Before(newYearUntil)
+	return a.skin().greeting != nil && a.settings.NewYearSeen < newYear && now.Before(newYearUntil)
 }
 
 // newYearCard greets the user, at the top of the metrics page.
@@ -36,7 +37,7 @@ func (a *App) newYearCard(c *ui.Context, m locales.Messages) {
 	white := ui.Hex("#FFFFFF")
 	card := ui.Row(c.Key("newyear")).FillWidth().Shrink(0).Padding(theme.Space(4), theme.Space(3), theme.Space(4), theme.Space(5)).
 		Margin(0, 0, theme.Space(3), 0).Gap(theme.Space(3)).AlignItems(ui.Center).Radius(kit.GroupRadius)
-	kit.Flow(c, card, kit.GroupRadius, true).Children(func() {
+	a.skin().greeting(c, card, kit.GroupRadius).Children(func() {
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
 			ui.Text(c, m.NewYearTitle(strconv.Itoa(newYear))).FontSize(theme.Title2).FontWeight(700).TextColor(white)
 			ui.Text(c, m.NewYearWish()).FontSize(theme.Footnote).TextColor(white.Alpha(0.9))

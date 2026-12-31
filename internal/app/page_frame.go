@@ -394,9 +394,12 @@ func (a *App) shellNav(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 			fg := tok.Text
 			switch {
 			case i == w.shellTab:
-				// Still over a terminal, whose text is what moves there.
-				kit.Flow(c, b, theme.Capsule, w.shellView == shellViewPage && !a.inSettings())
-				fg = tok.AccentText
+				b.Background(kit.NavChosen(tok))
+				fg = tok.Accent
+				if chosen := a.skin().chosen; chosen != nil {
+					b.Background(ui.Transparent)
+					fg = chosen(c, b, tok, w.shellView != shellViewPage || a.inSettings())
+				}
 			case b.Pressed():
 				b.Background(tok.Press)
 			case b.Hovered():

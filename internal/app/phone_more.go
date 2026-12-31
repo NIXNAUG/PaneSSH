@@ -33,7 +33,7 @@ func (a *App) phoneMore(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 				modes = append(modes, string(md))
 			}
 			md := string(s.Theme)
-			g.choice("phone:theme", m.Theme(), "", modes, labels, &md, &changed)
+			g.choice("phone:theme", m.ThemeMode(), "", modes, labels, &md, &changed)
 			s.Theme = theme.Mode(md)
 			g.toggleNot("phone:autoconnect", m.ShellAutoConnect(), "", &s.ConnectOnDemand, &changed)
 			g.toggle("phone:privacy", m.PrivacyMode(), "", &s.Privacy, &changed)

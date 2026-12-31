@@ -2401,6 +2401,36 @@ func (msgs Messages) Theme() string {
 	return Catalog.Format(msgs.locale, "theme", nil)
 }
 
+// ThemeMode says "Light or dark"
+// in the language the app shows.
+func ThemeMode() string { return In(i18n.Locale()).ThemeMode() }
+
+// ThemeMode says "Light or dark"
+// in the language of msgs.
+func (msgs Messages) ThemeMode() string {
+	return Catalog.Format(msgs.locale, "themeMode", nil)
+}
+
+// ThemeDefault says "Default"
+// in the language the app shows.
+func ThemeDefault() string { return In(i18n.Locale()).ThemeDefault() }
+
+// ThemeDefault says "Default"
+// in the language of msgs.
+func (msgs Messages) ThemeDefault() string {
+	return Catalog.Format(msgs.locale, "themeDefault", nil)
+}
+
+// ThemeFlow says "Flowing light"
+// in the language the app shows.
+func ThemeFlow() string { return In(i18n.Locale()).ThemeFlow() }
+
+// ThemeFlow says "Flowing light"
+// in the language of msgs.
+func (msgs Messages) ThemeFlow() string {
+	return Catalog.Format(msgs.locale, "themeFlow", nil)
+}
+
 // ClearSearch says "Clear search"
 // in the language the app shows.
 func ClearSearch() string { return In(i18n.Locale()).ClearSearch() }
