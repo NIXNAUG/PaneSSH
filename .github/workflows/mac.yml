@@ -15,8 +15,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: 打包（Apple 芯片和 Intel）
-        run: go tool mygo build -platform darwin/arm64,darwin/amd64 -o dist
+      - name: 打包（Apple 芯片）
+        run: go tool mygo build -platform darwin/arm64 -o dist
       - uses: actions/upload-artifact@v7
         with:
           name: PaneSSH-mac
