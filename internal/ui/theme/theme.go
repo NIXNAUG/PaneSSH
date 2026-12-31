@@ -115,6 +115,9 @@ type Tokens struct {
 	// Inset is the fill of what sits on the canvas: panes, cards, the
 	// selected tab, menus.
 	Inset ui.Color
+	// Raise is Inset on a sheet in the dark, whose own fill is Inset (Raised),
+	// and RaiseHover and RaisePressed what it is under the pointer.
+	Raise, RaiseHover, RaisePressed ui.Color
 	// Deep is what a server's metric card fades to from its color, and
 	// Tile the quiet fill of the tiles on it.
 	Deep, Tile ui.Color
@@ -245,6 +248,9 @@ func makeDarkTokens() Tokens {
 		ScrollbarWidth: 8,
 		Canvas:         ui.Hex("#000000"),
 		Inset:          ui.Hex("#1C1C1E"),
+		Raise:          ui.Hex("#2C2C2E"),
+		RaiseHover:     ui.Hex("#3A3A3D"),
+		RaisePressed:   ui.Hex("#454548"),
 		Deep:           ui.Hex("#0D141B"),
 		Tile:           ui.RGBA(0xFF, 0xFF, 0xFF, 0.045),
 		GlassEdge:      ui.RGBA(0xFF, 0xFF, 0xFF, 0.09),
@@ -276,8 +282,8 @@ func makeDarkTokens() Tokens {
 // fill, and that of the cards on it, are a step lighter in the dark.
 func (t Tokens) Raised() Tokens {
 	if t.Dark {
-		t.Canvas, t.Inset = ui.Hex("#1C1C1E"), ui.Hex("#2C2C2E")
-		t.SurfaceHover, t.SurfacePressed = ui.Hex("#3A3A3D"), ui.Hex("#454548")
+		t.Canvas, t.Inset = t.Inset, t.Raise
+		t.SurfaceHover, t.SurfacePressed = t.RaiseHover, t.RaisePressed
 	} else {
 		t.Canvas = ui.Hex("#EFF0F4")
 	}

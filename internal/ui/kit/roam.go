@@ -3,8 +3,6 @@ package kit
 import (
 	"math"
 	"math/rand/v2"
-	"sync"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
@@ -87,6 +85,11 @@ var (
 		huesOf(0x7B3FF0, 0xB93BE8, 0x2F7BFF, 0x18BDE6, 0xFF5FB0, 0xFF8A4A),
 		huesOf(0x5A4BF5, 0xD63FD0, 0x2A9BFF, 0x20D0D0, 0xF9507F, 0xFFB03A),
 	}
+	// lightDeep is lightUnder where it is dark: orange would be a brown.
+	lightDeep = palette{
+		huesOf(0x7B3FF0, 0xB93BE8, 0x2F6BFF, 0x18A8E6, 0xF0459F, 0xD838D0),
+		huesOf(0x5A4BF5, 0xC83FD8, 0x2A8BFF, 0x20C4D0, 0xE8407F, 0xA838F0),
+	}
 	// lightFill is deeper, for white text on it.
 	lightFill = palette{
 		huesOf(0x7638EA, 0xB035E0, 0x2B70F5, 0x0FA0DA, 0xF54FA2, 0xF97A3C),
@@ -112,7 +115,7 @@ func lightGauge(heat float64) palette {
 // phase is how far current ch has come at t, at a pace of its own and never
 // evenly.
 func (r roaming) phase(ch int64, t, pace float64) float32 {
-	return float32(math.Mod(2*math.Pi*r.at(100+ch, 0)+pace*t+3*r.wander(ch, t, 6), 2*math.Pi))
+	return float32(math.Mod(2*math.Pi*r.at(100+ch, 0)+1.3*pace*t+3*r.wander(ch, t, 5), 2*math.Pi))
 }
 
 // set puts the light where r has it at t, in colors of from.
@@ -128,29 +131,4 @@ func (u lightUniforms) set(v *shader.Values, r roaming, from palette, t float64)
 		Floats(u.currents, r.phase(0, t, 0.45), r.phase(1, t, -0.39), r.phase(2, t, 0.63), r.phase(3, t, -0.57)).
 		Floats(u.tides, r.phase(10, t, 0.32), r.phase(11, t, -0.28), r.phase(12, t, 0.25), r.phase(13, t, 0.39), r.phase(14, t, -0.36)).
 		Floats(u.gleams, r.phase(20, t, 0.36), r.phase(21, t, 0.45))
-}
-
-// flowClock counts the seconds the light has moved for: it stops with the
-// light, which goes on from where it was.
-var flowClock struct {
-	sync.Mutex
-	last time.Time
-	at   float64
-}
-
-// flowTime is the time for a drawing of the light, and has p drawn again
-// while it moves.
-func flowTime(p *ui.Painter, moving bool) float64 {
-	k := &flowClock
-	k.Lock()
-	defer k.Unlock()
-	if moving {
-		p.AnimationFrameRate(flowRate)
-		now := p.Now()
-		if d := now.Sub(k.last).Seconds(); d > 0 {
-			k.at += min(d, 0.1)
-			k.last = now
-		}
-	}
-	return k.at
 }

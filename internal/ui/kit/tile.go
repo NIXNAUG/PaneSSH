@@ -27,7 +27,7 @@ func drawSoftTile(p *ui.Painter, r ui.Rect, ic *icons.Icon, tint ui.Color) {
 // FlowTile is the light as Accents.Tile, in the colors beside tint's own.
 func FlowTile(c *ui.Context, el ui.Element, ic *icons.Icon, tint ui.Color, soft bool) {
 	colors := tileColors(tint)
-	at := flowAt{strength: 1, roam: roamOf(el), colors: palette{colors, colors}, moving: flowMoves(c)}
+	at := flowAt{strength: 1, roam: roamOf(el), colors: palette{colors, colors}, clock: clockOf(c)}
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		at.radius = r.W * tileRadius
 		switch {
@@ -177,4 +177,24 @@ func ofHSL(h, s, l float64, alpha uint8) ui.Color {
 	out := ui.RGB(to(rgb[0]), to(rgb[1]), to(rgb[2]))
 	out.A = alpha
 	return out
+}
+
+// AppMark is the mark on the app's icon, in the middle of a square of 100.
+var AppMark = ui.MustParseSVG([]byte(`<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="8.4"><path d="M30.5 33.5L48 50L30.5 66.5"/><path d="M58.8 66.6H70"/></svg>`))
+
+// FlowEmblem is mark in white, part as large as the square of size it is on,
+// which is flowing light: the app's icon, or the assistant's.
+func FlowEmblem(c *ui.Context, size float32, mark *ui.SVG, part float32) ui.Element {
+	el := ui.Box(c).Size(size, size).Shrink(0)
+	at := flowAt{radius: size * 0.25, strength: 1, roam: roamOf(el), colors: lightFill, clock: clockOf(c)}
+	return el.Draw(func(p *ui.Painter, r ui.Rect) {
+		at.draw(p, r)
+		w := r.W * part
+		r = ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y + (r.H-w)/2, W: w, H: w}
+		for i := range 4 { // a soft shadow, as raisedIcon's
+			grow := w * 0.008 * float32(i)
+			p.Icon(mark, ui.Rect{X: r.X - grow, Y: r.Y - grow + size*0.015, W: w + 2*grow, H: w + 2*grow}, ui.Hex("#2A1466").Alpha(0.10))
+		}
+		p.Icon(mark, r, ui.Hex("#FFFFFF"))
+	})
 }

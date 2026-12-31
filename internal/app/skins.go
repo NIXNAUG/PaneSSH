@@ -1,7 +1,10 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo/ui"
+	"panessh/internal/data/layout"
 	"panessh/internal/data/settings"
 	"panessh/internal/ui/kit"
 	"panessh/internal/ui/theme"
@@ -22,19 +25,20 @@ type skin struct {
 	accents *kit.Accents
 	// backdrop draws on el, a part of a window behind its cards, over its
 	// fill: the top bar, or what is under it. It is left out where the user
-	// has a picture there. still is set beside a terminal, files or text
-	// being edited, where nothing may move by itself.
-	backdrop func(c *ui.Context, el ui.Element, tok theme.Tokens, still bool)
+	// has a picture there.
+	backdrop func(c *ui.Context, el ui.Element, tok theme.Tokens)
 	// chosen returns what paints the mark of the page chosen in nav, the
-	// pages of the top bar, and the color of its label. still is set over a
-	// terminal, where nothing may move by itself.
-	chosen func(c *ui.Context, nav ui.Element, tok theme.Tokens, still bool) (func(p *ui.Painter, r ui.Rect, radius float32), ui.Color)
+	// pages of the top bar, and the color of its label.
+	chosen func(c *ui.Context, nav ui.Element, tok theme.Tokens) (func(p *ui.Painter, r ui.Rect, radius float32), ui.Color)
 	// working draws over box, whose corners are rounded by radius, while the
 	// assistant works.
 	working func(c *ui.Context, box ui.Element, radius float32)
 	// greeting fills the card that greets the user on a holiday, under white
 	// text. Without it the theme has no greeting.
 	greeting func(c *ui.Context, card ui.Element, radius float32) ui.Element
+	// emblem shows the app's icon and the assistant's: mark, part as large
+	// as the square of size it is on.
+	emblem func(c *ui.Context, size float32, mark *ui.SVG, part float32) ui.Element
 }
 
 // skins are the themes, in the order the settings list them.
@@ -44,25 +48,26 @@ var skins = []skin{
 		id: "flow", name: locales.Messages.ThemeFlow,
 		colors: flowColors,
 		accents: &kit.Accents{
-			Fill: kit.FlowFill, Knob: kit.ScallopKnob, Tile: kit.FlowTile, Ink: kit.FlowInk, Gauge: kit.FlowGauge, Curve: kit.FlowCurve,
+			Fill: kit.FlowFill, Knob: kit.ScallopKnob, Tile: kit.FlowTile, Panel: kit.GlassPanel, Ink: kit.FlowInk, Gauge: kit.FlowGauge, Curve: kit.FlowCurve,
 			// Cool and warm, to tell the two curves apart.
 			Rates:  func(theme.Tokens) (in, out ui.Color) { return ui.Hex("#5279F7"), ui.Hex("#E85C93") },
 			Levels: func(tok theme.Tokens) (low, high ui.Color) { return tok.Accent, tok.Danger },
 		},
-		backdrop: func(c *ui.Context, el ui.Element, tok theme.Tokens, still bool) {
+		backdrop: func(c *ui.Context, el ui.Element, tok theme.Tokens) {
 			if tok.Dark {
-				kit.FlowUnder(c, el, 0.9, -0.76, still) // the top bar is lighter than the page
+				kit.FlowUnder(c, el, 1, -0.50) // the top bar is lighter than the page
 			} else {
-				kit.FlowUnder(c, el, 1, 0.72, still) // the cards stay the brightest
+				kit.FlowUnder(c, el, 1, 0.52) // the cards stay the brightest
 			}
 		},
-		chosen: func(c *ui.Context, nav ui.Element, tok theme.Tokens, still bool) (func(p *ui.Painter, r ui.Rect, radius float32), ui.Color) {
-			return kit.FlowMark(c, nav, !still), tok.AccentText
+		chosen: func(c *ui.Context, nav ui.Element, tok theme.Tokens) (func(p *ui.Painter, r ui.Rect, radius float32), ui.Color) {
+			return kit.FlowMark(c, nav), tok.AccentText
 		},
 		working: func(c *ui.Context, box ui.Element, radius float32) { kit.FlowEdge(c, box, radius, 2) },
 		greeting: func(c *ui.Context, card ui.Element, radius float32) ui.Element {
-			return kit.Flow(c, card, radius, true)
+			return kit.Flow(c, card.Shadow(0, 10, 28, -6, ui.RGBA(0x5B, 0x2A, 0xC8, 0.40)), radius)
 		},
+		emblem: kit.FlowEmblem,
 	},
 }
 
@@ -74,7 +79,7 @@ func flowColors(tok theme.Tokens) theme.Tokens {
 		tok.Accent, tok.AccentHover, tok.AccentPressed = ui.Hex("#9068FF"), ui.Hex("#A07DFF"), ui.Hex("#7A4DF0")
 	}
 	if !tok.Dark {
-		tok.TextMuted = ui.Hex("#5A5963") // to be read on the colored background
+		tok.TextMuted = ui.Hex("#464552") // to be read on the colored background
 	}
 	tok.Selection, tok.Focus = tok.Accent.Alpha(0.25), tok.Accent.Alpha(0.5)
 	if tok.Dark {
@@ -85,6 +90,14 @@ func flowColors(tok theme.Tokens) theme.Tokens {
 	if tok.Dark {
 		tok.Fill, tok.Hover, tok.Press = tok.Accent.Alpha(0.18), tok.Accent.Alpha(0.14), tok.Accent.Alpha(0.24)
 	}
+	if tok.Dark {
+		tok.TextMuted = ui.Hex("#B9B6C6")
+		// A black over the light would stand out.
+		tok.Canvas = ui.Hex("#150F27") // what shows of it in an editor window
+		tok.Inset, tok.Raise, tok.Surface = ui.Hex("#241B40"), ui.Hex("#392C5C"), ui.Hex("#33284F")
+		tok.RaiseHover, tok.RaisePressed = ui.Hex("#483A72"), ui.Hex("#564689")
+	}
+	tok.SurfaceHover, tok.SurfacePressed = kit.Mix(tok.Inset, tok.Accent, 0.10), kit.Mix(tok.Inset, tok.Accent, 0.18)
 	tok.Tile = tok.Accent.Alpha(0.055)
 	if tok.Dark {
 		tok.Tile = tok.Accent.Alpha(0.11)
@@ -119,18 +132,29 @@ func (a *App) useSkin() {
 	kit.UseAccents(a.skin().accents)
 }
 
-// skinBackdrop draws the theme's backdrop on el, a part of the window.
-func (a *App) skinBackdrop(c *ui.Context, el ui.Element, tok theme.Tokens) {
-	content := a.winState.shellView == shellViewContent && !a.inSettings() && !a.shellFormOpen()
-	if draw := a.skin().backdrop; draw != nil && !a.hasBackground() {
-		draw(c, el, tok, content)
+// terminalShown reports whether the main window shows a terminal, next to
+// which nothing may move by itself for long.
+func (a *App) terminalShown() bool {
+	if a.winState.shellView != shellViewContent || a.inSettings() || a.shellFormOpen() {
+		return false
 	}
+	t := a.ws.ActiveTab()
+	return t != nil && slices.ContainsFunc(t.Panes(), func(p *layout.Node) bool { return p.Item.Kind == layout.Terminal })
 }
 
-// editorBackdrop is skinBackdrop in an editor window.
-func (a *App) editorBackdrop(c *ui.Context, el ui.Element, tok theme.Tokens) {
+// showLogo shows the app's icon, of size.
+func (a *App) showLogo(c *ui.Context, size float32, label string) {
+	if show := a.skin().emblem; show != nil {
+		show(c, size, kit.AppMark, 1).Role(ui.RoleImage).Label(label)
+		return
+	}
+	ui.Image(c, a.logo).Size(size, size).Shrink(0).Radius(size * 0.24).Label(label)
+}
+
+// skinBackdrop draws the theme's backdrop on el, a part of the window.
+func (a *App) skinBackdrop(c *ui.Context, el ui.Element, tok theme.Tokens) {
 	if draw := a.skin().backdrop; draw != nil && !a.hasBackground() {
-		draw(c, el, tok, true)
+		draw(c, el, tok)
 	}
 }
 

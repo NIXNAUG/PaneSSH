@@ -286,8 +286,16 @@ func TestFilesImagePreview(t *testing.T) {
 	if p.at != 0 || len(p.images) != 3 {
 		t.Fatalf("image %d of %d, want 0 of 3", p.at, len(p.images))
 	}
+	tt.Frame()
+	mustClick(t, tt, "Zoom in")
+	if p.pic.times() <= 1 {
+		t.Error("the picture does not zoom")
+	}
 	tt.Key(0, ui.KeyRight)
 	waitFor(t, tt, "next image", func() bool { return p.at == 1 && p.bmp != nil })
+	if p.pic.times() != 1 {
+		t.Error("the next picture starts zoomed")
+	}
 	mustClick(t, tt, "Next Image")
 	waitFor(t, tt, "broken image", func() bool { return !p.loading && p.err != "" })
 	if p.at != 2 || p.err != "image: unknown format" {

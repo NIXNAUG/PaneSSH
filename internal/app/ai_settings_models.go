@@ -135,7 +135,7 @@ func modelRow(g *settingsGroup, id, badge string, on bool, p settings.AIProvider
 	b := kit.PressRow(c, tok, "model:"+id, id).Checked(on)
 	b.Children(func() {
 		radioMark(c, tok, on)
-		brandImage(c, brands.Model(id, p), 18)
+		brandTile(c, brands.Model(id, p), 24)
 		t := ui.Text(c, id).FontSize(theme.Body).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		if on {
 			t.FontWeight(600)
@@ -164,7 +164,7 @@ func radioMark(c *ui.Context, tok theme.Tokens, on bool) {
 // and the known ones a click away.
 func (a *App) noModels(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	ui.Column(c.Key("nomodels")).FillWidth().Padding(theme.Space(4), 0).Gap(theme.Space(2)).AlignItems(ui.Center).Children(func() {
-		sparkleTile(c, 60)
+		a.sparkleTile(c, 60)
 		ui.Text(c, m.AiNoModelsTitle()).FontSize(theme.Title3).FontWeight(600).Margin(theme.Space(2), 0, 0, 0)
 		ui.Text(c, m.AiNoModelsNote()).FontSize(theme.Footnote).TextColor(tok.TextMuted).TextAlign(ui.Center).MaxWidth(420)
 	})
@@ -290,7 +290,7 @@ func (a *App) providerFields(c *ui.Context, m locales.Messages, tok theme.Tokens
 					b.Background(tok.SurfaceHover)
 				}
 				b.Children(func() {
-					brandImage(c, brands.Provider(settings.AIProvider{Name: sv.name, BaseURL: sv.base, Format: sv.format}), 16)
+					brandTile(c, brands.Provider(settings.AIProvider{Name: sv.name, BaseURL: sv.base, Format: sv.format}), 22)
 					ui.Text(c, sv.name).FontSize(theme.Footnote).SingleLine()
 				})
 				if b.Clicked() {
@@ -301,9 +301,7 @@ func (a *App) providerFields(c *ui.Context, m locales.Messages, tok theme.Tokens
 	} else {
 		kit.Group(c, tok, "who", func() {
 			ui.Row(c).FillWidth().Padding(theme.Space(4)).Gap(theme.Space(3.5)).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(52, 52).Shrink(0).Radius(14).Background(tok.Fill).Center().Children(func() {
-					brandImage(c, brands.Provider(f.provider(f.id)), 32)
-				})
+				brandTile(c, brands.Provider(f.provider(f.id)), 52)
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(theme.Space(1)).Children(func() {
 					ui.Text(c, f.name).FontSize(theme.Title2).FontWeight(600).SingleLine()
 					ui.Row(c).Gap(theme.Space(2)).AlignItems(ui.Center).Children(func() {
@@ -453,7 +451,7 @@ func (a *App) providerModels(c *ui.Context, m locales.Messages, tok theme.Tokens
 			b := kit.PressRow(c, tok, "apm:"+id, id).Checked(on)
 			b.Children(func() {
 				radioMark(c, tok, on)
-				brandImage(c, brands.Model(id, p), 18)
+				brandTile(c, brands.Model(id, p), 24)
 				ui.Text(c, id).FontSize(theme.Body).Font("monospace").SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				if on {
 					kit.TintBadge(c, "badge", nil, tok.Accent, m.AiDefaultModel())

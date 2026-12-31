@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -107,14 +108,11 @@ func (a *App) shellMetricCard(c *ui.Context, m locales.Messages, tok theme.Token
 	name := a.shellHostLabel(h)
 	tint := hostTint(tok, h)
 	b := ui.ButtonBase(c.Key("shell:metric:" + h.ID)).Label(name + " " + a.pv(h.Target())).Column().FillWidth().
-		Padding(cardPad).Gap(theme.Space(3)).Radius(kit.GroupRadius).AlignItems(ui.Stretch).Justify(ui.Start).
+		Padding(cardPad).Gap(theme.Space(3)).AlignItems(ui.Stretch).Justify(ui.Start).
 		Cursor(ui.CursorPointer)
 	a.drags(b, dragHost{h.ID})
 	// The card fades from the server's color to the page's.
-	b.LinearGradient(ui.LinearGradient{From: kit.Mix(tok.Deep, tint, 0.2), To: tok.Deep, Angle: 115, End: 0.45}).Border(1, tok.GlassEdge)
-	if b.Hovered() {
-		b.Border(1, tint.Alpha(0.5))
-	}
+	kit.Panel{Radius: kit.GroupRadius, Tint: tint, Lifted: b.Hovered()}.Draw(c, tok, b)
 	b.Children(func() {
 		if compact {
 			a.compactCard(c, m, tok, v, name)
@@ -230,8 +228,7 @@ func (a *App) summaryCards(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 		}
 	}
 	card := func(ic *icons.Icon, tint int, label, value, sub string, share float64) {
-		ui.Row(c.Key("sum:"+label)).Grow(1).Shrink(1).Basis(200).MinWidth(190).Padding(theme.Space(3.5), theme.Space(4)).Gap(theme.Space(3.5)).AlignItems(ui.Center).
-			Radius(theme.RadiusCard).Background(tok.Inset).Children(func() {
+		kit.Panel{Radius: theme.RadiusCard}.Draw(c, tok, ui.Row(c.Key("sum:"+label)).Grow(1).Shrink(1).Basis(200).MinWidth(190).Padding(theme.Space(3.5), theme.Space(4)).Gap(theme.Space(3.5)).AlignItems(ui.Center)).Children(func() {
 			kit.Tile(c, ic, tok.TintAt(tint), 44)
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(theme.Space(1.5)).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Baseline).Gap(theme.Space(2)).Children(func() {
@@ -367,27 +364,34 @@ const (
 	wideCard = 860
 )
 
+// systemName is a system's name, and what it has in brackets at its end,
+// its release's: "Debian GNU/Linux 12 (bookworm)".
+func systemName(s string) (name, release string) {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndex(s, " ("); i > 0 && strings.HasSuffix(s, ")") {
+		return strings.TrimSpace(s[:i]), s[i+2 : len(s)-1]
+	}
+	return s, ""
+}
+
 // fullCard is the card with tiles: the server's name, system, temperature
 // and uptime over its rings and the curves of its network and disks, then
 // its GPUs and the jobs in its tmux sessions. The rings are as large as
 // width, the card's, leaves them.
 func (a *App) fullCard(c *ui.Context, m locales.Messages, tok theme.Tokens, v hostView, name string, width float32) {
 	rd, wide := v.rd, width >= wideCard
-	ui.Row(c.Key("head")).Gap(theme.Space(3)).AlignItems(ui.Center).FillWidth().Children(func() {
-		hostAvatar(c, tok, v.h, 46)
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
+	ui.Row(c.Key("head")).Gap(theme.Space(3.5)).AlignItems(ui.Center).FillWidth().Children(func() {
+		hostBadge(c, tok, v.h, 46, v.st.State, v.known)
+		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(theme.Space(1)).Children(func() {
 			ui.Row(c.Key("name")).Gap(theme.Space(1.5)).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				ui.Text(c, name).FontSize(theme.Title2).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
 				favoriteMark(c, tok, v.h)
 			})
 			ui.Row(c).Gap(theme.Space(1.5)).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				text, failed := a.connectText(m, v, c.Now())
-				col := tok.TextMuted
-				if v.known {
-					kit.Dot(c, stateColor(tok, v.st.State))
-				}
+				col, release := tok.TextMuted, ""
 				if v.up {
-					text = rd.OSName
+					text, release = systemName(rd.OSName)
 					if text == "" {
 						text = a.pv(v.h.Target())
 					}
@@ -395,6 +399,11 @@ func (a *App) fullCard(c *ui.Context, m locales.Messages, tok theme.Tokens, v ho
 					col = tok.Danger
 				}
 				ui.Text(c, text).FontSize(theme.Footnote).TextColor(col).SingleLine().Shrink(1).MinWidth(0)
+				if release != "" {
+					ui.Row(c.Key("release")).Height(18).Padding(0, theme.Space(1.75)).Radius(theme.Capsule).AlignItems(ui.Center).Background(tok.Fill).Shrink(3).MinWidth(0).Clip().Children(func() {
+						ui.Text(c, release).FontSize(11).FontWeight(500).TextColor(tok.TextMuted).SingleLine().Shrink(1).MinWidth(0)
+					})
+				}
 			})
 		})
 		if v.up {
@@ -480,8 +489,7 @@ func (a *App) jobLines(c *ui.Context, m locales.Messages, tok theme.Tokens, v ho
 		if n++; n > jobLinesMost {
 			return
 		}
-		ui.Row(c.Key("job:"+s.ID)).Height(40).Shrink(0).FillWidth().Padding(0, theme.Space(3.5)).Gap(theme.Space(3)).AlignItems(ui.Center).
-			Radius(theme.RadiusControl).Background(tok.Tile).Children(func() {
+		kit.Panel{Radius: theme.RadiusControl, Inlay: true}.Draw(c, tok, ui.Row(c.Key("job:"+s.ID)).Height(40).Shrink(0).FillWidth().Padding(0, theme.Space(3.5)).Gap(theme.Space(3)).AlignItems(ui.Center)).Children(func() {
 			ui.Icon(c, icons.Tmux.SVG).Size(18, 18).Shrink(0).TextColor(tok.Success)
 			ui.Text(c, a.pv(s.Name)).FontSize(theme.Footnote).FontWeight(600).SingleLine().Shrink(1).MinWidth(0).MaxWidth(200)
 			kit.ThinBar(c, kit.Gauge{Share: run.Done(), Color: tok.Success}, 7).Grow(1).MinWidth(20)
@@ -547,8 +555,7 @@ const gaugeTexts = 78
 // gaugeTile is ring i of a card, size wide, in its tile. The first two
 // switch what they show at a click on their corner.
 func (a *App) gaugeTile(c *ui.Context, m locales.Messages, tok theme.Tokens, i int, size float32, g gauge) {
-	ui.Column(c.Key(fmt.Sprintf("gauge:%d", i))).Grow(1).Shrink(1).Basis(0).MinWidth(0).Padding(theme.Space(2.5), theme.Space(1)).
-		Radius(theme.RadiusControl).Background(tok.Tile).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+	kit.Panel{Radius: theme.RadiusControl, Inlay: true}.Draw(c, tok, ui.Column(c.Key(fmt.Sprintf("gauge:%d", i))).Grow(1).Shrink(1).Basis(0).MinWidth(0).Padding(theme.Space(2.5), theme.Space(1)).AlignItems(ui.Center).Justify(ui.SpaceBetween)).Children(func() {
 		ui.Text(c, g.label).FontSize(theme.Footnote).FontWeight(600).TextColor(tok.TextMuted).SingleLine()
 		kit.Ring(c, size, max(size*0.23, theme.Footnote), g.draw(tok, size*0.1), g.text())
 		sub := g.sub
@@ -582,8 +589,7 @@ func (a *App) gaugeTile(c *ui.Context, m locales.Messages, tok theme.Tokens, i i
 // rateTile is two rates, in and out, with their recent curves.
 func (a *App) rateTile(c *ui.Context, tok theme.Tokens, title string, in, out float64, ok bool, ins, outs []float64) {
 	inCol, outCol := kit.RateColors(tok)
-	ui.Row(c.Key("rate:"+title)).Grow(1).Shrink(1).Basis(0).MinWidth(0).MinHeight(0).FillWidth().Clip().Padding(theme.Space(2), theme.Space(3)).Gap(theme.Space(2)).
-		Radius(theme.RadiusControl).Background(tok.Tile).AlignItems(ui.Stretch).Children(func() {
+	kit.Panel{Radius: theme.RadiusControl, Inlay: true}.Draw(c, tok, ui.Row(c.Key("rate:"+title)).Grow(1).Shrink(1).Basis(0).MinWidth(0).MinHeight(0).FillWidth().Clip().Padding(theme.Space(2), theme.Space(3)).Gap(theme.Space(2)).AlignItems(ui.Stretch)).Children(func() {
 		ui.Column(c).Shrink(1).MinWidth(84).Width(100).Justify(ui.Center).Gap(2).Children(func() {
 			ui.Text(c, title).FontSize(theme.Footnote).FontWeight(600).TextColor(tok.TextMuted).SingleLine()
 			line := func(key string, ic *icons.Icon, col ui.Color, v float64) {
@@ -606,8 +612,7 @@ func (a *App) rateTile(c *ui.Context, tok theme.Tokens, title string, in, out fl
 // cardLine is a line under the rings of a card: a gauge as a name, a bar
 // and its percentage, and facts, the last in the color of a temperature.
 func (a *App) cardLine(c *ui.Context, tok theme.Tokens, key string, level gauge, mem string, g session.GPU) {
-	ui.Row(c.Key(key)).Height(40).Shrink(0).FillWidth().Padding(0, theme.Space(3.5)).Gap(theme.Space(3)).AlignItems(ui.Center).
-		Radius(theme.RadiusControl).Background(tok.Tile).Children(func() {
+	kit.Panel{Radius: theme.RadiusControl, Inlay: true}.Draw(c, tok, ui.Row(c.Key(key)).Height(40).Shrink(0).FillWidth().Padding(0, theme.Space(3.5)).Gap(theme.Space(3)).AlignItems(ui.Center)).Children(func() {
 		ui.Icon(c, icons.GPU.SVG).Size(18, 18).Shrink(0).TextColor(tok.TextMuted)
 		ui.Text(c, level.label).FontSize(theme.Footnote).TextColor(tok.TextMuted).SingleLine().Shrink(0)
 		if g.Shared && !level.ok {
@@ -662,12 +667,9 @@ func (a *App) gpuLine(c *ui.Context, tok theme.Tokens, i int, g session.GPU) {
 func (a *App) compactCard(c *ui.Context, m locales.Messages, tok theme.Tokens, v hostView, name string) {
 	rd := v.rd
 	ui.Row(c.Key("head")).Gap(theme.Space(2)).AlignItems(ui.Center).FillWidth().Children(func() {
-		hostAvatar(c, tok, v.h, 26)
+		hostBadge(c, tok, v.h, 26, v.st.State, v.known)
 		ui.Text(c, name).FontSize(theme.Title3).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
 		favoriteMark(c, tok, v.h)
-		if v.known {
-			kit.Dot(c, stateColor(tok, v.st.State))
-		}
 		ui.Row(c).Grow(1).Shrink(1).MinWidth(0).Justify(ui.End).Children(func() {
 			if text, failed := a.connectText(m, v, c.Now()); text != "" {
 				col := tok.TextMuted

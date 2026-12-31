@@ -17,6 +17,12 @@ const BarButton float32 = 40
 
 // Glass gives el the look of a control floating in the top bar.
 func Glass(el ui.Element, tok theme.Tokens) ui.Element {
+	if ClearCards() { // the light behind it shows through
+		if tok.Dark {
+			return el.Background(ui.Hex("#CDBFFF").Alpha(0.17)).Border(1, ui.Hex("#DDD3FF").Alpha(0.24))
+		}
+		return el.Background(tok.Inset.Alpha(0.66)).Border(1, tok.Inset.Alpha(0.90))
+	}
 	return el.Background(tok.Inset).Border(1, tok.GlassEdge)
 }
 
@@ -75,7 +81,7 @@ func Card(c *ui.Context, tok theme.Tokens) ui.Element {
 
 // Group is a card of rows parted by hairlines.
 func Group(c *ui.Context, tok theme.Tokens, key string, fn func()) ui.Element {
-	return ui.Column(c.Key(key)).FillWidth().Shrink(0).Radius(GroupRadius).Background(tok.Inset).Clip().Children(fn)
+	return Panel{Radius: GroupRadius}.Draw(c, tok, ui.Column(c.Key(key)).FillWidth().Shrink(0)).Clip().Children(fn)
 }
 
 // RowLine is the hairline between two rows of a group, from inset.
@@ -235,8 +241,8 @@ const RowHeight float32 = 52
 
 // GutterSplit shares its room between first and second, cards of their
 // own, one above the other when stacked: *p is first's percentage. The
-// gutter between the cards tells them apart, so the line the user drags
-// shows only under the pointer.
+// gutter between the cards tells them apart, so what the user drags has no
+// line: the pointer tells where it is.
 func GutterSplit(c *ui.Context, stacked bool, p *float32, first, second func()) ui.Element {
 	return gutter(c, first, second, func(first, second func()) {
 		if stacked {
@@ -257,7 +263,7 @@ func GutterSidebar(c *ui.Context, w *float32, first, second func()) ui.Element {
 func gutter(c *ui.Context, first, second func(), split func(first, second func())) ui.Element {
 	base := c.Theme()
 	bare := *base
-	bare.Border = ui.Transparent
+	bare.Border, bare.Accent = ui.Transparent, ui.Transparent
 	side := func(name string, body func()) func() {
 		return func() { ui.Themed(c.Key(name), base).Fill().Background(ui.Transparent).Children(body) }
 	}

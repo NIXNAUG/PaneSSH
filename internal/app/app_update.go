@@ -391,7 +391,7 @@ func (a *App) updateSheet(c *ui.Context, m locales.Messages) {
 	kit.Sheet(kit.StickyModal(c, &open, func() {
 		ui.Column(c).Gap(theme.Space(4)).Width(kit.SheetWidth(c, 520)).MaxWidth(520).MinHeight(0).Shrink(1).Children(func() {
 			ui.Row(c).Gap(theme.Space(3)).AlignItems(ui.Center).Shrink(0).Children(func() {
-				ui.Image(c, a.logo).Size(48, 48).Shrink(0).Radius(12)
+				a.showLogo(c, 48, "")
 				ui.Column(c).Gap(theme.Space(0.5)).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 					kit.SheetTitle(c, m.UpdateAvailable(r.Version))
 					from := m.UpdateFrom(a.p.Version)

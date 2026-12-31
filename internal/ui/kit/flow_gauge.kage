@@ -38,8 +38,13 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	size := rectSize()
 	col := mix(light(pos, size), vec3(1), Pale)
 	all, full := 0.0, 0.0
+	// lit is how much of the light from above, a little to the left, falls
+	// on the line, which is round as a tube.
+	lit := 1 - 2*pos.y/size.y
 	if Width > 0 {
 		p, r := pos-size/2, (min(size.x, size.y)-Width)/2
+		off := (length(p) - r) / (Width / 2)
+		lit = dot(p/max(length(p), 0.01)*off, vec2(-0.45, -0.89))
 		all, full = over(abs(length(p)-r)-Width/2), over(arc(p, r, Share))
 	} else {
 		all, full = over(bar(pos, size, size.x)), over(bar(pos, size, max(size.x*Share, size.y)))
@@ -47,6 +52,10 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	if Share <= 0 {
 		full = 0
 	}
+	tube := mix(col, vec3(1), 0.42*smoothstep(0.1, 1, lit)) * (1 - 0.20*smoothstep(0.0, 1, -lit))
+	// What is not filled is a groove, in the shade above.
+	groove := col * (1 - 0.35*smoothstep(0.2, 1, lit))
+	col = mix(groove, tube, full)
 	alpha := max(all*0.2, full)
 	return vec4(col*alpha, alpha)
 }

@@ -106,7 +106,8 @@ func (ed *editState) modified() bool { return ed.st != nil && ed.st.Buffer.Modif
 // imageTab is the picture of an image open in a tab, read once started.
 type imageTab struct {
 	bmp     *ui.Bitmap
-	big     bool // too large to show
+	pic     picture // how bmp shows
+	big     bool    // too large to show
 	started bool
 	cancel  context.CancelFunc
 	loads   int // the reads started, the last of which shows

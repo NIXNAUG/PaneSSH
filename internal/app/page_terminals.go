@@ -175,7 +175,7 @@ func (a *App) serverTabs(c *ui.Context, m locales.Messages, tok theme.Tokens, cu
 		case b.Hovered():
 			b.Background(tok.SurfaceHover).Border(1, tok.Line)
 		default:
-			b.Background(tok.Inset).Border(1, tok.Inset)
+			kit.Glass(b, tok)
 		}
 		b.Children(func() {
 			lead(fg)
@@ -423,13 +423,10 @@ func (a *App) serverRow(c *ui.Context, m locales.Messages, tok theme.Tokens, h a
 	if !strings.HasSuffix(h.Target(), ":"+strconv.Itoa(h.Port)) {
 		detail += ":" + strconv.Itoa(h.Port)
 	}
-	b := kit.ListRow(c, tok, "server:"+h.ID, name+" "+detail).Radius(kit.GroupRadius)
+	b := kit.ListRow(c, tok, "server:"+h.ID, name+" "+detail)
 	a.drags(b, dragHost{h.ID})
-	if !b.Hovered() && !b.Pressed() {
-		b.Background(tok.Inset)
-	} else {
-		kit.HoverFill(b, tok)
-	}
+	b.Background(ui.Transparent)
+	kit.Panel{Radius: kit.GroupRadius, Lifted: b.Hovered() || b.Pressed()}.Draw(c, tok, b)
 	n := len(a.liveSessions(h.ID))
 	b.Children(func() {
 		hostBadge(c, tok, h, 38, v.st.State, v.known)

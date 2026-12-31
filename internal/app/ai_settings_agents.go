@@ -291,7 +291,7 @@ func (a *App) acpAgentRow(c *ui.Context, m locales.Messages, tok theme.Tokens, f
 	// An agent missing its adapter can be taken off, not added.
 	acpChoiceRow(c, tok, "acp:agent:"+ag.ID, ag.Name, ag.Version, detail, tint, on, ag.Missing && !on, func() {
 		if icon := brands.Agent(ag.ID); icon != nil {
-			brandImage(c, icon, 20)
+			brandTile(c, icon, 26)
 		} else {
 			kit.SoftTile(c, icons.Robot, tok.TextMuted, 20)
 		}

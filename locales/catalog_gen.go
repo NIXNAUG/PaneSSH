@@ -3831,11 +3831,11 @@ func (msgs Messages) ImportSSHConfig() string {
 	return Catalog.Format(msgs.locale, "importSSHConfig", nil)
 }
 
-// QuickConnect says "Quick Connect"
+// QuickConnect says "Temporary Connection"
 // in the language the app shows.
 func QuickConnect() string { return In(i18n.Locale()).QuickConnect() }
 
-// QuickConnect says "Quick Connect"
+// QuickConnect says "Temporary Connection"
 // in the language of msgs.
 func (msgs Messages) QuickConnect() string {
 	return Catalog.Format(msgs.locale, "quickConnect", nil)
@@ -3851,34 +3851,14 @@ func (msgs Messages) QuickTarget() string {
 	return Catalog.Format(msgs.locale, "quickTarget", nil)
 }
 
-// QuickPassword says "Password, typed now"
+// QuickPassword says "Password"
 // in the language the app shows.
 func QuickPassword() string { return In(i18n.Locale()).QuickPassword() }
 
-// QuickPassword says "Password, typed now"
+// QuickPassword says "Password"
 // in the language of msgs.
 func (msgs Messages) QuickPassword() string {
 	return Catalog.Format(msgs.locale, "quickPassword", nil)
-}
-
-// QuickPasswordHint says "Leave empty to be asked"
-// in the language the app shows.
-func QuickPasswordHint() string { return In(i18n.Locale()).QuickPasswordHint() }
-
-// QuickPasswordHint says "Leave empty to be asked"
-// in the language of msgs.
-func (msgs Messages) QuickPasswordHint() string {
-	return Catalog.Format(msgs.locale, "quickPasswordHint", nil)
-}
-
-// QuickTempNote says "A temporary connection: nothing is saved, and its password is forgotten when its session closes."
-// in the language the app shows.
-func QuickTempNote() string { return In(i18n.Locale()).QuickTempNote() }
-
-// QuickTempNote says "A temporary connection: nothing is saved, and its password is forgotten when its session closes."
-// in the language of msgs.
-func (msgs Messages) QuickTempNote() string {
-	return Catalog.Format(msgs.locale, "quickTempNote", nil)
 }
 
 // QuickInvalid says "Type user@host:port, a host, or an ssh command."
@@ -11203,6 +11183,36 @@ func ImageFailed(detail string) string { return In(i18n.Locale()).ImageFailed(de
 // in the language of msgs.
 func (msgs Messages) ImageFailed(detail string) string {
 	return Catalog.Format(msgs.locale, "imageFailed", map[string]any{"detail": detail})
+}
+
+// PictureZoomIn says "Zoom in"
+// in the language the app shows.
+func PictureZoomIn() string { return In(i18n.Locale()).PictureZoomIn() }
+
+// PictureZoomIn says "Zoom in"
+// in the language of msgs.
+func (msgs Messages) PictureZoomIn() string {
+	return Catalog.Format(msgs.locale, "pictureZoomIn", nil)
+}
+
+// PictureZoomOut says "Zoom out"
+// in the language the app shows.
+func PictureZoomOut() string { return In(i18n.Locale()).PictureZoomOut() }
+
+// PictureZoomOut says "Zoom out"
+// in the language of msgs.
+func (msgs Messages) PictureZoomOut() string {
+	return Catalog.Format(msgs.locale, "pictureZoomOut", nil)
+}
+
+// PictureWhole says "Show the whole picture"
+// in the language the app shows.
+func PictureWhole() string { return In(i18n.Locale()).PictureWhole() }
+
+// PictureWhole says "Show the whole picture"
+// in the language of msgs.
+func (msgs Messages) PictureWhole() string {
+	return Catalog.Format(msgs.locale, "pictureWhole", nil)
 }
 
 // ImageDims says "{width} × {height} · {size}"

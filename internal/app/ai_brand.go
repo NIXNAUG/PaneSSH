@@ -19,11 +19,11 @@ func brandImage(c *ui.Context, icon *brands.Icon, size float32) {
 }
 
 // brandTile is a service's mark on a tile as large as those of the other
-// rows.
+// rows: a white one, in the dark too, where many marks would be too dark.
 func brandTile(c *ui.Context, icon *brands.Icon, size float32) {
-	tok := kit.Tokens(c)
-	ui.Box(c).Size(size, size).Shrink(0).Center().Radius(size * 0.26).Background(tok.Fill).Children(func() {
-		brandImage(c, icon, size*0.66)
+	ui.Box(c).Size(size, size).Shrink(0).Center().Radius(size*0.28).Background(ui.Hex("#FFFFFF")).
+		Shadow(0, 1, 4, 0, ui.RGBA(0x20, 0x18, 0x40, 0.24)).Children(func() {
+		ui.Image(c, icon.Light()).Label(icon.Name).Size(size*0.74, size*0.74).Shrink(0)
 	})
 }
 

@@ -324,8 +324,12 @@ func (a *App) chatSheetView(c *ui.Context, m locales.Messages) {
 	}, func(tok theme.Tokens) { a.prefBody(c, m, tok, p) })
 }
 
-// sparkleTile is the assistant's mark: sparkles on purple fading to blue.
-func sparkleTile(c *ui.Context, size float32) ui.Element {
+// sparkleTile is the assistant's mark: sparkles on purple fading to blue, or
+// as the theme shows it.
+func (a *App) sparkleTile(c *ui.Context, size float32) ui.Element {
+	if show := a.skin().emblem; show != nil {
+		return show(c.Key("sparkle"), size, icons.Sparkle.SVG, 0.56)
+	}
 	el := ui.Box(c.Key("sparkle")).Size(size, size).Shrink(0).Radius(size * 0.27).
 		LinearGradient(ui.LinearGradient{From: ui.Hex("#C04CE8"), To: ui.Hex("#4C7DF8"), Angle: 135}).Center()
 	el.Shadow(0, size*0.1, size*0.5, 0, ui.Hex("#A24CF0").Alpha(0.35))
@@ -358,7 +362,7 @@ func (a *App) chatEmpty(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mes
 	}
 	ui.Scroll(c.Key("aiempty")).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().Padding(theme.Space(5), theme.Space(4)).Gap(theme.Space(2)).AlignItems(ui.Center).Justify(ui.Center).Grow(1).Children(func() {
-			sparkleTile(c, size).Margin(0, 0, theme.Space(2), 0)
+			a.sparkleTile(c, size).Margin(0, 0, theme.Space(2), 0)
 			ui.Text(c, m.AiEmptyAsk()).FontSize(title).FontWeight(700).TextAlign(ui.Center).MaxWidth(520)
 			if page {
 				key := "chat:server"

@@ -396,7 +396,7 @@ func (a *App) shellNav(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 		next, dragged := -1, false // the page to go to, and whether the mark was dragged there
 		paint, on := func(p *ui.Painter, r ui.Rect, radius float32) { p.Fill(r, kit.NavChosen(tok), radius) }, tok.Accent
 		if chosen := a.skin().chosen; chosen != nil {
-			paint, on = chosen(c, nav, tok, w.shellView != shellViewPage || a.inSettings())
+			paint, on = chosen(c, nav, tok)
 		}
 		for i, label := range labels {
 			b := ui.ButtonBase(c.Key("shelltab:"+strconv.Itoa(i))).Label(label).Padding(0, theme.Space(4)).

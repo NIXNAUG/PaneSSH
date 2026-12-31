@@ -22,7 +22,7 @@ import (
 // panelCard is a card of a panel: its tile, its title and a muted note at
 // the end, over what fn builds.
 func panelCard(c *ui.Context, tok theme.Tokens, key string, ic *icons.Icon, tint ui.Color, title, note string, fn func()) {
-	ui.Column(c.Key(key)).FillWidth().Shrink(0).Radius(kit.GroupRadius).Background(tok.Inset).Padding(theme.Space(3.5)).Gap(theme.Space(3)).Children(func() {
+	kit.Panel{Radius: kit.GroupRadius}.Draw(c, tok, ui.Column(c.Key(key)).FillWidth().Shrink(0).Padding(theme.Space(3.5)).Gap(theme.Space(3))).Children(func() {
 		ui.Row(c).Gap(theme.Space(2.5)).AlignItems(ui.Center).FillWidth().Children(func() {
 			kit.Tile(c, ic, tint, 24)
 			ui.Text(c, title).FontSize(theme.Body).FontWeight(600).Grow(1).Shrink(1).SingleLine()
@@ -413,7 +413,7 @@ func (a *App) hostPanel(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	}
 	h := a.liveHost(cn.host)
 	temp, local := isTemp(h.ID), isLocal(h.ID)
-	ui.Column(c.Key("hosthero")).FillWidth().Shrink(0).Radius(kit.GroupRadius).Background(tok.Inset).Padding(theme.Space(3.5)).Gap(theme.Space(3)).Children(func() {
+	kit.Panel{Radius: kit.GroupRadius}.Draw(c, tok, ui.Column(c.Key("hosthero")).FillWidth().Shrink(0).Padding(theme.Space(3.5)).Gap(theme.Space(3))).Children(func() {
 		ui.Row(c).Gap(theme.Space(3)).AlignItems(ui.Center).FillWidth().Children(func() {
 			hostAvatar(c, tok, h, 40)
 			ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {

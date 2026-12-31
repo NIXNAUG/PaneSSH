@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"panessh/internal/data/settings"
+	"panessh/internal/ui/kit"
 	"panessh/internal/ui/theme"
 	"panessh/locales"
 )
@@ -57,6 +58,8 @@ func (a *App) View(c *ui.Context) {
 	// fill of their own.
 	a.ensureBackground()
 	imageBackground := a.hasBackground()
+	kit.SolidCards(imageBackground)
+	kit.HoldLight(c, a.terminalShown())
 	vibrant := c.Vibrancy()
 	clear := vibrant && a.settings.ChromeMaterial != settings.MaterialOpaque
 	a.clearContent = imageBackground || vibrant && a.settings.ContentMaterial == settings.MaterialTranslucent

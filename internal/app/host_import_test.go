@@ -73,7 +73,7 @@ func TestQuickConnect(t *testing.T) {
 	tt.Frame()
 	a.shellGo(shellTerminalsTab)
 	tt.Frame()
-	mustClick(t, tt, "Quick Connect")
+	mustClick(t, tt, "Temporary Connection")
 	tt.Frame()
 	if a.quick == nil {
 		t.Fatal("the button did not open quick connect")

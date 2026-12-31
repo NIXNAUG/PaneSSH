@@ -779,7 +779,7 @@ func (a *App) aboutPage(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 		v = "dev"
 	}
 	ui.Column(c.Key("aboutapp")).FillWidth().Padding(theme.Space(4), 0, theme.Space(1), 0).Gap(theme.Space(1.5)).AlignItems(ui.Center).Children(func() {
-		ui.Image(c, a.logo).Size(84, 84).Shrink(0).Radius(20).Label(m.AppName())
+		a.showLogo(c, 84, m.AppName())
 		ui.Text(c, m.AppName()).FontSize(theme.Title1).FontWeight(700).Margin(theme.Space(1), 0, 0, 0)
 	})
 	value := func(s string) func() {

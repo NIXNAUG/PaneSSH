@@ -21,6 +21,10 @@ func roundRect(p, half vec2, r float) float {
 
 func Fragment(dst vec4, pos vec2) vec4 {
 	size := rectSize()
+	d := -roundRect(pos-0.5*size, 0.5*size, Radius)
+	if Edge > 0 && d > Edge+0.6 {
+		return vec4(0)
+	}
 	var col vec3
 	if Pale == 0 {
 		col = light(pos+Origin, Area)
@@ -35,8 +39,13 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	}
 	alpha := Strength
 	if Edge > 0 {
-		d := -roundRect(pos-0.5*size, 0.5*size, Radius)
 		alpha *= smoothstep(0.0, 0.6, d) * (1 - smoothstep(Edge-0.6, Edge+0.6, d))
+	} else if Pale == 0 {
+		// Something with a thickness, lit from above.
+		y := pos.y / size.y
+		rim := 1 - smoothstep(0.4, 2.0, d)
+		col = mix(col, vec3(1), rim*0.55*clamp(1-1.6*y, 0, 1)+0.12*(1-smoothstep(0, 0.55, y)))
+		col *= 1 - rim*0.22*clamp(2*y-1, 0, 1) - 0.09*smoothstep(0.55, 1, y)
 	}
 	// Faint light has few steps between its colors: noise hides them.
 	n := fract(52.9829189*fract(dot(dst.xy, vec2(0.06711056, 0.00583715)))) - 0.5

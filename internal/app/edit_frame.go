@@ -45,7 +45,6 @@ func (a *App) editorFrame(c *ui.Context, cn *conn, ed *editState, tok theme.Toke
 	ui.Column(c.Key("editorwin")).Fill().TextColor(tok.Text).Children(func() {
 		a.editorBar(c, cn, ed, tok, m)
 		under := ui.Box(c.Key("edbody")).Grow(1).Shrink(1).FillWidth().MinHeight(0).Padding(paneGap / 2).Background(a.contentFill(tok.Canvas, canvasAlpha))
-		a.editorBackdrop(c, under, tok)
 		under.Children(func() {
 			files := func() { a.editorCard(c, "edpane", tok, func() { a.editorPane(c, cn, ed, tok, m) }) }
 			if a.settings.EditorTreeHidden {
@@ -86,7 +85,6 @@ func (a *App) editorBar(c *ui.Context, cn *conn, ed *editState, tok theme.Tokens
 	width, _ := c.Size()
 	row := ui.Row(c.Key("edbar")).Height(max(bandHeight(c), shellBarHeight)).Shrink(0).FillWidth().Background(a.chromeFill(tok.Canvas)).AlignItems(ui.Center).
 		DragWindow().KeepFocus().Padding(0, toolbarTrail(bar), 0, bar.Left+theme.Space(4)).Gap(theme.Space(2))
-	a.editorBackdrop(c, row, tok)
 	row.Children(func() {
 		if kit.RoundButton(c, tok, "folders", icons.Folder, m.EditorShowFolders(), !a.settings.EditorTreeHidden) {
 			a.toggleFolders()
@@ -133,23 +131,34 @@ func (a *App) editorTitle(c *ui.Context, cn *conn, ed *editState, tok theme.Toke
 	if !ew.local {
 		place = a.shellHostLabel(cn.host)
 	}
-	title, sub := place, ""
+	title, sub, dir := place, "", ""
 	if ed != nil {
-		title, sub = shownName(ed.name), place+" · "+shownName(sideDir(!ew.local, ed.path))
+		title, sub, dir = shownName(ed.name), place, shownName(sideDir(!ew.local, ed.path))
 	}
 	st := session.Status{State: session.Connected}
 	if !ew.local {
 		if st = cn.s.Status(); st.State != session.Connected {
-			sub = a.pv(a.statusText(m, cn.host, st, c.Now()))
+			sub, dir = a.pv(a.statusText(m, cn.host, st, c.Now())), ""
 		}
 	}
-	ui.Row(c.Key("edtitle")).Shrink(1).MinWidth(0).Clip().Margin(0, 0, 0, theme.Space(1)).Gap(theme.Space(2.5)).AlignItems(ui.Center).Children(func() {
-		hostBadge(c, tok, a.liveHost(cn.host), 32, st.State, !ew.local)
-		ui.Column(c).Shrink(1).MinWidth(0).Children(func() {
+	ui.Row(c.Key("edtitle")).Shrink(1).MinWidth(0).Clip().Margin(0, 0, 0, theme.Space(2)).Gap(theme.Space(3)).AlignItems(ui.Center).Children(func() {
+		hostBadge(c, tok, a.liveHost(cn.host), 36, st.State, !ew.local)
+		ui.Column(c).Shrink(1).MinWidth(0).Gap(theme.Space(0.75)).Children(func() {
 			ui.Text(c, title).FontSize(theme.Body).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
-			if sub != "" {
-				ui.Text(c, sub).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine().Shrink(1).MinWidth(0)
+			if sub == "" {
+				return
 			}
+			small := func(s string) ui.Element {
+				return ui.Text(c, s).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine().MinWidth(0)
+			}
+			ui.Row(c.Key("where")).MinWidth(0).Gap(theme.Space(1.25)).AlignItems(ui.Center).Children(func() {
+				small(sub).FontWeight(500).Shrink(1)
+				if dir != "" {
+					ui.Box(c).Size(1, 10).Shrink(0).Margin(0, theme.Space(0.75)).Background(tok.TextMuted.Alpha(0.45))
+					ui.Icon(c, icons.Folder.SVG).Size(13, 13).Shrink(0).TextColor(tok.TextMuted)
+					small(dir).Shrink(3) // the server's name gives way last
+				}
+			})
 		})
 	})
 }
@@ -261,7 +270,7 @@ func codeTheme(c *ui.Context, tok theme.Tokens, clear bool) *editor.Theme {
 	return th
 }
 
-// imageView is the picture of an image's tab, over its size.
+// imageView is the picture of an image's tab, over the buttons that zoom it.
 func (a *App) imageView(c *ui.Context, ed *editState, tok theme.Tokens, m locales.Messages) {
 	im := ed.img
 	ui.Box(c.Key("edimg:" + ed.path)).Grow(1).FillWidth().MinHeight(0).Center().Clip().Padding(theme.Space(4)).Children(func() {
@@ -278,9 +287,14 @@ func (a *App) imageView(c *ui.Context, ed *editState, tok theme.Tokens, m locale
 				ui.Text(c, msg).FontSize(theme.Footnote).TextColor(tok.TextMuted)
 			})
 		case im.bmp != nil:
-			ui.Image(c, im.bmp).Fill().Fit(ui.ScaleDown).Label(shownName(ed.name))
+			im.pic.view(c, im.bmp, shownName(ed.name))
 		}
 	})
+	if im.bmp != nil {
+		ui.Row(c.Key("edimgfoot")).FillWidth().Shrink(0).Padding(0, theme.Space(3), theme.Space(2)).Justify(ui.End).Children(func() {
+			im.pic.buttons(c, tok, m)
+		})
+	}
 }
 
 // editorTabs are the files open in an editor window, each in a tab.

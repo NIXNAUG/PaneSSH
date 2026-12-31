@@ -28,7 +28,7 @@ func (a *App) aiPane(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, tok
 	head := ui.Row(c.Key("aihead")).Shrink(0).FillWidth().Height(52).Padding(0, theme.Space(2), 0, theme.Space(3)).Gap(theme.Space(1)).AlignItems(ui.Center).
 		Drag(dragSession{ID: cn.id})
 	head.Children(func() {
-		sparkleTile(c, 26)
+		a.sparkleTile(c, 26)
 		ui.Column(c.Key("aititle")).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Start).Gap(0).Children(func() {
 			a.chatModel(c, cn, tok, m, theme.Footnote)
 			ui.Row(c).Padding(0, theme.Space(2)).MinWidth(0).Children(func() { a.chatStatus(c, cn, tok, m) })

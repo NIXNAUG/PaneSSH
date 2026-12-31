@@ -41,7 +41,11 @@ func (a *App) unlockView(c *ui.Context) {
 }
 
 func (a *App) secretsBanner(c *ui.Context, m locales.Messages, tok theme.Tokens) {
-	ui.Row(c.Key("secrets-status")).FillWidth().Padding(theme.Space(2)).Gap(theme.Space(2)).AlignItems(ui.Center).Children(func() {
+	row := ui.Row(c.Key("secrets-status")).FillWidth().Padding(theme.Space(1), theme.Space(4), theme.Space(1), theme.Space(6)).Gap(theme.Space(2)).AlignItems(ui.Center)
+	if !a.p.Phone {
+		a.skinBackdrop(c, row, tok)
+	}
+	row.Children(func() {
 		ui.Text(c, m.SecretsLockedTitle()).FontSize(theme.Caption).TextColor(tok.TextMuted)
 		ui.Spacer(c)
 		label := m.SecretsRetry()

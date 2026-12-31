@@ -108,8 +108,7 @@ func (a *App) serverBody(c *ui.Context, m locales.Messages, tok theme.Tokens, v 
 func (a *App) serverOffline(c *ui.Context, m locales.Messages, tok theme.Tokens, v hostView) {
 	text, failed := a.connectText(m, v, c.Now())
 	waiting := v.known && !failed && v.st.State != session.Closed
-	ui.Column(c.Key("offline")).FillWidth().Padding(theme.Space(12), theme.Space(6)).Gap(theme.Space(3)).AlignItems(ui.Center).
-		Radius(kit.GroupRadius).Background(tok.Inset).Children(func() {
+	kit.Panel{Radius: kit.GroupRadius}.Draw(c, tok, ui.Column(c.Key("offline")).FillWidth().Padding(theme.Space(12), theme.Space(6)).Gap(theme.Space(3)).AlignItems(ui.Center)).Children(func() {
 		if waiting {
 			ui.Spinner(c)
 		} else {
@@ -183,8 +182,7 @@ func (a *App) serverGauges(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 	}
 	ui.Row(c.Key("gauges")).Wrap().Gap(theme.Space(2.5)).FillWidth().AlignItems(ui.Stretch).Children(func() {
 		for _, g := range cells {
-			ui.Column(c.Key(g.key)).Grow(1).Shrink(1).Basis(least + 10).MinWidth(least).Padding(theme.Space(4)).Gap(theme.Space(2.5)).
-				Radius(theme.RadiusCard).Background(tok.Inset).Children(func() {
+			kit.Panel{Radius: theme.RadiusCard}.Draw(c, tok, ui.Column(c.Key(g.key)).Grow(1).Shrink(1).Basis(least+10).MinWidth(least).Padding(theme.Space(4)).Gap(theme.Space(2.5))).Children(func() {
 				ui.Row(c).FillWidth().Gap(theme.Space(2)).AlignItems(ui.Baseline).Children(func() {
 					ui.Text(c, g.label).FontSize(theme.Body).FontWeight(600).TextColor(tok.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					ui.Text(c, g.value).FontSize(theme.Title1).FontWeight(700).SingleLine()
@@ -214,7 +212,7 @@ func (a *App) serverSessions(c *ui.Context, m locales.Messages, tok theme.Tokens
 		}
 	})
 	note := func(text string, busy bool) {
-		ui.Row(c.Key("tmuxnote")).FillWidth().Padding(theme.Space(6)).Gap(theme.Space(2)).Center().Radius(kit.GroupRadius).Background(tok.Inset).Children(func() {
+		kit.Panel{Radius: kit.GroupRadius}.Draw(c, tok, ui.Row(c.Key("tmuxnote")).FillWidth().Padding(theme.Space(6)).Gap(theme.Space(2)).Center()).Children(func() {
 			if busy {
 				ui.Spinner(c)
 			}
@@ -278,8 +276,9 @@ func (a *App) sessionCard(c *ui.Context, m locales.Messages, tok theme.Tokens, s
 			st = s.cn.s.Status().State
 		}
 	}
-	b := ui.ButtonBase(c.Key("live:"+s.key())).Label(label+" "+name).Column().FillWidth().Padding(theme.Space(3)).Gap(theme.Space(2.5)).
-		Radius(kit.GroupRadius).Background(tok.Inset).Border(1, tok.Inset).AlignItems(ui.Stretch).Justify(ui.Start).Cursor(ui.CursorPointer)
+	b := ui.ButtonBase(c.Key("live:" + s.key())).Label(label + " " + name).Column().FillWidth().Padding(theme.Space(3)).Gap(theme.Space(2.5)).
+		AlignItems(ui.Stretch).Justify(ui.Start).Cursor(ui.CursorPointer)
+	kit.Panel{Radius: kit.GroupRadius}.Draw(c, tok, b).Border(1, ui.Transparent)
 	if b.Hovered() {
 		b.Border(1, tok.Accent.Alpha(0.6))
 	}

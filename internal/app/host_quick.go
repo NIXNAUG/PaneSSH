@@ -265,14 +265,13 @@ func (a *App) quickView(c *ui.Context, m locales.Messages) {
 				})
 				if f.auth == choices[0].label {
 					ui.Field(c, m.FieldPassword(), func() {
-						in := kit.TextInput(c.Key("q:pw"), &f.password).Password().Placeholder(m.QuickPasswordHint())
+						in := kit.TextInput(c.Key("q:pw"), &f.password).Password()
 						if in.Submitted() {
 							a.QuickConnect(m)
 						}
 					})
 				}
 			})
-			ui.Text(c, m.QuickTempNote()).FontSize(theme.Footnote).TextColor(tok.TextMuted)
 			if f.err != "" {
 				ui.Text(c, f.err).FontSize(theme.Footnote).TextColor(tok.Danger)
 			}

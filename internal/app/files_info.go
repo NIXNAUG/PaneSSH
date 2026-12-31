@@ -475,6 +475,7 @@ type previewState struct {
 	images  []sftpsvc.Entry
 	at      int
 	bmp     *ui.Bitmap
+	pic     picture // how bmp shows
 	err     string
 	big     bool // too large to show
 	loading bool
@@ -521,6 +522,7 @@ func (a *App) loadPreview(cn *conn) {
 		p.cancel()
 	}
 	e := p.images[p.at]
+	p.pic.reset()
 	p.bmp, p.err, p.big, p.loading, p.cancel = nil, "", false, false, nil
 	if e.Size > previewLimit {
 		p.big = true
@@ -653,15 +655,20 @@ func (a *App) previewView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.M
 						ui.Text(c, msg).FontSize(theme.Footnote).TextColor(tok.TextMuted)
 					})
 				case p.bmp != nil:
-					ui.Image(c, p.bmp).Fill().Fit(ui.ScaleDown).Label(shownName(e.Name))
+					p.pic.view(c, p.bmp, shownName(e.Name))
 				}
 			})
 			if p.bmp != nil {
 				bw, bh := p.bmp.Size()
-				ui.Text(c, m.ImageDims(strconv.Itoa(bw), strconv.Itoa(bh), humanSize(e.Size))).FontSize(theme.Footnote).TextColor(tok.TextMuted)
+				ui.Row(c.Key("imgfoot")).FillWidth().Height(28).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, m.ImageDims(strconv.Itoa(bw), strconv.Itoa(bh), humanSize(e.Size))).FontSize(theme.Footnote).TextColor(tok.TextMuted)
+					ui.Spacer(c)
+					p.pic.buttons(c, tok, m)
+				})
 			}
 		})
 	}), tok)
+	p.pic.shortcuts(panel)
 	if many {
 		switch {
 		case panel.OverlayShortcut(0, ui.KeyLeft):

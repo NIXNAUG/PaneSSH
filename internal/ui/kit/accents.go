@@ -22,6 +22,9 @@ type Accents struct {
 	// Tile draws a tile of tint on el, a square, with ic on it; soft is
 	// lightly tinted, with the icon in the tint. nil draws the usual one.
 	Tile func(c *ui.Context, el ui.Element, ic *icons.Icon, tint ui.Color, soft bool)
+	// Panel draws the surface of a card or of a tile on one on el; nil draws
+	// the usual ones.
+	Panel func(c *ui.Context, tok theme.Tokens, el ui.Element, l Panel)
 	// Gauge draws g on el.
 	Gauge func(c *ui.Context, el ui.Element, g Gauge)
 	// Levels returns the colors of what tells of a low level and of a high

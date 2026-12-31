@@ -96,7 +96,7 @@ PaneSSH 是一款原生 SSH / SFTP 客户端，支持 Windows 和 macOS，并提
   - 提供询问、自动审核和完全允许三种权限
 
 - **服务器与凭据**
-  - 从 `~/.ssh/config` 导入，或通过 `user@host:port` 快速连接
+  - 从 `~/.ssh/config` 导入，或通过 `user@host:port` 临时连接
   - 支持密码、OpenSSH / PEM / PuTTY 密钥、OpenSSH 证书和 SSH Agent
   - 支持多级跳板机和 HTTP / SOCKS5 代理
   - 加密备份服务器、凭据和设置，可在其他电脑上恢复
