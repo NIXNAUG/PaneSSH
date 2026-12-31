@@ -80,9 +80,9 @@ func (s *session) receive(sink xfer.Sink, cur **incoming) error {
 		case zrqinit:
 			err = s.zrinit()
 		case zsinit:
-			if _, _, err := s.r.subpacket(s.timeout, 1024, h.crc32); err != nil {
-				if !recoverable(err) {
-					return err
+			if _, _, perr := s.r.subpacket(s.timeout, 1024, h.crc32); perr != nil {
+				if !recoverable(perr) {
+					return perr
 				}
 				if errs++; errs > maxRetries {
 					return errRetries
