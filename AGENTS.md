@@ -38,6 +38,7 @@
 
 - **设置项下面不加说明文字**。名字要自己说得清；只有涉及权限、AI 会不会直接执行命令，或者输入框的取值范围，才加一行短的。
 - 设置项用 `settings_group.go` 里的 `row`、`toggle`、`choice`、`pick`，并登记到 `settings_search.go` 的 `settingEntries`，否则搜不到（有测试检查）。
+- 界面主题在 `internal/app/skins.go`，新主题加一项即可；已有主题的 `id` 存在用户设置里，不要改。
 - 只有图标的按钮用 `kit.IconButton`，必须有 `Label`。
 - 分屏之间用 `kit.GutterSplit`：平时没有分隔线，鼠标移上去才出现。
 - 弹出的表单用 `kit.Sheet`，第一个输入框要自动获得焦点（`kit.FocusHold`）。外面包 `kit.Modal`，宽度用 `kit.SheetWidth`，手机上才放得下、不被键盘挡住。
@@ -48,7 +49,7 @@
 
 - 操作图标只用 Remix Icon **v4.8.0**（`internal/ui/icons/svg/`）。4.9 起换了许可，不要升级。
 - 文件图标只用 Material Icon Theme，AI 品牌图标只用 LobeHub，都已放在仓库里，不在运行时下载。
-- 软件图标的源文件是 `icon/logo.jpg`，改完运行 `go run icon/gen.go`，不要手改生成的文件。
+- 软件图标的源文件是 `icon/logo.jpg`，改完运行 `go run icon/gen.go`，不要手改生成的文件。26.5 用的是新年图标，由 `icon/newyear.go` 画出；换回平时的图标，运行 `go run icon/gen.go` 和 `go run icon/traygen.go`。
 
 ## 快捷键
 

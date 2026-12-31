@@ -5,6 +5,8 @@
 //
 //	go run icon/gen.go
 //
+// With -newyear it renders the New Year edition's, drawn by newyear.go.
+//
 // It writes resources/icon.png, a rounded square nearly edge to edge, which
 // mygo build turns into the Windows and Linux icons; icon/mac.icns, the
 // macOS icon on Apple's grid (an 824px rounded square in 1024px, with its
@@ -18,12 +20,14 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"flag"
 	"fmt"
 	"image"
 	"image/color"
 	stddraw "image/draw"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"log"
 	"math"
 	"os"
@@ -38,14 +42,12 @@ const size = 1024
 const uiSize = 256
 
 func main() {
-	f, err := os.Open("icon/logo.jpg")
-	if err != nil {
-		log.Fatal(err)
-	}
-	logo, err := jpeg.Decode(f)
-	f.Close()
-	if err != nil {
-		log.Fatal(err)
+	newYear := flag.Bool("newyear", false, "render the New Year edition's icon")
+	flag.Parse()
+	logo := read("icon/logo.jpg", jpeg.Decode)
+	plain := logo // what the smallest sizes show
+	if *newYear {
+		logo, plain = read("icon/newyear.png", png.Decode), read("icon/newyear-small.png", png.Decode)
 	}
 
 	if err := writePNG("resources/icon.png", rounded(logo, 40, false)); err != nil {
@@ -55,20 +57,36 @@ func main() {
 	if err := writePNG("resources/icon-dev.png", mac); err != nil {
 		log.Fatal(err)
 	}
-	if err := writePNG("mobile/icon.png", adaptive(logo)); err != nil {
-		log.Fatal(err)
-	}
-	if err := storeAssets("packaging/store/Assets", rounded(logo, 40, false)); err != nil {
-		log.Fatal(err)
+	// The phone app has no New Year edition, nor has the store's package.
+	if !*newYear {
+		if err := writePNG("mobile/icon.png", adaptive(logo)); err != nil {
+			log.Fatal(err)
+		}
+		if err := storeAssets("packaging/store/Assets", rounded(logo, 40, false)); err != nil {
+			log.Fatal(err)
+		}
 	}
 	small := image.NewRGBA(image.Rect(0, 0, uiSize, uiSize))
-	draw.CatmullRom.Scale(small, small.Bounds(), logo, logo.Bounds(), draw.Src, nil)
+	draw.CatmullRom.Scale(small, small.Bounds(), plain, plain.Bounds(), draw.Src, nil)
 	if err := writePNG("icon/logo-ui.png", small); err != nil {
 		log.Fatal(err)
 	}
-	if err := writeICNS("icon/mac.icns", mac); err != nil {
+	if err := writeICNS("icon/mac.icns", mac, rounded(plain, 100, true)); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func read(path string, decode func(io.Reader) (image.Image, error)) image.Image {
+	f, err := os.Open(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer f.Close()
+	img, err := decode(f)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return img
 }
 
 // storeAssets writes to dir the pictures AppxManifest.xml names, each in the
@@ -243,15 +261,20 @@ func writePNG(path string, img image.Image) error {
 	return f.Close()
 }
 
-// writeICNS writes img at every macOS icon size, as PNGs in an .icns.
-func writeICNS(path string, img *image.RGBA) error {
+// writeICNS writes img at every macOS icon size, as PNGs in an .icns, with
+// plain in its place at the smallest.
+func writeICNS(path string, img, plain *image.RGBA) error {
 	var body bytes.Buffer
 	for _, e := range []struct {
 		kind string
 		px   int
 	}{{"ic11", 32}, {"ic12", 64}, {"ic07", 128}, {"ic13", 256}, {"ic08", 256}, {"ic14", 512}, {"ic09", 512}, {"ic10", 1024}} {
 		small := image.NewRGBA(image.Rect(0, 0, e.px, e.px))
-		draw.CatmullRom.Scale(small, small.Bounds(), img, img.Bounds(), draw.Src, nil)
+		from := img
+		if e.px <= 64 {
+			from = plain
+		}
+		draw.CatmullRom.Scale(small, small.Bounds(), from, from.Bounds(), draw.Src, nil)
 		var b bytes.Buffer
 		if err := png.Encode(&b, small); err != nil {
 			return err
