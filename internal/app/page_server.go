@@ -163,8 +163,7 @@ func (a *App) serverGauges(c *ui.Context, m locales.Messages, tok theme.Tokens, 
 		if g.TempOK {
 			sub = a.fmtTemp(float64(g.Temp), 0)
 		}
-		// A busy GPU is what a training wants: no warning color for its load.
-		add(fmt.Sprintf("gpu%d", i), name, fmtPct(float64(g.Util)), sub, gauge{pct: float64(g.Util), ok: g.UtilOK, calm: true})
+		add(fmt.Sprintf("gpu%d", i), name, fmtPct(float64(g.Util)), sub, gauge{pct: float64(g.Util), ok: g.UtilOK})
 		mem, pct := gpuMem(g)
 		switch {
 		case g.Shared && mem == "":

@@ -27,3 +27,23 @@ func TestGaugeLevels(t *testing.T) {
 		t.Errorf("not redder the fuller: %v, then %v", a, b)
 	}
 }
+
+// Without one, a gauge is green, orange as it fills and then red, redder
+// with every step.
+func TestGaugeColor(t *testing.T) {
+	for name, tok := range map[string]theme.Tokens{"light": theme.LightTokens(), "dark": theme.DarkTokens()} {
+		for pct, want := range map[float64]ui.Color{0: tok.Success, 20: tok.Success, 60: tok.Warning, 90: tok.Danger, 120: tok.Danger} {
+			if got := GaugeColor(tok, pct, true); got != want {
+				t.Errorf("%s, %v%%: %v, want %v", name, pct, got, want)
+			}
+		}
+		last := 9.0
+		for pct := 20.0; pct <= 90; pct += 5 {
+			hue, _, _ := hsl(GaugeColor(tok, pct, true))
+			if hue >= last {
+				t.Errorf("%s, %v%%: hue %.2f, no redder than %.2f", name, pct, hue, last)
+			}
+			last = hue
+		}
+	}
+}

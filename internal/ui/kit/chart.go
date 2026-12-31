@@ -7,7 +7,8 @@ import (
 	"panessh/internal/ui/theme"
 )
 
-// GaugeColor is the color of a gauge at pct, muted when it is not known.
+// GaugeColor is the color of a gauge at pct, muted when it is not known:
+// green, and over yellow and orange to red the fuller it is.
 func GaugeColor(tok theme.Tokens, pct float64, ok bool) ui.Color {
 	if !ok {
 		return tok.TextMuted
@@ -16,13 +17,11 @@ func GaugeColor(tok theme.Tokens, pct float64, ok bool) ui.Color {
 		low, high := a.Levels(tok)
 		return Mix(low, high, Heat(pct))
 	}
-	switch {
-	case pct >= 90:
-		return tok.Danger
-	case pct >= 75:
-		return tok.Warning
+	const low, mid, high = 20, 60, 90
+	if pct < mid {
+		return mixHue(tok.Success, tok.Warning, max(pct-low, 0)/(mid-low))
 	}
-	return tok.Success
+	return mixHue(tok.Warning, tok.Danger, min((pct-mid)/(high-mid), 1))
 }
 
 // Heat is how much of a warning a level of pct is, from 0 to 1: none up to

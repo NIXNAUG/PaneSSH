@@ -77,28 +77,56 @@ func Swatch(c *ui.Context, key, label string, color ui.Color, size float32, on b
 // turnHue is c with its hue turned by degrees, and lighter by light, from
 // -1 to 1. A gray stays gray.
 func turnHue(c ui.Color, degrees, light float64) ui.Color {
+	h, s, l := hsl(c)
+	return ofHSL(h+degrees/60, s, min(max(l+light, 0), 1), c.A)
+}
+
+// mixHue is the color t of the way from a to b, around the wheel by the
+// shorter way: from green to orange it is yellow, where Mix has a brown.
+// Halfway it is quieter and darker than both: yellow glares, and text in it
+// is hard to read.
+func mixHue(a, b ui.Color, t float64) ui.Color {
+	switch t {
+	case 0:
+		return a
+	case 1:
+		return b
+	}
+	ha, sa, la := hsl(a)
+	hb, sb, lb := hsl(b)
+	turn := math.Mod(hb-ha+9, 6) - 3
+	far := math.Abs(turn) * 4 * t * (1 - t)
+	return ofHSL(ha+turn*t, (sa+(sb-sa)*t)*(1-0.03*far), la+(lb-la)*t-0.018*far, a.A)
+}
+
+// hsl is c as a hue from 0 to 6, a saturation and a lightness.
+func hsl(c ui.Color) (h, s, l float64) {
 	r, g, b := float64(c.R)/255, float64(c.G)/255, float64(c.B)/255
 	hi, lo := max(r, g, b), min(r, g, b)
 	l, d := (hi+lo)/2, hi-lo
-	var h, s float64
-	if d > 0 {
-		s = d / (1 - math.Abs(2*l-1))
-		switch hi {
-		case r:
-			h = math.Mod((g-b)/d+6, 6)
-		case g:
-			h = (b-r)/d + 2
-		default:
-			h = (r-g)/d + 4
-		}
+	if d == 0 {
+		return 0, 0, l
 	}
-	h = math.Mod(h+degrees/60+12, 6)
-	l = min(max(l+light, 0), 1)
+	switch hi {
+	case r:
+		h = math.Mod((g-b)/d+6, 6)
+	case g:
+		h = (b-r)/d + 2
+	default:
+		h = (r-g)/d + 4
+	}
+	return h, d / (1 - math.Abs(2*l-1)), l
+}
+
+// ofHSL is the color of a hue, which may be off the wheel by a turn or two, a
+// saturation and a lightness.
+func ofHSL(h, s, l float64, alpha uint8) ui.Color {
+	h = math.Mod(h+12, 6)
 	k := (1 - math.Abs(2*l-1)) * s
 	x := k * (1 - math.Abs(math.Mod(h, 2)-1))
 	rgb := [][3]float64{{k, x, 0}, {x, k, 0}, {0, k, x}, {0, x, k}, {x, 0, k}, {k, 0, x}}[int(h)%6]
 	to := func(v float64) uint8 { return uint8(math.Round(255 * min(max(v+l-k/2, 0), 1))) }
 	out := ui.RGB(to(rgb[0]), to(rgb[1]), to(rgb[2]))
-	out.A = c.A
+	out.A = alpha
 	return out
 }

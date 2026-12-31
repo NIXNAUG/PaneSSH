@@ -323,7 +323,7 @@ func (a *App) gpuCard(c *ui.Context, m locales.Messages, tok theme.Tokens, rd se
 			if g.TempOK {
 				name += " · " + a.fmtTemp(float64(g.Temp), 0)
 			}
-			meterRow(c, tok, gauge{label: name, pct: float64(g.Util), ok: g.UtilOK, calm: true})
+			meterRow(c, tok, gauge{label: name, pct: float64(g.Util), ok: g.UtilOK})
 			if mem, pct := gpuMem(g); mem != "" {
 				meterRow(c, tok, gauge{label: vramName(m, g), sub: mem, pct: pct, ok: true})
 			}

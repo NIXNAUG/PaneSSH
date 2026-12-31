@@ -282,15 +282,9 @@ type gauge struct {
 	label, sub string
 	pct        float64
 	ok         bool
-	// calm keeps the color of a normal reading however full it is: a busy
-	// GPU is what a training wants.
-	calm bool
 }
 
 func (g gauge) color(tok theme.Tokens) ui.Color {
-	if g.calm {
-		return kit.GaugeColor(tok, 0, g.ok)
-	}
 	return kit.GaugeColor(tok, g.pct, g.ok)
 }
 
@@ -298,10 +292,7 @@ func (g gauge) color(tok theme.Tokens) ui.Color {
 func (g gauge) draw(tok theme.Tokens, width float32) kit.Gauge {
 	d := kit.Gauge{Color: g.color(tok), Width: width}
 	if g.ok {
-		d.Share = g.pct / 100
-		if !g.calm {
-			d.Heat = kit.Heat(g.pct)
-		}
+		d.Share, d.Heat = g.pct/100, kit.Heat(g.pct)
 	}
 	return d
 }
@@ -345,7 +336,7 @@ func (a *App) cardGauges(m locales.Messages, rd session.Reading) []gauge {
 // gpuGauge is the load of all the GPUs together, their average, over the
 // memory used of what they have.
 func gpuGauge(gpus []session.GPU) gauge {
-	g := gauge{label: "GPU", calm: true}
+	g := gauge{label: "GPU"}
 	if len(gpus) > 1 {
 		g.label = fmt.Sprintf("GPU ×%d", len(gpus))
 	}
@@ -670,7 +661,7 @@ func (a *App) vramLine(c *ui.Context, m locales.Messages, tok theme.Tokens, g se
 // temperature.
 func (a *App) gpuLine(c *ui.Context, tok theme.Tokens, i int, g session.GPU) {
 	mem, _ := gpuMem(g)
-	a.cardLine(c, tok, fmt.Sprintf("gpu:%d", i), gauge{label: fmt.Sprintf("GPU %d", i), pct: float64(g.Util), ok: g.UtilOK, calm: true}, mem, g)
+	a.cardLine(c, tok, fmt.Sprintf("gpu:%d", i), gauge{label: fmt.Sprintf("GPU %d", i), pct: float64(g.Util), ok: g.UtilOK}, mem, g)
 }
 
 // compactCard is the card on one line of rings, with the totals of its
