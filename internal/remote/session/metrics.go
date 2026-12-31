@@ -1711,7 +1711,7 @@ read_load_bsd() {
 }
 
 read_net_bsd() {
-  data=$(netstat -ib 2>/dev/null) || return 0
+  data=$(netstat -ibn 2>/dev/null) || return 0
   nics=0
   _ifs=$IFS
   IFS=$nl
