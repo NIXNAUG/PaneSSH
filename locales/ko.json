@@ -94,6 +94,8 @@
   "shellAllServers": "모든 서버",
   "shellLocalHint": "이 기기의 다운로드 및 파일",
   "shellNoHosts": "서버가 없습니다. +로 추가하거나 가져오세요.",
+  "newYearTitle": "{year}년 새해 복 많이 받으세요",
+  "newYearWish": "올해도 안정적인 연결과 순조로운 작업을 기원합니다.",
   "shellNoSessions": "활성 세션이 없습니다",
   "shellBack": "뒤로",
   "shellAdd": "서버 추가",

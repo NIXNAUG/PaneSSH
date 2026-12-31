@@ -94,6 +94,8 @@
   "shellAllServers": "全部伺服器",
   "shellLocalHint": "此裝置上的下載與檔案",
   "shellNoHosts": "還沒有伺服器，點擊 + 新增或匯入。",
+  "newYearTitle": "新年快樂，{year}",
+  "newYearWish": "願新的一年連線穩定，任務順利。",
   "shellNoSessions": "沒有活躍工作階段",
   "shellBack": "返回",
   "shellAdd": "新增伺服器",

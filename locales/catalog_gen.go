@@ -997,6 +997,26 @@ func (msgs Messages) ShellNoHosts() string {
 	return Catalog.Format(msgs.locale, "shellNoHosts", nil)
 }
 
+// NewYearTitle says "Happy New Year, {year}"
+// in the language the app shows.
+func NewYearTitle(year string) string { return In(i18n.Locale()).NewYearTitle(year) }
+
+// NewYearTitle says "Happy New Year, {year}"
+// in the language of msgs.
+func (msgs Messages) NewYearTitle(year string) string {
+	return Catalog.Format(msgs.locale, "newYearTitle", map[string]any{"year": year})
+}
+
+// NewYearWish says "May your connections hold and your jobs finish well."
+// in the language the app shows.
+func NewYearWish() string { return In(i18n.Locale()).NewYearWish() }
+
+// NewYearWish says "May your connections hold and your jobs finish well."
+// in the language of msgs.
+func (msgs Messages) NewYearWish() string {
+	return Catalog.Format(msgs.locale, "newYearWish", nil)
+}
+
 // ShellNoSessions says "No active sessions"
 // in the language the app shows.
 func ShellNoSessions() string { return In(i18n.Locale()).ShellNoSessions() }

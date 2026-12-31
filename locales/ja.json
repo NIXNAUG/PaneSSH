@@ -94,6 +94,8 @@
   "shellAllServers": "すべてのサーバー",
   "shellLocalHint": "このデバイスのダウンロードとファイル",
   "shellNoHosts": "サーバーがまだありません。+ から追加またはインポートしてください。",
+  "newYearTitle": "{year}年 明けましておめでとうございます",
+  "newYearWish": "今年も安定した接続と、順調な作業をお祈りします。",
   "shellNoSessions": "アクティブセッションはありません",
   "shellBack": "戻る",
   "shellAdd": "サーバーを追加",

@@ -94,6 +94,8 @@
   "shellAllServers": "All servers",
   "shellLocalHint": "Downloads and files on this device",
   "shellNoHosts": "No servers yet. Use + to add or import one.",
+  "newYearTitle": "Happy New Year, {year}",
+  "newYearWish": "May your connections hold and your jobs finish well.",
   "shellNoSessions": "No active sessions",
   "shellBack": "Back",
   "shellAdd": "Add server",

@@ -50,6 +50,8 @@ type Settings struct {
 	// does not want to hear of.
 	Updates    string `json:"updates,omitempty"`
 	SkipUpdate string `json:"skipUpdate,omitempty"`
+	// NewYearSeen is the year whose greeting the user closed.
+	NewYearSeen int `json:"newYearSeen,omitempty"`
 	// ServerSort orders the dashboard's servers by name: "", the default,
 	// from A to Z, or ServerSortDesc.
 	ServerSort string `json:"serverSort,omitempty"`

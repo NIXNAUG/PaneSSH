@@ -94,6 +94,8 @@
   "shellAllServers": "全部服务器",
   "shellLocalHint": "此设备上的下载与文件",
   "shellNoHosts": "还没有服务器，点击 + 新建或导入。",
+  "newYearTitle": "新年快乐，{year}",
+  "newYearWish": "愿新的一年连接稳定，任务顺利。",
   "shellNoSessions": "没有活跃会话",
   "shellBack": "返回",
   "shellAdd": "添加服务器",

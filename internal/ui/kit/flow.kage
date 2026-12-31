@@ -1,0 +1,50 @@
+package main
+
+// Light flowing over violet: lavender, pink and peach drift across it, more
+// of them to the right, where no text is.
+
+var Phase float
+// Edge, in DIPs, leaves the light only along the outline, that wide, with
+// corners of Radius; 0 fills the rectangle.
+var Edge float
+var Radius float
+
+func roundRect(p, half vec2, r float) float {
+	q := abs(p) - half + r
+	return length(max(q, 0)) + min(max(q.x, q.y), 0) - r
+}
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	size := rectSize()
+	uv := pos / size
+	t := Phase
+	x := uv.x + 0.09*sin(uv.y*2.6+t*0.7) + 0.05*sin(uv.x*6.0-t*0.9)
+	y := uv.y + 0.18*sin(uv.x*4.0+t*0.5)
+
+	violet := vec3(0.47, 0.28, 0.90)
+	indigo := vec3(0.41, 0.31, 0.93)
+	lavender := vec3(0.71, 0.64, 0.98)
+	pink := vec3(0.95, 0.68, 0.87)
+	peach := vec3(0.93, 0.68, 0.56)
+
+	col := mix(violet, indigo, 0.5+0.5*sin(x*5.0-t*0.6))
+	room := smoothstep(0.35, 0.95, x)
+	if Edge > 0 {
+		room = 1
+	}
+	band := 0.5 + 0.5*sin(x*7.5+y*1.6-t*0.8)
+	col = mix(col, lavender, room*0.85*smoothstep(0.35, 1.0, band))
+	col = mix(col, pink, room*0.80*smoothstep(0.55, 1.0, 0.5+0.5*sin(x*6.2-y*1.9-t*0.55+1.7)))
+	col = mix(col, peach, room*0.65*smoothstep(0.72, 1.0, 0.5+0.5*sin(x*5.1+y*2.4-t*0.45+3.6)))
+	// A thin streak of light passes now and then.
+	s := fract(t*0.045) * 1.8 - 0.4
+	streak := exp(-pow((uv.x-0.25*uv.y-s)*9.0, 2.0))
+	col = mix(col, vec3(1), streak*0.22)
+
+	alpha := 1.0
+	if Edge > 0 {
+		d := -roundRect(pos-0.5*size, 0.5*size, Radius)
+		alpha = smoothstep(0.0, 0.6, d) * (1 - smoothstep(Edge-0.6, Edge+0.6, d))
+	}
+	return vec4(col*alpha, alpha)
+}

@@ -77,6 +77,7 @@ func (a *App) shellMetricsPage(c *ui.Context, m locales.Messages, tok theme.Toke
 		a.peekTmux(c, w) // the jobs of the cards
 	}
 	a.shellPage(c, "shellmetrics", m.ShellMetrics(), func() {
+		a.newYearCard(c, m)
 		hosts := a.metricHosts()
 		if len(hosts) == 0 {
 			a.shellEmptyHosts(c, m, tok)

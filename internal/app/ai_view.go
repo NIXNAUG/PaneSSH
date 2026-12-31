@@ -486,6 +486,9 @@ func (a *App) aiComposer(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Me
 		if paths := box.DroppedFiles(); len(paths) > 0 && !steering {
 			a.attachPaths(cn, paths)
 		}
+		if cn.ai.running && !drag {
+			kit.FlowEdge(c, box, 20, 2)
+		}
 		box.Border(1, edge).Children(func() {
 			if drag {
 				ui.Text(c.Key("aidrop"), m.AiDropFiles()).FontSize(theme.Footnote).TextColor(tok.Accent).Padding(theme.Space(1), theme.Space(2), 0, theme.Space(2))
