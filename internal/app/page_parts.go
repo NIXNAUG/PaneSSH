@@ -52,7 +52,7 @@ func shellPageWith(c *ui.Context, key string, head, body func()) {
 			ui.Row(c.Key("shellhead")).FillWidth().Shrink(0).Padding(theme.Space(1), theme.Space(6), theme.Space(3), theme.Space(6)).
 				Gap(theme.Space(3)).AlignItems(ui.Center).Children(head)
 		}
-		ui.Scroll(c.Key("shellscroll")).Grow(1).Shrink(1).MinHeight(0).FillWidth().
+		kit.FadeScroll(c, ui.Scroll(c.Key("shellscroll")), nil).Grow(1).Shrink(1).MinHeight(0).FillWidth().
 			Padding(0, pageEdge(c), theme.Space(6), pageEdge(c)).Children(body)
 	})
 }

@@ -67,6 +67,7 @@ var settingEntries = []settingEntry{
 	{prefNotify, locales.Messages.ExternalNotify, icons.ExternalEdit, 7},
 	{prefNotify, locales.Messages.NotificationTest, icons.Send, 0},
 	{prefAppearance, locales.Messages.Theme, icons.Appearance, 2},
+	{prefAppearance, locales.Messages.NewYearShow, icons.StarOn, 1},
 	{prefAppearance, locales.Messages.ThemeMode, icons.Theme, 4},
 	{prefAppearance, locales.Messages.UiZoom, icons.Zoom, 7},
 	{prefAppearance, locales.Messages.InterfaceFont, icons.FontFamily, 5},

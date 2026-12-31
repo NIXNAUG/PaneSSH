@@ -405,7 +405,7 @@ func (a *App) tmuxPanel(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 	if len(d.info.Sessions) == 0 {
 		panelNote(c, tok, m.TmuxNone())
 	} else {
-		ui.Scroll(c.Key("tmuxlist")).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
+		kit.FadeScroll(c, ui.Scroll(c.Key("tmuxlist")), nil).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().Gap(theme.Space(2)).Children(func() {
 				for _, s := range d.info.Sessions {
 					a.tmuxCard(c, m, tok, tc, s, inTmux && mine.Session == s.ID)

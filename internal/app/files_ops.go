@@ -659,7 +659,7 @@ func (a *App) transfersSheet(c *ui.Context, cn *conn, tok theme.Tokens, m locale
 				if len(ts)*26+failed*10 > 320-2*6 {
 					end += kit.ScrollGutter
 				}
-				ui.List(c.Key("queue"), &fs.queue, len(ts), func(i int) {
+				queue := ui.List(c.Key("queue"), &fs.queue, len(ts), func(i int) {
 					t := ts[i]
 					// A failed row shows its whole reason where the progress
 					// was, wrapping, rather than cut to the status column.
@@ -716,6 +716,7 @@ func (a *App) transfersSheet(c *ui.Context, cn *conn, tok theme.Tokens, m locale
 						})
 					})
 				}).Grow(1).FillWidth()
+				kit.FadeList(queue, &fs.queue, 0)
 			})
 			ui.Row(c).Gap(8).Children(func() {
 				ui.Spacer(c)

@@ -124,7 +124,7 @@ func TestSettingsIndexCoversPages(t *testing.T) {
 		m.AiReviewStrictness(), m.AiReviewWith(), m.AiReviewKind(), m.AiReviewModelName(), m.BackgroundFit(),
 		m.OpenAtLogin(), m.LoginShowWindow(), m.MaterialSection(), m.MaterialChrome(), m.MaterialContent(),
 		m.AntiIdleSeconds(), m.AntiIdleSend(), m.AntiIdleWhen(), m.AiProvidersSection(), m.StorageLocation(),
-		m.Updates(), m.UpdateCheck(), m.UpdateHow()} {
+		m.Updates(), m.UpdateCheck(), m.UpdateHow(), m.NewYearShow()} {
 		conditional[l] = true
 	}
 

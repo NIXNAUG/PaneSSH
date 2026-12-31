@@ -258,7 +258,7 @@ func (a *App) shellTerminalsPage(c *ui.Context, m locales.Messages, tok theme.To
 		a.peekTmux(c, w)
 	}
 	ui.Column(c.Key("shellterminals")).Fill().MinHeight(0).Children(func() {
-		ui.Scroll(c.Key("shellscroll")).Grow(1).Shrink(1).MinHeight(0).FillWidth().
+		kit.FadeScroll(c, ui.Scroll(c.Key("shellscroll")), nil).Grow(1).Shrink(1).MinHeight(0).FillWidth().
 			Padding(theme.Space(1), pageEdge(c), theme.Space(6), pageEdge(c)).Children(func() {
 			live, hosts := a.liveSessions(""), a.shellHosts()
 			of := map[string][]liveSession{}

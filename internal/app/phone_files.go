@@ -206,7 +206,7 @@ func (a *App) phoneRows(c *ui.Context, m locales.Messages, tok theme.Tokens, cn 
 		*st = phoneList{dir: s.dir}
 	}
 	st.list.Key = func(i int) any { return es[i].Name }
-	ui.List(c.Key("rows:"+s.dir), &st.list, len(es), func(i int) {
+	rows := ui.List(c.Key("rows:"+s.dir), &st.list, len(es), func(i int) {
 		e := es[i]
 		b := ui.ButtonBase(c.Key("file:"+e.Name)).Label(e.Name).Height(phoneRowHeight).FillWidth().Padding(0, theme.Space(1), 0, pageEdge(c)).Gap(theme.Space(3)).
 			AlignItems(ui.Center).Justify(ui.Start)
@@ -240,6 +240,7 @@ func (a *App) phoneRows(c *ui.Context, m locales.Messages, tok theme.Tokens, cn 
 			c.Invalidate()
 		}
 	}).Grow(1).Shrink(1).MinHeight(0).FillWidth()
+	kit.FadeList(rows, &st.list, 0)
 }
 
 // phoneFileEntries is the menu of the entry e of files pane cn.

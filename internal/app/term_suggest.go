@@ -446,7 +446,7 @@ func (a *App) pathListView(c *ui.Context, cn *conn, tb ui.Rect, m locales.Messag
 				ui.Text(c, note).FontSize(theme.Footnote).TextColor(tok.TextMuted).Padding(6, 8).SingleLine()
 				return
 			}
-			ui.Scroll(c.Key("scroll")).MaxHeight(pathListHeight).FillWidth().Children(func() {
+			kit.FadeScroll(c, ui.Scroll(c.Key("scroll")), nil).MaxHeight(pathListHeight).FillWidth().Children(func() {
 				for i, e := range l.Shown {
 					row := ui.Row(c.Key("pe:"+e.Name)).FillWidth().AlignItems(ui.Center).Gap(theme.Space(2)).
 						Padding(4, 8).Radius(theme.RadiusSmall).Cursor(ui.CursorPointer).Role(ui.RoleListItem).Selected(i == l.Sel)

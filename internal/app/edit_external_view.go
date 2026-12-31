@@ -129,7 +129,7 @@ func (a *App) extEditsSheet(c *ui.Context, cn *conn, tok theme.Tokens, m locales
 					})
 					return
 				}
-				ui.Scroll(c.Key("extscroll")).Grow(1).FillWidth().Children(func() {
+				kit.FadeScroll(c, ui.Scroll(c.Key("extscroll")), nil).Grow(1).FillWidth().Children(func() {
 					ui.Column(c).FillWidth().Gap(2).Children(func() {
 						for i, ed := range fs.edits {
 							a.extEditRow(c, cn, tok, m, i, ed)

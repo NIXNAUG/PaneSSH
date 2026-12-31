@@ -70,8 +70,8 @@ func StickyModal(c *ui.Context, open *bool, fn func()) ui.Element {
 // of the column holding it, as a sheet's, and keeps its scroll bar there:
 // the content stays as wide as the column, in line with the title and the
 // buttons. The column must have that much padding at its end.
-func SheetScroll(el ui.Element) ui.Element {
-	return el.AlignSelf(ui.Stretch).MarginEnd(-ScrollGutter).PaddingEnd(ScrollGutter)
+func SheetScroll(c *ui.Context, el ui.Element) ui.Element {
+	return FadeScroll(c, el, nil).AlignSelf(ui.Stretch).MarginEnd(-ScrollGutter).PaddingEnd(ScrollGutter)
 }
 
 // ScrollGutter is the room a vertical Scroll keeps at its end for its
@@ -93,7 +93,7 @@ func GutterScroll(c *ui.Context, el ui.Element) ui.Element {
 		c.AnimationFrame()
 		return &ui.ScrollState{}
 	})
-	el.TrackScroll(*st)
+	FadeScroll(c, el, *st)
 	if (*st).MaxY > 0 {
 		el.PaddingEnd(ScrollGutter)
 	}
@@ -155,7 +155,7 @@ func NavSheet(c *ui.Context, key string, open *bool, width float32, missable boo
 					}
 				})
 			})
-			ui.Scroll(c.Key("body")).FillWidth().Shrink(1).MinHeight(0).Children(func() {
+			FadeScroll(c, ui.Scroll(c.Key("body")), nil).FillWidth().Shrink(1).MinHeight(0).Children(func() {
 				ui.Column(c).FillWidth().Padding(theme.Space(1), theme.Space(4.5), theme.Space(5), theme.Space(4.5)).Gap(theme.Space(5)).Children(func() { body(tok) })
 			})
 		})

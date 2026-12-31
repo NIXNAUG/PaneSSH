@@ -325,6 +325,7 @@ func (a *App) treeView(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mess
 		ol := ui.Outline(c.Key("edoutline"), &t.out, []string{t.root}, children, func(p string) {
 			a.treeRow(c, cn, p, tok, m)
 		}).Grow(1).FillWidth().MinHeight(0).Padding(theme.Space(1.5)).Label(m.EditorFolders())
+		kit.FadeList(ol, &t.out.List, 0)
 		ob := ol.Bounds()
 		ol.HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind != ui.InputPointerDown || ev.Button != 1 {

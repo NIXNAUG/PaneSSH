@@ -564,7 +564,7 @@ func (a *App) editorView(c *ui.Context, m locales.Messages) {
 						}
 					})
 				})
-				kit.SheetScroll(ui.Scroll(c.Key("f:scroll")).Shrink(1).MinHeight(0)).Children(func() {
+				kit.SheetScroll(c, ui.Scroll(c.Key("f:scroll")).Shrink(1).MinHeight(0)).Children(func() {
 					kit.SideForm(c, func() {
 						kit.SideField(c, m.FieldName(), func() {
 							in := kit.TextInput(c.Key("f:name"), &f.name).Placeholder("web-01").Label(m.FieldName()).AutoFocus()
@@ -737,17 +737,22 @@ func (a *App) networkFields(c *ui.Context, m locales.Messages, tok theme.Tokens,
 			if len(jumps) > 5 {
 				end += kit.ScrollGutter
 			}
-			ui.List(c.Key("f:jumps"), &f.jumpList, len(jumps), func(i int) {
-				id := jumps[i]
-				ui.Row(c.Key("jump:"+id)).Height(34).Gap(8).Padding(0, end, 0, 8).AlignItems(ui.Center).FillWidth().Children(func() {
-					ui.Text(c, strconv.Itoa(i+1)).FontSize(theme.Caption).TextColor(tok.TextMuted).Width(14)
-					kit.Tile(c, icons.JumpHost, tok.Tint(id), 20)
-					ui.Text(c, a.hostLabel(id)).FontSize(theme.Body).SingleLine().Grow(1).Shrink(1)
-					if kit.ClickIcon(c, "jump:rm:"+id, icons.Close, m.RemoveJumpHost()) {
-						f.jumps = slices.DeleteFunc(slices.Clone(f.jumps), func(s string) bool { return s == id })
-					}
-				})
-			}).Height(float32(34*min(len(jumps), 5))).FillWidth().Radius(theme.RadiusControl).Border(1, tok.Line).Background(tok.Fill)
+			ui.Box(c.Key("f:jumpbox")).Height(float32(34*min(len(jumps), 5))).FillWidth().Radius(theme.RadiusControl).Border(1, tok.Line).Background(tok.Fill).Clip().Children(func() {
+				list := ui.List(c.Key("f:jumps"), &f.jumpList, len(jumps), func(i int) {
+					id := jumps[i]
+					ui.Row(c.Key("jump:"+id)).Height(34).Gap(8).Padding(0, end, 0, 8).AlignItems(ui.Center).FillWidth().Children(func() {
+						ui.Text(c, strconv.Itoa(i+1)).FontSize(theme.Caption).TextColor(tok.TextMuted).Width(14)
+						kit.Tile(c, icons.JumpHost, tok.Tint(id), 20)
+						ui.Text(c, a.hostLabel(id)).FontSize(theme.Body).SingleLine().Grow(1).Shrink(1)
+						if kit.ClickIcon(c, "jump:rm:"+id, icons.Close, m.RemoveJumpHost()) {
+							f.jumps = slices.DeleteFunc(slices.Clone(f.jumps), func(s string) bool { return s == id })
+						}
+					})
+				}).Fill()
+				if len(jumps) > 5 {
+					kit.FadeList(list, &f.jumpList, 0)
+				}
+			})
 		}
 		_, ids := a.hostChoices()
 		pick := []string{""}

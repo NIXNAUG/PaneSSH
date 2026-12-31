@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"panessh/internal/remote/pycomplete"
 	"panessh/internal/ui/complete"
+	"panessh/internal/ui/kit"
 	"panessh/internal/ui/theme"
 )
 
@@ -311,7 +312,7 @@ func completionList(c *ui.Context, panel ui.Element, m *editor.CompletionMenu, t
 	panel.Background(tok.Surface).Border(1, tok.Line).Radius(theme.RadiusControl).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.28)).
 		Padding(theme.Space(1)).MinWidth(260).MaxWidth(520)
 	panel.Children(func() {
-		ui.Scroll(c.Key("completions")).MaxHeight(high * completionsHigh).FillWidth().Children(func() {
+		kit.FadeScroll(c, ui.Scroll(c.Key("completions")), nil).MaxHeight(high * completionsHigh).FillWidth().Children(func() {
 			for i, it := range items[:min(len(items), completionRows)] {
 				row := m.Item(i).Row().Justify(ui.Start).Gap(theme.Space(2)).AlignItems(ui.Center).Padding(0, theme.Space(2.5)).
 					Radius(theme.RadiusControl - theme.Space(1)).Height(high).FillWidth()

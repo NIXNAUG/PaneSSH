@@ -360,7 +360,7 @@ func (a *App) chatEmpty(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Mes
 	if page {
 		size, title = 64, theme.Title2
 	}
-	ui.Scroll(c.Key("aiempty")).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
+	kit.FadeScroll(c, ui.Scroll(c.Key("aiempty")), nil).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().Padding(theme.Space(5), theme.Space(4)).Gap(theme.Space(2)).AlignItems(ui.Center).Justify(ui.Center).Grow(1).Children(func() {
 			a.sparkleTile(c, size).Margin(0, 0, theme.Space(2), 0)
 			ui.Text(c, m.AiEmptyAsk()).FontSize(title).FontWeight(700).TextAlign(ui.Center).MaxWidth(520)

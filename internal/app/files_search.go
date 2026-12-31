@@ -382,6 +382,7 @@ func (a *App) searchBody(c *ui.Context, cn *conn, remote bool, key string, tok t
 				return true
 			})
 		}).Grow(1).FillWidth().MinHeight(0).Label(m.FileSearchResults())
+		kit.FadeList(list, &sr.list, 0)
 		if mt, ok := selectedMatch(sr.sel, rs); list.Submitted() && ok {
 			a.openMatch(cn, remote, mt)
 		}

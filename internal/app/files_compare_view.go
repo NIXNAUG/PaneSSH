@@ -162,10 +162,11 @@ func compareResults(c *ui.Context, ask *compareAsk, m locales.Messages) {
 			})
 			return
 		}
-		ui.List(c.Key("results"), &ask.list, len(ask.visible), func(i int) {
+		results := ui.List(c.Key("results"), &ask.list, len(ask.visible), func(i int) {
 			idx := ask.visible[i]
 			ask.compareFile(c.Key("diff:"+strconv.Itoa(idx)), idx, m)
 		}).Grow(1).FillWidth().MinHeight(0).Label(m.CompareDirs())
+		kit.FadeList(results, &ask.list, 0)
 	})
 	up, down, reverse := ask.selectionCounts()
 	ui.Row(c).Gap(theme.Space(2)).FillWidth().Wrap().Children(func() {

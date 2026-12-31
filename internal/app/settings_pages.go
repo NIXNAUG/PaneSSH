@@ -213,6 +213,9 @@ func (a *App) prefNotify(c *ui.Context, m locales.Messages, tok theme.Tokens, s 
 func (a *App) prefAppearance(c *ui.Context, m locales.Messages, tok theme.Tokens, s *settings.Settings, changed *bool) {
 	a.settingsSection(c, tok, "", func(g *settingsGroup) {
 		g.skinRow("skin", m, s, changed)
+		if a.newYearOn(c.Now()) {
+			g.toggleNot("newyear", m.NewYearShow(), m.NewYearShowNote(), &s.NewYearQuiet, changed)
+		}
 		g.row(m.ThemeMode(), "", func() {
 			if md, ok := a.themeSwitch(c, m); ok {
 				s.Theme, *changed = md, true

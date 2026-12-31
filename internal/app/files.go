@@ -1251,6 +1251,7 @@ func (a *App) fileTable(c *ui.Context, cn *conn, remote bool, m locales.Messages
 				ui.Text(c, text).TextColor(muted).SingleLine().Shrink(1).Grow(1).Tooltip(detail)
 			}
 		}).Grow(1).FillWidth()
+		kit.FadeList(tb, list, dense.Space(8))
 	})
 	if extend >= 0 {
 		list.ExtendTo(extend)

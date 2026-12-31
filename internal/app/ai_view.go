@@ -387,7 +387,7 @@ func (a *App) aiTimeline(c *ui.Context, cn *conn, tok theme.Tokens, m locales.Me
 		width = chatWidth
 	}
 	st := &cn.ai.scroll
-	ui.Scroll(c.Key("aitime")).TrackScroll(st).Grow(1).Shrink(1).MinHeight(0).FillWidth().AlignItems(ui.Center).Children(func() {
+	kit.FadeScroll(c, ui.Scroll(c.Key("aitime")), st).Grow(1).Shrink(1).MinHeight(0).FillWidth().AlignItems(ui.Center).Children(func() {
 		ui.Column(c).Padding(theme.Space(3), theme.Space(4), theme.Space(4), theme.Space(4)).Gap(theme.Space(3)).FillWidth().MaxWidth(width).Children(func() {
 			for i := range cn.ai.items {
 				if !cn.ai.items[i].hidden {

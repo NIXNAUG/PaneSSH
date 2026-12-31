@@ -1017,6 +1017,86 @@ func (msgs Messages) NewYearWish() string {
 	return Catalog.Format(msgs.locale, "newYearWish", nil)
 }
 
+// NewYearWish1 says "Happy New Year!"
+// in the language the app shows.
+func NewYearWish1() string { return In(i18n.Locale()).NewYearWish1() }
+
+// NewYearWish1 says "Happy New Year!"
+// in the language of msgs.
+func (msgs Messages) NewYearWish1() string {
+	return Catalog.Format(msgs.locale, "newYearWish1", nil)
+}
+
+// NewYearWish2 says "A joyful new year to you!"
+// in the language the app shows.
+func NewYearWish2() string { return In(i18n.Locale()).NewYearWish2() }
+
+// NewYearWish2 says "A joyful new year to you!"
+// in the language of msgs.
+func (msgs Messages) NewYearWish2() string {
+	return Catalog.Format(msgs.locale, "newYearWish2", nil)
+}
+
+// NewYearWish3 says "Happy New Year, and all the best!"
+// in the language the app shows.
+func NewYearWish3() string { return In(i18n.Locale()).NewYearWish3() }
+
+// NewYearWish3 says "Happy New Year, and all the best!"
+// in the language of msgs.
+func (msgs Messages) NewYearWish3() string {
+	return Catalog.Format(msgs.locale, "newYearWish3", nil)
+}
+
+// NewYearWish4 says "Happy New Year, peace and joy!"
+// in the language the app shows.
+func NewYearWish4() string { return In(i18n.Locale()).NewYearWish4() }
+
+// NewYearWish4 says "Happy New Year, peace and joy!"
+// in the language of msgs.
+func (msgs Messages) NewYearWish4() string {
+	return Catalog.Format(msgs.locale, "newYearWish4", nil)
+}
+
+// NewYearWish5 says "Happy New Year, and good luck!"
+// in the language the app shows.
+func NewYearWish5() string { return In(i18n.Locale()).NewYearWish5() }
+
+// NewYearWish5 says "Happy New Year, and good luck!"
+// in the language of msgs.
+func (msgs Messages) NewYearWish5() string {
+	return Catalog.Format(msgs.locale, "newYearWish5", nil)
+}
+
+// NewYearWish6 says "Happy New Year, and good health!"
+// in the language the app shows.
+func NewYearWish6() string { return In(i18n.Locale()).NewYearWish6() }
+
+// NewYearWish6 says "Happy New Year, and good health!"
+// in the language of msgs.
+func (msgs Messages) NewYearWish6() string {
+	return Catalog.Format(msgs.locale, "newYearWish6", nil)
+}
+
+// NewYearShow says "New Year wishes"
+// in the language the app shows.
+func NewYearShow() string { return In(i18n.Locale()).NewYearShow() }
+
+// NewYearShow says "New Year wishes"
+// in the language of msgs.
+func (msgs Messages) NewYearShow() string {
+	return Catalog.Format(msgs.locale, "newYearShow", nil)
+}
+
+// NewYearShowNote says "Pop up now and then, until March 2027"
+// in the language the app shows.
+func NewYearShowNote() string { return In(i18n.Locale()).NewYearShowNote() }
+
+// NewYearShowNote says "Pop up now and then, until March 2027"
+// in the language of msgs.
+func (msgs Messages) NewYearShowNote() string {
+	return Catalog.Format(msgs.locale, "newYearShowNote", nil)
+}
+
 // ShellNoSessions says "No active sessions"
 // in the language the app shows.
 func ShellNoSessions() string { return In(i18n.Locale()).ShellNoSessions() }

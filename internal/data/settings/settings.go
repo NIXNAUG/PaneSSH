@@ -55,6 +55,8 @@ type Settings struct {
 	Skin string `json:"skin,omitempty"`
 	// NewYearSeen is the year whose greeting the user closed.
 	NewYearSeen int `json:"newYearSeen,omitempty"`
+	// NewYearQuiet keeps the New Year wishes from popping up.
+	NewYearQuiet bool `json:"newYearQuiet,omitempty"`
 	// ServerSort orders the dashboard's servers by name: "", the default,
 	// from A to Z, or ServerSortDesc.
 	ServerSort string `json:"serverSort,omitempty"`

@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"panessh/internal/remote/session"
 	"panessh/internal/ui/icons"
+	"panessh/internal/ui/kit"
 	"panessh/internal/ui/theme"
 	"panessh/locales"
 )
@@ -254,6 +255,7 @@ func (a *App) usagePanel(c *ui.Context, m locales.Messages, tok theme.Tokens) {
 			}
 		}
 	}).Grow(1).Shrink(1).MinHeight(0).FillWidth()
+	kit.FadeList(tb, &u.list, c.Theme().Space(8))
 	if w := tb.Bounds().W; w != u.width {
 		u.width = w
 		c.Invalidate()

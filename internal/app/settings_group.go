@@ -136,7 +136,7 @@ func (a *App) pageScroll(c *ui.Context, key string, body func()) {
 		st = &ui.ScrollState{}
 		a.pageScrolls[key] = st
 	}
-	ui.Scroll(c.Key(key)).TrackScroll(st).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
+	kit.FadeScroll(c, ui.Scroll(c.Key(key)), st).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().Padding(theme.Space(1), pageEdge(c), theme.Space(8), pageEdge(c)).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).FillWidth().MaxWidth(pageWidth).Gap(theme.Space(5)).Children(body)
 		})

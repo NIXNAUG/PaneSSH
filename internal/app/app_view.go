@@ -82,6 +82,7 @@ func (a *App) View(c *ui.Context) {
 	}
 	a.observeLayout(c)
 
+	a.newYearView(c, m)
 	a.editorView(c, m)
 	a.groupView(c, m)
 	a.tabRenameView(c, m)

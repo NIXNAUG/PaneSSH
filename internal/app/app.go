@@ -190,6 +190,7 @@ type App struct {
 	logo        *ui.Bitmap
 	settings    settings.Settings
 	background  backgroundState
+	newYear     newYearShow
 	store       *assets.Store
 	kc          *keychain.Keychain
 	keychainOK  bool

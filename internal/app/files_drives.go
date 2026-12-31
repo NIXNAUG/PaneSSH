@@ -402,6 +402,7 @@ func (a *App) driveTable(c *ui.Context, cn *conn, m locales.Messages, tok theme.
 				ui.Text(c, driveKindLabel(d.Kind, m)).TextColor(muted).SingleLine().Grow(1)
 			}
 		}).Grow(1).FillWidth().Label(m.ThisPC())
+		kit.FadeList(tb, &l.driveList, dense.Space(8))
 	})
 	b := tb.Bounds()
 	if b.W != l.driveWidth {

@@ -402,7 +402,7 @@ func (a *App) updateSheet(c *ui.Context, m locales.Messages) {
 				})
 			})
 			if notes := releaseNotes(r.Notes); notes != "" {
-				kit.SheetScroll(ui.Scroll(c.Key("notes")).MaxHeight(300).Shrink(1).MinHeight(0)).Children(func() {
+				kit.SheetScroll(c, ui.Scroll(c.Key("notes")).MaxHeight(300).Shrink(1).MinHeight(0)).Children(func() {
 					markdown.View(c, notes, nil).FillWidth()
 				})
 			}

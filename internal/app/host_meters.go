@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"panessh/internal/data/assets"
 	"panessh/internal/data/layout"
+	"panessh/internal/ui/kit"
 	"panessh/internal/ui/theme"
 	"panessh/locales"
 )
@@ -80,7 +81,7 @@ func (a *App) hostToolPanel(c *ui.Context, m locales.Messages, tok theme.Tokens,
 		})
 		return
 	}
-	ui.Scroll(c.Key("panel")).Fill().MinHeight(0).Children(func() {
+	kit.FadeScroll(c, ui.Scroll(c.Key("panel")), nil).Fill().MinHeight(0).Children(func() {
 		ui.Column(c).FillWidth().Padding(theme.Space(3)).Gap(theme.Space(2.5)).Children(func() {
 			if k == layout.Monitor {
 				a.monitorPanel(c, m, tok)
